@@ -1,0 +1,11 @@
+{
+  "name": "compound-engineering-review",
+  "version": "3.39.0",
+  "description": "Compound Engineering — организация глубокого код-ревью: риск-ориентированный выбор ревьюеров, независимая проверка, агрегация и валидация замечаний, отчет и явное разрешение на внешнее ревью.",
+  "author": {
+    "name": "Kieran Klaassen and Trevin Chow"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/EveryInc/compound-engineering-plugin",
+  "repository": "https://github.com/EveryInc/compound-engineering-plugin"
+}

@@ -43,6 +43,11 @@
       "description": "Русскоязычный набор скилов для полного цикла сайта: product context, positioning, information architecture, content strategy, SEO briefs, page copywriting, conversion review и финальная редактура."
     },
     {
+      "name": "compound-engineering-review",
+      "source": "./plugins/compound-engineering-review",
+      "description": "Compound Engineering — организация глубокого код-ревью: риск-ориентированный выбор ревьюеров, независимая проверка, агрегация и валидация замечаний, отчет и явное разрешение на внешнее ревью."
+    },
+    {
       "name": "frontend-workflow",
       "source": "./plugins/frontend-workflow",
       "description": "Generic frontend engineering skills for planning before code, RTK Query review, affordance and hidden-regression audits, and safe PR finalization across React and TypeScript web apps."

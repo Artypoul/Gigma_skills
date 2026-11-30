@@ -1,0 +1,34 @@
+{
+  "name": "compound-engineering-review",
+  "version": "3.39.0",
+  "description": "Compound Engineering — организация глубокого код-ревью: риск-ориентированный выбор ревьюеров, независимая проверка, агрегация и валидация замечаний, отчет и явное разрешение на внешнее ревью.",
+  "author": {
+    "name": "Kieran Klaassen and Trevin Chow"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/EveryInc/compound-engineering-plugin",
+  "repository": "https://github.com/EveryInc/compound-engineering-plugin",
+  "keywords": [
+    "compound-engineering",
+    "code-review",
+    "review-orchestration",
+    "reviewer",
+    "validation"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Compound Engineering — код-ревью",
+    "shortDescription": "Организация глубокого код-ревью",
+    "longDescription": "Полный ce-code-review из Compound Engineering: выбор профилей ревьюеров по рискам, режимы глубины, независимая проверка, объединение и верификация результатов, структурированный отчет. Внешний cross-model review только по явному разрешению; без автоматической публикации и push.",
+    "developerName": "Kieran Klaassen and Trevin Chow",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Use $ce-code-review to organize an evidence-based deep code review. Report findings by default; send code to an external model only with explicit authorization."
+    ]
+  }
+}
