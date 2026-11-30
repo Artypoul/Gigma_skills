@@ -1,0 +1,32 @@
+{
+  "name": "svelte-deep-review",
+  "version": "1.0.0",
+  "description": "Svelte Deep Review — глубокое доказательное ревью Svelte 4/5 и SvelteKit: реактивность, SSR, архитектура, безопасность, конкурентность, TypeScript, производительность и тесты.",
+  "author": {
+    "name": "Gigma Skills contributors"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/Artypoul/Gigma_skills",
+  "skills": "./skills/",
+  "keywords": [
+    "svelte",
+    "sveltekit",
+    "code-review",
+    "security",
+    "reactivity"
+  ],
+  "interface": {
+    "displayName": "Svelte Deep Review — глубокое код-ревью",
+    "shortDescription": "Глубокое ревью Svelte и SvelteKit",
+    "longDescription": "Единый evidence-based review workflow с официальными правилами Svelte, специализированными Svelte 5/SvelteKit review и техническими справочниками. Поддерживает GitHub-only без CLI; по умолчанию read-only.",
+    "developerName": "Gigma Skills contributors",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read"
+    ],
+    "defaultPrompt": [
+      "Use $svelte-deep-review to conduct a version-aware evidence-based Svelte/SvelteKit code review. Report defects and verification gaps without modifying code unless requested."
+    ]
+  }
+}

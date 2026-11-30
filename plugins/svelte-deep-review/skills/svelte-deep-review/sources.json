@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "LICENSE",
+      "destination": "references/code-review-skill/LICENSE",
+      "blob_sha": "636215f6981cf9faaedb2d9d593ad9a9519483bd",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/architecture-review-guide.md",
+      "destination": "references/code-review-skill/reference/architecture-review-guide.md",
+      "blob_sha": "abde68ce48f0311aba93123851e20444afa3ad5e",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/code-quality-universal.md",
+      "destination": "references/code-review-skill/reference/code-quality-universal.md",
+      "blob_sha": "97b3d3c5937879d9702f881a49fd0d314b6039bc",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/code-review-best-practices.md",
+      "destination": "references/code-review-skill/reference/code-review-best-practices.md",
+      "blob_sha": "8c6b9cdb190e2df5002d1d94ce67d5e3aaa6431b",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/common-bugs-checklist.md",
+      "destination": "references/code-review-skill/reference/common-bugs-checklist.md",
+      "blob_sha": "c2742d4c20cdd65dc5f44fc41c57bf6879b730e1",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/cross-cutting/async-concurrency-patterns.md",
+      "destination": "references/code-review-skill/reference/cross-cutting/async-concurrency-patterns.md",
+      "blob_sha": "bebb89bb9959ccf457dd3edc720b6dc53e6940d1",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/cross-cutting/error-handling-principles.md",
+      "destination": "references/code-review-skill/reference/cross-cutting/error-handling-principles.md",
+      "blob_sha": "521924e3e28f8900cd9c48aaa9a32e9b74fd64d2",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/cross-cutting/n-plus-one-queries.md",
+      "destination": "references/code-review-skill/reference/cross-cutting/n-plus-one-queries.md",
+      "blob_sha": "53c09de123159ac706728efbe0d5b4a1f80c43ca",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/cross-cutting/sql-injection-prevention.md",
+      "destination": "references/code-review-skill/reference/cross-cutting/sql-injection-prevention.md",
+      "blob_sha": "e4d405a02f1ca1f399e6ad159c55e731179df5ed",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/cross-cutting/xss-prevention.md",
+      "destination": "references/code-review-skill/reference/cross-cutting/xss-prevention.md",
+      "blob_sha": "f5b48bb34260402037837bc919e024a0b4ada585",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/css-less-sass.md",
+      "destination": "references/code-review-skill/reference/css-less-sass.md",
+      "blob_sha": "782c5d99691eea508120364f209b53ed0ceccf9f",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/performance-review-guide.md",
+      "destination": "references/code-review-skill/reference/performance-review-guide.md",
+      "blob_sha": "58aebee99bbb6452ee81e6ae6a42337ba27b4dd4",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/security-review-guide.md",
+      "destination": "references/code-review-skill/reference/security-review-guide.md",
+      "blob_sha": "d2ab45f1ca8aeaa9b1eec4617396c06821d0e69a",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/svelte.md",
+      "destination": "references/code-review-skill/reference/svelte.md",
+      "blob_sha": "8993d677329dc2481224b689e61b1366777e7faf",
+      "license": "MIT"
+    },
+    {
+      "repository": "awesome-skills/code-review-skill",
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "path": "reference/typescript.md",
+      "destination": "references/code-review-skill/reference/typescript.md",
+      "blob_sha": "9a2750441ae4cec4e2415f6669969da43db077c9",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "LICENSE",
+      "destination": "references/official-svelte/LICENSE",
+      "blob_sha": "5e7bda158fbdedf06fbeddbe701643b2b02da44e",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "tools/skills/svelte-code-writer/SKILL.md",
+      "destination": "references/official-svelte/code-writer/upstream-skill.md",
+      "blob_sha": "491c425652184a6f37e7154ac73d0d5217dbb0ff",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "tools/skills/svelte-core-bestpractices/references/attach.md",
+      "destination": "references/official-svelte/core/references/attach.md",
+      "blob_sha": "64c6cd9478666b1692a2ef86f95a58a111bf842c",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "tools/skills/svelte-core-bestpractices/references/await-expressions.md",
+      "destination": "references/official-svelte/core/references/await-expressions.md",
+      "blob_sha": "dd7d8c6e7c7cf8959f7b5fbbe84ab9333ec814f5",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "tools/skills/svelte-core-bestpractices/references/bind.md",
+      "destination": "references/official-svelte/core/references/bind.md",
+      "blob_sha": "f847cdc2d6859554030d254d2056aa7f6f1be1c7",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "tools/skills/svelte-core-bestpractices/references/each.md",
+      "destination": "references/official-svelte/core/references/each.md",
+      "blob_sha": "283b754f1c759280ddb2cf21907a6f97accfa89d",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "tools/skills/svelte-core-bestpractices/references/hydratable.md",
+      "destination": "references/official-svelte/core/references/hydratable.md",
+      "blob_sha": "acc665eaeb7829f730625996ca95c8e4940e05fc",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "tools/skills/svelte-core-bestpractices/references/inspect.md",
+      "destination": "references/official-svelte/core/references/inspect.md",
+      "blob_sha": "dfbe3e9c43e781b8835dd8cdb9d14215cdf96606",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "tools/skills/svelte-core-bestpractices/references/render.md",
+      "destination": "references/official-svelte/core/references/render.md",
+      "blob_sha": "f8290e9534618eb8076c40aa951d763fb1df7a49",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "tools/skills/svelte-core-bestpractices/references/snippet.md",
+      "destination": "references/official-svelte/core/references/snippet.md",
+      "blob_sha": "4cdece32e52e32fa6404a7383b3030b0475d8917",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "tools/skills/svelte-core-bestpractices/references/svelte-reactivity.md",
+      "destination": "references/official-svelte/core/references/svelte-reactivity.md",
+      "blob_sha": "7f2cd5a059af608d8da53d61e203234e679f21cf",
+      "license": "MIT"
+    },
+    {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "tools/skills/svelte-core-bestpractices/SKILL.md",
+      "destination": "references/official-svelte/core/upstream-skill.md",
+      "blob_sha": "dfd99f64e00a06d714dc28d72ba89b68a281b286",
+      "license": "MIT"
+    },
+    {
+      "repository": "OliveiraCleidson/svelte-5-skills",
+      "commit": "6df27e8b41f3285b2493ae4684ee2162972d3343",
+      "path": "LICENSE",
+      "destination": "references/svelte-5-skills/LICENSE",
+      "blob_sha": "fd61940045463beae103b2dedc1e2b6c924d2202",
+      "license": "MIT"
+    },
+    {
+      "repository": "OliveiraCleidson/svelte-5-skills",
+      "commit": "6df27e8b41f3285b2493ae4684ee2162972d3343",
+      "path": "skills/svelte5-review/SKILL.md",
+      "destination": "references/svelte-5-skills/svelte5-review.md",
+      "blob_sha": "20d338f81006e5d8fd23590e351a75e84e74be67",
+      "license": "MIT"
+    },
+    {
+      "repository": "OliveiraCleidson/svelte-5-skills",
+      "commit": "6df27e8b41f3285b2493ae4684ee2162972d3343",
+      "path": "skills/sveltekit-review/SKILL.md",
+      "destination": "references/svelte-5-skills/sveltekit-review.md",
+      "blob_sha": "d1c483c8beca98912f3310114b3e67e4da8cd212",
+      "license": "MIT"
+    }
+  ]
+}

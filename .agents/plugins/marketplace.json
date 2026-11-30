@@ -302,6 +302,22 @@
       "interface": {
         "displayName": "Perun — глубокие технические проверки"
       }
+    },
+    {
+      "name": "svelte-deep-review",
+      "source": {
+        "source": "local",
+        "path": "./plugins/svelte-deep-review"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools",
+      "description": "Svelte Deep Review — глубокое доказательное ревью Svelte 4/5 и SvelteKit: реактивность, SSR, архитектура, безопасность, конкурентность, TypeScript, производительность и тесты.",
+      "interface": {
+        "displayName": "Svelte Deep Review — глубокое код-ревью"
+      }
     }
   ]
 }
