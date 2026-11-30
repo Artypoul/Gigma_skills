@@ -96,6 +96,33 @@ function New-BaseEvent {
     }
 }
 
+function Write-DelegationActivity {
+    param([string]$Path, [string]$Session, [string]$Task, [string]$Child, [string]$EventId, [string]$Kind, [string]$Timestamp)
+    @{
+        timestamp = $Timestamp
+        type = 'event_msg'
+        payload = @{
+            type = 'item_completed'
+            thread_id = $Session
+            item = @{ type = 'SubAgentActivity'; id = $EventId; kind = $Kind; agent_thread_id = $Child; agent_path = "/root/$Task" }
+        }
+    } | ConvertTo-Json -Depth 6 -Compress | Add-Content -LiteralPath $Path
+}
+
+function Start-DelegationCheck {
+    param([hashtable]$Result)
+    $start = $Result.Clone()
+    $start.hook_event_name = 'PreToolUse'
+    $start.Remove('tool_response')
+    Assert-True ($null -eq (Invoke-HookCase $start)) 'The parent must be allowed to start its verification read.'
+}
+
+function Invoke-DelegationCheck {
+    param([hashtable]$Result)
+    Start-DelegationCheck $Result
+    $null = Invoke-HookCase $Result
+}
+
 function Initialize-ClarifiedSession {
     param([string]$Session)
     $start = New-BaseEvent $Session 't0' 'SessionStart'
@@ -476,12 +503,13 @@ try {
     $null = Invoke-HookCase $delegatePrompt
     $null = Invoke-StateCase $delegation @('-Action', 'ConfirmContext', '-ContextDisposition', 'unchanged', '-ContextNote', 'The latest prompt explicitly renews bounded delegation authorization.')
     $null = Invoke-StateCase $delegation @('-Action', 'AuthorizeDelegation', '-DelegationOutcome', 'Inspect one file', '-DelegationScope', $workspace)
+    $agentCall.turn_id = 't5'
     Assert-True ($null -eq (Invoke-HookCase $agentCall)) 'Bounded delegation must be allowed.'
-    $postAgent = New-BaseEvent $delegation 't3' 'PostToolUse'; $postAgent.tool_name = 'Agent'; $postAgent.tool_input = $agentCall.tool_input; $postAgent.tool_response = @{ success = $true }; $postAgent.tool_use_id = 'agent-1'
+    $postAgent = New-BaseEvent $delegation 't5' 'PostToolUse'; $postAgent.tool_name = 'Agent'; $postAgent.tool_input = $agentCall.tool_input; $postAgent.tool_response = @{ success = $true }; $postAgent.tool_use_id = 'agent-1'
     $null = Invoke-HookCase $postAgent
-    $delegationWrite = New-BaseEvent $delegation 't3' 'PreToolUse'; $delegationWrite.tool_name = 'apply_patch'; $delegationWrite.tool_input = $preWrite.tool_input; $delegationWrite.tool_use_id = 'delegation-write'
+    $delegationWrite = New-BaseEvent $delegation 't5' 'PreToolUse'; $delegationWrite.tool_name = 'apply_patch'; $delegationWrite.tool_input = $preWrite.tool_input; $delegationWrite.tool_use_id = 'delegation-write'
     Assert-True ((Invoke-HookCase $delegationWrite).hookSpecificOutput.permissionDecision -eq 'deny') 'Mutation must wait for parent verification after delegation.'
-    $parentRead = New-BaseEvent $delegation 't3' 'PostToolUse'; $parentRead.tool_name = 'Bash'; $parentRead.tool_input = @{ command = 'Get-Content result.txt'; workdir = $workspace }; $parentRead.tool_response = @{ exit_code = 0 }; $parentRead.tool_use_id = 'parent-read'
+    $parentRead = New-BaseEvent $delegation 't5' 'PostToolUse'; $parentRead.tool_name = 'Bash'; $parentRead.tool_input = @{ command = 'Get-Content result.txt'; workdir = $workspace }; $parentRead.tool_response = @{ exit_code = 0 }; $parentRead.tool_use_id = 'parent-read'
     $null = Invoke-HookCase $parentRead
     $null = Invoke-StateCase $delegation @('-Action', 'VerifyDelegation', '-DelegationEvidence', 'Parent inspected the delegated result.')
     Assert-True ($null -eq (Invoke-HookCase $delegationWrite)) 'Mutation may resume only after parent verification.'
@@ -490,6 +518,199 @@ try {
     Assert-True ((Invoke-HookCase $badHandoff).decision -eq 'block') 'Subagent handoff must use the required structure.'
     $goodHandoff = New-BaseEvent $delegation 't3' 'SubagentStop'; $goodHandoff.last_assistant_message = "OUTCOME:`nchecked`nEVIDENCE:`nfile`nCHANGED_FILES:`nnone`nLIMITATIONS:`nnone`nPARENT_VERIFY:`nfile"
     Assert-True ($null -eq (Invoke-HookCase $goodHandoff)) 'Structured subagent handoff must be allowed.'
+
+    $asyncSingleton = 'contract-async-singleton'
+    Initialize-ClarifiedSession $asyncSingleton
+    $null = Invoke-StateCase $asyncSingleton @(
+        '-Action', 'StartTask', '-Outcome', 'One async handoff', '-Scope', $workspace,
+        '-Mode', 'local-change', '-Risk', 'medium', '-CompletionPolicy', 'deliver-current-state',
+        '-Workflow', 'none', '-DoneWhen', 'handoff verified', '-AllowedActions', 'read~~write~~execute~~validate~~delegate', '-AllowDirty'
+    )
+    $singletonPrompt = New-BaseEvent $asyncSingleton 't3' 'UserPromptSubmit'
+    $singletonPrompt.prompt = 'Use one subagent to inspect the file.'
+    $null = Invoke-HookCase $singletonPrompt
+    $null = Invoke-StateCase $asyncSingleton @('-Action', 'ConfirmContext', '-ContextDisposition', 'unchanged', '-ContextNote', 'The user approved one assignment.')
+    $null = Invoke-StateCase $asyncSingleton @('-Action', 'AuthorizeDelegation', '-DelegationOutcome', 'Inspect one file', '-DelegationScope', $workspace)
+    $singletonRollout = Join-Path $testRoot 'singleton-rollout.jsonl'
+    @{ type = 'session_meta'; payload = @{ id = $asyncSingleton } } | ConvertTo-Json -Compress | Set-Content -LiteralPath $singletonRollout
+    $singletonStart = New-BaseEvent $asyncSingleton 't3' 'PreToolUse'
+    $singletonStart.transcript_path = $singletonRollout
+    $singletonStart.tool_name = 'spawn_agent'; $singletonStart.tool_input = @{ task_name = 'single' }; $singletonStart.tool_use_id = 'call-single'
+    Assert-True ($null -eq (Invoke-HookCase $singletonStart)) 'The old singleton interface must also allow a bounded native launch.'
+    Write-DelegationActivity $singletonRollout $asyncSingleton 'single' 'child-single' 'call-single' 'started' ([DateTimeOffset]::UtcNow.ToString('o'))
+    $singletonAck = $singletonStart.Clone()
+    $singletonAck.hook_event_name = 'PostToolUse'; $singletonAck.tool_response = '{"task_name":"/root/single"}'
+    $null = Invoke-HookCase $singletonAck
+    $singletonRead = New-BaseEvent $asyncSingleton 't3' 'PostToolUse'
+    $singletonRead.transcript_path = $singletonRollout; $singletonRead.tool_use_id = 'read-after-single-ack'
+    $singletonRead.tool_name = 'Bash'; $singletonRead.tool_input = @{ command = 'Get-Content result.txt'; workdir = $workspace }; $singletonRead.tool_response = @{ exit_code = 0 }
+    Invoke-DelegationCheck $singletonRead
+    $verifySingle = @('-Action', 'VerifyDelegation', '-DelegationEvidence', 'Parent inspected the result.')
+    $null = Invoke-StateCase $asyncSingleton $verifySingle -ExpectFailure
+    $null = Invoke-StateCase $asyncSingleton @('-Action', 'SetStatus', '-FinalStatus', 'partial', '-Reason', 'The child is still running.', '-Limitations', 'Pending handoff', '-NextAction', 'Wait for the child.')
+    $null = Invoke-StateCase $asyncSingleton @('-Action', 'ResetTask') -ExpectFailure
+    $singletonWrite = $delegationWrite.Clone()
+    $singletonWrite.session_id = $asyncSingleton; $singletonWrite.turn_id = 't3'; $singletonWrite.transcript_path = $singletonRollout
+    Assert-True ((Invoke-HookCase $singletonWrite).hookSpecificOutput.permissionDecision -eq 'deny') 'A partial status must preserve the parent mutation gate while the child is still running.'
+    $singletonPrompt.turn_id = 't4'; $singletonPrompt.prompt = 'Show the progress of the current task.'
+    $null = Invoke-HookCase $singletonPrompt
+    $retained = Invoke-StateCase $asyncSingleton @('-Action', 'ShowStatus')
+    Assert-True ($retained.delegations.Count -eq 1 -and $retained.delegations[0].toolUseId -eq 'call-single') 'A new prompt must retain the pending native launch after a partial status.'
+    $null = Invoke-StateCase $asyncSingleton @('-Action', 'ConfirmContext', '-ContextDisposition', 'status-only', '-ContextNote', 'Continue tracking the active child.')
+    $null = Invoke-StateCase $asyncSingleton @(
+        '-Action', 'StartTask', '-Continuation', '-Outcome', 'Replace the task', '-Scope', $workspace,
+        '-Mode', 'local-change', '-Risk', 'medium', '-CompletionPolicy', 'deliver-current-state',
+        '-Workflow', 'none', '-DoneWhen', 'replacement verified', '-AllowedActions', 'read~~write~~execute~~validate~~delegate', '-AllowDirty'
+    ) -ExpectFailure
+    Write-DelegationActivity $singletonRollout $asyncSingleton 'single' 'child-single' 'completed-single' 'completed' ([DateTimeOffset]::UtcNow.ToString('o'))
+    $singletonRead.turn_id = 't4'; $singletonRead.tool_use_id = 'read-after-single-completion'
+    Invoke-DelegationCheck $singletonRead
+    $null = Invoke-StateCase $asyncSingleton $verifySingle
+    $null = Invoke-StateCase $asyncSingleton @('-Action', 'AddEvidence', '-CriterionId', 'C1', '-Validator', 'parent-read', '-EvidenceStatus', 'passed', '-Subject', 'result.txt', '-ExpectedToolName', 'Bash')
+    $null = Invoke-StateCase $asyncSingleton @('-Action', 'SetGate', '-Gate', 'acceptance', '-GateStatus', 'passed')
+    $null = Invoke-StateCase $asyncSingleton @('-Action', 'SetGate', '-Gate', 'selfReview', '-GateStatus', 'passed')
+    $null = Invoke-StateCase $asyncSingleton @('-Action', 'SetStatus', '-FinalStatus', 'ready')
+    $advisoryWrite = $singletonWrite.Clone()
+    $advisoryWrite.turn_id = 't4'; $advisoryWrite.hook_event_name = 'PostToolUse'
+    $advisoryWrite.tool_use_id = 'advisory-write-after-ready'; $advisoryWrite.tool_response = @{ success = $true }
+    $null = Invoke-HookCase $advisoryWrite
+    $singletonStop = New-BaseEvent $asyncSingleton 't4' 'Stop'
+    $singletonStop.transcript_path = $singletonRollout; $singletonStop.stop_hook_active = $false
+    $singletonStop.last_assistant_message = 'The work is ready.'
+    Assert-True ($null -eq (Invoke-HookCase $singletonStop)) 'Unrelated advisory activity does not reopen a finished Task Lock.'
+    Write-DelegationActivity $singletonRollout $asyncSingleton 'single' 'child-single' 'interacted-single-after-ready' 'interacted' ([DateTimeOffset]::UtcNow.ToString('o'))
+    $blockedStop = Invoke-HookCase $singletonStop
+    Assert-True ($blockedStop -and $blockedStop.decision -eq 'block') 'Stop must block stale readiness after a verified native child is re-interacted.'
+
+    $batch = 'contract-async-delegation'
+    Initialize-ClarifiedSession $batch
+    $null = Invoke-StateCase $batch @(
+        '-Action', 'StartTask', '-Outcome', 'Two independently checked handoffs', '-Scope', $workspace,
+        '-Mode', 'local-change', '-Risk', 'medium', '-CompletionPolicy', 'deliver-current-state',
+        '-Workflow', 'none', '-DoneWhen', 'handoffs verified', '-AllowedActions', 'read~~write~~execute~~validate~~delegate', '-AllowDirty'
+    )
+    $batchPrompt = New-BaseEvent $batch 't3' 'UserPromptSubmit'
+    $batchPrompt.prompt = 'Use subagents alpha and beta for the two named assignments.'
+    $null = Invoke-HookCase $batchPrompt
+    $null = Invoke-StateCase $batch @('-Action', 'ConfirmContext', '-ContextDisposition', 'unchanged', '-ContextNote', 'The user approved these two assignments.')
+    $assignments = @(
+        @{ taskName = 'alpha'; scope = 'alpha.txt'; outcome = 'Inspect alpha' }
+        @{ taskName = 'beta'; scope = 'beta.txt'; outcome = 'Inspect beta' }
+    ) | ConvertTo-Json -Compress
+    $null = Invoke-StateCase $batch @('-Action', 'AuthorizeDelegation', '-DelegationAssignmentsJson', $assignments)
+    $rollout = Join-Path $testRoot 'delegation-rollout.jsonl'
+    @{ type = 'session_meta'; payload = @{ id = $batch } } | ConvertTo-Json -Compress | Set-Content -LiteralPath $rollout
+    foreach ($name in @('alpha', 'beta')) {
+        $startAgent = New-BaseEvent $batch 't3' 'PreToolUse'
+        $startAgent.transcript_path = $rollout
+        $startAgent.tool_name = if ($name -eq 'alpha') { 'spawn_agent' } else { 'Agent' }
+        $startAgent.tool_input = @{ task_name = $name }
+        $startAgent.tool_use_id = "call-$name"
+        Assert-True ($null -eq (Invoke-HookCase $startAgent)) "Approved assignment $name must start while other assignments are pending."
+        Write-DelegationActivity $rollout $batch $name "child-$name" "call-$name" 'started' ([DateTimeOffset]::UtcNow.ToString('o'))
+        $ack = $startAgent.Clone()
+        $ack.hook_event_name = 'PostToolUse'
+        $ack.tool_response = (@{ task_name = "/root/$name" } | ConvertTo-Json -Compress)
+        $null = Invoke-HookCase $ack
+    }
+    $steer = $startAgent.Clone()
+    $steer.tool_name = 'send_message'; $steer.tool_input = @{ target = 'alpha'; message = 'Check the existing fixture first.' }; $steer.tool_use_id = 'steer-alpha'
+    Assert-True ($null -eq (Invoke-HookCase $steer)) 'The parent may steer an approved native child while both assignments are pending.'
+    $contain = $startAgent.Clone()
+    $contain.tool_name = 'interrupt_agent'; $contain.tool_input = @{ target = '/root/beta' }; $contain.tool_use_id = 'contain-beta'
+    Assert-True ($null -eq (Invoke-HookCase $contain)) 'The parent may contain an approved native child by its exact recorded path.'
+    $outside = $contain.Clone()
+    $outside.tool_input = @{ target = '/another-parent/beta' }; $outside.tool_use_id = 'contain-outside'
+    Assert-True ((Invoke-HookCase $outside).hookSpecificOutput.permissionDecision -eq 'deny') 'A child path with the same basename cannot resolve outside the approved launch.'
+    $childSteer = $steer.Clone()
+    $childSteer.agent_id = 'child-beta'; $childSteer.tool_use_id = 'child-steer'
+    Assert-True ((Invoke-HookCase $childSteer).hookSpecificOutput.permissionDecision -eq 'deny') 'A child cannot use parent coordination authority for another assignment.'
+    $followup = $steer.Clone()
+    $followup.tool_name = 'followup_task'; $followup.tool_use_id = 'followup-before-verification'
+    Assert-True ((Invoke-HookCase $followup).hookSpecificOutput.permissionDecision -eq 'deny') 'Followup keeps the existing pending handoff gate.'
+    $extraAgent = $startAgent.Clone()
+    $extraAgent.tool_input = @{ task_name = 'gamma' }; $extraAgent.tool_use_id = 'call-gamma'
+    Assert-True ((Invoke-HookCase $extraAgent).hookSpecificOutput.permissionDecision -eq 'deny') 'An unapproved name must be denied after both approved assignments start.'
+    $extraAgent.tool_input = @{ task_name = 'beta' }; $extraAgent.tool_use_id = 'call-beta-again'
+    Assert-True ((Invoke-HookCase $extraAgent).hookSpecificOutput.permissionDecision -eq 'deny') 'A named approval authorizes one launch.'
+    $batchRead = $parentRead.Clone()
+    $batchRead.session_id = $batch; $batchRead.turn_id = 't3'; $batchRead.transcript_path = $rollout; $batchRead.tool_use_id = 'read-before-completion'
+    $batchWrite = $delegationWrite.Clone()
+    $batchWrite.session_id = $batch; $batchWrite.turn_id = 't3'; $batchWrite.transcript_path = $rollout
+    $verifyAlpha = @('-Action', 'VerifyDelegation', '-DelegationTaskName', 'alpha', '-DelegationEvidence', 'Parent inspected alpha.')
+    $verifyBeta = @('-Action', 'VerifyDelegation', '-DelegationTaskName', 'beta', '-DelegationEvidence', 'Parent inspected beta.')
+    Invoke-DelegationCheck $batchRead
+    $null = Invoke-StateCase $batch $verifyAlpha -ExpectFailure
+    $null = Invoke-StateCase $batch $verifyBeta -ExpectFailure
+    $delayedRead = $batchRead.Clone()
+    $delayedRead.tool_use_id = 'read-started-before-completion'
+    Start-DelegationCheck $delayedRead
+    $candidateTime = [DateTimeOffset]::UtcNow.ToString('o')
+    Write-DelegationActivity $rollout 'another-parent' 'alpha' 'child-alpha' 'wrong-parent' 'completed' $candidateTime
+    Write-DelegationActivity $rollout $batch 'unrelated' 'child-unrelated' 'wrong-child' 'completed' $candidateTime
+    Write-DelegationActivity $rollout $batch 'alpha' 'child-alpha' 'failed-alpha' 'failed' $candidateTime
+    Write-DelegationActivity $rollout $batch 'beta' 'child-beta' 'completed-beta' 'completed' $candidateTime
+    $null = Invoke-StateCase $batch $verifyBeta -ExpectFailure
+    $null = Invoke-HookCase $batchRead
+    $null = Invoke-StateCase $batch $verifyBeta -ExpectFailure
+    $null = Invoke-HookCase $delayedRead
+    $null = Invoke-StateCase $batch $verifyBeta -ExpectFailure
+    $childRead = $batchRead.Clone()
+    $childRead.agent_id = 'child-beta'; $childRead.tool_use_id = 'read-from-child'
+    Invoke-DelegationCheck $childRead
+    $null = Invoke-StateCase $batch $verifyBeta -ExpectFailure
+    $batchRead.tool_use_id = 'read-after-beta'
+    Invoke-DelegationCheck $batchRead
+    $null = Invoke-StateCase $batch $verifyAlpha -ExpectFailure
+    $null = Invoke-StateCase $batch $verifyBeta
+    Assert-True ((Invoke-HookCase $batchWrite).hookSpecificOutput.permissionDecision -eq 'deny') 'One verified assignment cannot unlock parent mutation while alpha is pending.'
+    Write-DelegationActivity $rollout $batch 'alpha' 'child-alpha' 'completed-alpha' 'completed' ([DateTimeOffset]::UtcNow.ToString('o'))
+    $batchRead.tool_use_id = 'read-after-alpha'
+    Invoke-DelegationCheck $batchRead
+    $null = Invoke-StateCase $batch $verifyAlpha
+    Write-DelegationActivity $rollout $batch 'beta' 'child-beta' 'completed-beta' 'completed' $candidateTime
+    Assert-True ($null -eq (Invoke-HookCase $batchWrite)) 'All assignments were verified, and an exact duplicate must preserve verification.'
+    Write-DelegationActivity $rollout $batch 'beta' 'child-beta' 'interacted-beta' 'interacted' ([DateTimeOffset]::UtcNow.ToString('o'))
+    Write-DelegationActivity $rollout $batch 'beta' 'child-beta' 'completed-beta' 'completed' $candidateTime
+    Assert-True ((Invoke-HookCase $batchWrite).hookSpecificOutput.permissionDecision -eq 'deny') 'An interaction invalidates the previous handoff despite a replay of its completion.'
+    $null = Invoke-StateCase $batch $verifyBeta -ExpectFailure
+    Write-DelegationActivity $rollout $batch 'beta' 'child-beta' 'completed-beta-followup' 'completed' ([DateTimeOffset]::UtcNow.ToString('o'))
+    $null = Invoke-StateCase $batch $verifyBeta -ExpectFailure
+    $foreignRead = $batchRead.Clone()
+    $foreignRead.transcript_path = $singletonRollout; $foreignRead.tool_use_id = 'read-with-wrong-rollout'
+    Invoke-DelegationCheck $foreignRead
+    $null = Invoke-StateCase $batch $verifyBeta -ExpectFailure
+    $batchRead.tool_use_id = 'read-after-followup'
+    Invoke-DelegationCheck $batchRead
+    $soundRollout = Get-Content -LiteralPath $rollout -Raw
+    '{"type":"event_msg","item":"SubAgentActivity",' | Add-Content -LiteralPath $rollout
+    $null = Invoke-StateCase $batch $verifyBeta -ExpectFailure
+    $soundRollout | Set-Content -LiteralPath $rollout -NoNewline
+    $null = Invoke-StateCase $batch $verifyBeta
+    Assert-True ($null -eq (Invoke-HookCase $batchWrite)) 'The latest handoff and a new parent check unlock mutation.'
+
+    $batchPrompt.turn_id = 't4'; $batchPrompt.prompt = 'Use subagent gamma for a new bounded review.'
+    $null = Invoke-HookCase $batchPrompt
+    $null = Invoke-StateCase $batch @('-Action', 'ConfirmContext', '-ContextDisposition', 'unchanged', '-ContextNote', 'The user approved a fresh named assignment.')
+    $null = Invoke-StateCase $batch @('-Action', 'AuthorizeDelegation', '-DelegationAssignmentsJson', '[{"taskName":"beta","scope":"other.txt","outcome":"Reuse the name"}]') -ExpectFailure
+    $null = Invoke-StateCase $batch @('-Action', 'AuthorizeDelegation', '-DelegationAssignmentsJson', '[{"taskName":"gamma","scope":"gamma.txt","outcome":"Inspect gamma"}]')
+    $startGamma = $startAgent.Clone()
+    $startGamma.turn_id = 't4'; $startGamma.tool_input = @{ task_name = 'gamma' }
+    Assert-True ((Invoke-HookCase $startGamma).hookSpecificOutput.permissionDecision -eq 'deny') 'A new assignment cannot reuse an existing launch ID.'
+    $batchWrite.turn_id = 't4'
+    Write-DelegationActivity $rollout $batch 'beta' 'child-beta' 'interacted-beta-again' 'interacted' ([DateTimeOffset]::UtcNow.ToString('o'))
+    Assert-True ((Invoke-HookCase $batchWrite).hookSpecificOutput.permissionDecision -eq 'deny') 'A new grant preserves the verification requirements of retained children.'
+    $null = Invoke-StateCase $batch $verifyBeta -ExpectFailure
+    Write-DelegationActivity $rollout $batch 'beta' 'child-beta' 'completed-beta-retained' 'completed' ([DateTimeOffset]::UtcNow.ToString('o'))
+    $batchRead.turn_id = 't4'; $batchRead.tool_use_id = 'read-after-retained-child'
+    Invoke-DelegationCheck $batchRead
+    $null = Invoke-StateCase $batch $verifyBeta
+    $batchPrompt.turn_id = 't5'; $batchPrompt.prompt = 'Show status. Do not use subagents.'
+    $null = Invoke-HookCase $batchPrompt
+    $null = Invoke-StateCase $batch @('-Action', 'ConfirmContext', '-ContextDisposition', 'status-only', '-ContextNote', 'This prompt explicitly withholds delegation.')
+    $startGamma.turn_id = 't5'; $startGamma.tool_use_id = 'call-gamma-after-user-prompt'
+    Assert-True ((Invoke-HookCase $startGamma).hookSpecificOutput.permissionDecision -eq 'deny') 'An unrelated prompt revokes unused launch grants.'
+    $null = Invoke-StateCase $batch @('-Action', 'AuthorizeDelegation', '-DelegationOutcome', 'Inspect another file', '-DelegationScope', $workspace) -ExpectFailure
 
     $dirtyGuard = 'contract-dirty-guard'
     Initialize-ClarifiedSession $dirtyGuard
