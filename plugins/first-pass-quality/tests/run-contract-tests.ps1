@@ -1141,6 +1141,34 @@ try {
     Assert-True ((Invoke-HookCase $nagStop).decision -eq 'block') 'Tools without clarification must trigger one soft stop-block.'
     Assert-True ($null -eq (Invoke-HookCase $nagStop)) 'The clarification stop-block must fire only once.'
 
+    $failedLaunch = 'contract-failed-launch'
+    Initialize-ClarifiedSession $failedLaunch
+    $null = Invoke-StateCase $failedLaunch @(
+        '-Action', 'StartTask', '-Outcome', 'Recover a failed native launch', '-Scope', $workspace,
+        '-Mode', 'local-change', '-Risk', 'medium', '-CompletionPolicy', 'deliver-current-state',
+        '-Workflow', 'none', '-DoneWhen', 'recovered', '-AllowedActions', 'read~~write~~execute~~validate~~delegate', '-AllowDirty'
+    )
+    $failedPrompt = New-BaseEvent $failedLaunch 't3' 'UserPromptSubmit'
+    $failedPrompt.prompt = 'Use one subagent to inspect the file.'
+    $null = Invoke-HookCase $failedPrompt
+    $null = Invoke-StateCase $failedLaunch @('-Action', 'ConfirmContext', '-ContextDisposition', 'unchanged', '-ContextNote', 'The user approved one assignment.')
+    $null = Invoke-StateCase $failedLaunch @('-Action', 'AuthorizeDelegation', '-DelegationOutcome', 'Inspect one file', '-DelegationScope', $workspace)
+    $failedRollout = Join-Path $testRoot 'failed-launch-rollout.jsonl'
+    @{ type = 'session_meta'; payload = @{ id = $failedLaunch } } | ConvertTo-Json -Compress | Set-Content -LiteralPath $failedRollout
+    $failedStart = New-BaseEvent $failedLaunch 't3' 'PreToolUse'
+    $failedStart.transcript_path = $failedRollout
+    $failedStart.tool_name = 'spawn_agent'; $failedStart.tool_input = @{ task_name = 'probe' }; $failedStart.tool_use_id = 'call-probe'
+    Assert-True ($null -eq (Invoke-HookCase $failedStart)) 'A bounded native launch must be allowed to start.'
+    $failedAck = $failedStart.Clone()
+    $failedAck.hook_event_name = 'PostToolUse'
+    $failedAck.tool_response = @{ exit_code = 1 }
+    $null = Invoke-HookCase $failedAck
+    $failedState = Invoke-StateCase $failedLaunch @('-Action', 'ShowStatus')
+    Assert-True ([bool]$failedState.delegations[0].launchInvalid) 'A failed native launch must be recorded as launchInvalid.'
+    $null = Invoke-StateCase $failedLaunch @('-Action', 'SetStatus', '-FinalStatus', 'blocked', '-Reason', 'The native launch failed.', '-Limitations', 'No child was created', '-NextAction', 'Retry or reset.')
+    $resetResult = Invoke-StateCase $failedLaunch @('-Action', 'ResetTask')
+    Assert-True ($resetResult.action -eq 'ResetTask') 'A failed native launch must not wedge Task Lock reset.'
+
     [pscustomobject]@{
         status = 'passed'
         assertions = $script:Assertions

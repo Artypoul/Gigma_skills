@@ -1150,7 +1150,7 @@ function Test-DelegationVerified {
 function Test-PendingNativeDelegation {
     param([hashtable]$State)
     foreach ($assignment in $State.delegations) {
-        if ($assignment.nativeTaskName -and -not (Test-DelegationVerified -Assignment $assignment -Session $State.sessionId)) { return $true }
+        if ($assignment.nativeTaskName -and -not $assignment.launchInvalid -and -not (Test-DelegationVerified -Assignment $assignment -Session $State.sessionId)) { return $true }
     }
     $false
 }
@@ -1468,7 +1468,7 @@ function Invoke-PreToolUse {
             return
         }
         foreach ($assignment in $state.delegations) {
-            if ($assignment.started -and -not (Test-DelegationVerified -Assignment $assignment -Session $id)) {
+            if ($assignment.started -and -not $assignment.launchInvalid -and -not (Test-DelegationVerified -Assignment $assignment -Session $id)) {
                 $decisionBox.value = New-PreToolDeny 'Parent verification of the delegated result is required before mutation.'; return
             }
         }
@@ -1900,6 +1900,7 @@ function Invoke-StateAction {
             'StartTask' {
                 foreach ($assignment in $state.delegations) {
                     if (($state.status -eq 'active' -or $assignment.nativeTaskName) -and $assignment.started -and
+                        -not $assignment.launchInvalid -and
                         -not (Test-DelegationVerified -Assignment $assignment -Session $state.sessionId)) {
                         throw 'Parent verification of the delegated result is required before replacing an active Task Lock.'
                     }
