@@ -246,6 +246,18 @@
       "interface": {
         "displayName": "VPS & DevOps"
       }
+    },
+    {
+      "name": "school-meals",
+      "source": {
+        "source": "local",
+        "path": "./plugins/school-meals"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Productivity"
     }
   ]
 }

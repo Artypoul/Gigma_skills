@@ -4,7 +4,7 @@
 
 - **Claude Code** — через маркетплейс `.claude-plugin/marketplace.json` → плагины в `plugins/`.
 - **Codex** — двумя путями:
-  1. **Codex-маркетплейс**: `.agents/plugins/marketplace.json` + `plugins/<X>/.codex-plugin/plugin.json`. Подключить командами: `codex plugin marketplace add <путь-к-репо>` → `codex plugin add <plugin>@gigma-skills` (плагины: `gigma-erp`, `gigma-consultant`, `vps-support`, `glaim`, `development-workflow`, `frontend-workflow`, `backend-workflow`, `h2d-transfer`, `site-sense`, `codex-toolkit`, `first-pass-quality`). Манифесты проходят `validate_plugin.py`.
+  1. **Codex-маркетплейс**: `.agents/plugins/marketplace.json` + `plugins/<X>/.codex-plugin/plugin.json`. Подключить командами: `codex plugin marketplace add <путь-к-репо>` → `codex plugin add <plugin>@gigma-skills` (плагины: `gigma-erp`, `gigma-consultant`, `vps-support`, `glaim`, `development-workflow`, `frontend-workflow`, `backend-workflow`, `h2d-transfer`, `site-sense`, `codex-toolkit`, `first-pass-quality`, `school-meals`). Манифесты проходят `validate_plugin.py`.
   2. **Зеркало** `.codex/skills/` — копии скилов, видны когда Codex запущен в этом репо (фолбэк без установки).
 
 Установка маркетплейса на Windows и решение `Filename too long`: [инструкция](docs/windows-marketplace.md).
@@ -56,6 +56,12 @@
 - Вход: **`connect-chat-frontend`** — подключение miniapp, сайта, витрины или другого frontend-источника напрямую к GLAIM source-chat API.
 - Контракт чата: `.codex/reference/chat-frontend-contract.md`.
 - Главное правило: source token — клиентский credential только для `/api/v2/sources/{source}/chat/*`; Gigma backend/BFF в канонической цепочке нет, agent token и `X-Control-Secret` во frontend не попадают.
+
+### Школьное питание
+Плагин `school-meals` заполняет и проверяет табель питания по журналу нужного класса.
+- Вход: **`fill-meal-attendance`** — сопоставление учеников и дат, перевод пропущенных уроков в дни, перенос отметок и сверка сопоставимого итога столовой.
+- Поддерживает многодетных и другие льготные категории, Google Таблицы и файлы; неизвестные даты и различающийся охват остаются явно обозначенными.
+- Дополнительные `н`/`1` вносятся по подтверждённому ученику и дате. Остаток общей суммы не распределяется произвольно; неполучение еды само по себе не доказывает отсутствие в школе.
 
 ### Development workflow
 Общие скилы разработки, не привязанные к продуктовому домену.

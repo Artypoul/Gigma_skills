@@ -83,6 +83,11 @@
       "version": "0.1.2",
       "description": "DevOps generators and validators with VPS setup, audit and safe routing.",
       "source": "./plugins/devops-skills"
+    },
+    {
+      "name": "school-meals",
+      "source": "./plugins/school-meals",
+      "description": "Заполнение и проверка табеля школьного питания по подтверждённым данным посещаемости."
     }
   ]
 }
