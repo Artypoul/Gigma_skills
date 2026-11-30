@@ -68,6 +68,11 @@
       "description": "Phase-aware Task Locks, fresh evidence gates, project-workflow compatibility, bounded delegation, one-shot production authorization, and honest completion. Hooks require pwsh 7 on PATH."
     },
     {
+      "name": "feedback",
+      "source": "./plugins/feedback",
+      "description": "Remember rejected decisions and approved practices across projects or within one project."
+    },
+    {
       "name": "gigma-mcp",
       "version": "0.2.0",
       "description": "Connect an agent to the Gigma owner MCP through native callback onboarding.",

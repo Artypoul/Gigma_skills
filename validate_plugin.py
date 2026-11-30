@@ -238,11 +238,20 @@ def validate_plugin_hooks(plugin_path: Path) -> None:
                         fail(f"{rel(hooks_path)} event {event!r} has an empty binding")
                         continue
                     for command in commands:
-                        if not isinstance(command, dict) or command.get("type") != "command":
-                            fail(f"{rel(hooks_path)} event {event!r} must use command hooks")
+                        if not isinstance(command, dict):
+                            fail(f"{rel(hooks_path)} event {event!r} has a non-object hook")
                             continue
-                        if not isinstance(command.get("command"), str) or not command["command"].strip():
-                            fail(f"{rel(hooks_path)} event {event!r} missing command")
+                        hook_type = command.get("type")
+                        if hook_type == "command":
+                            if not isinstance(command.get("command"), str) or not command["command"].strip():
+                                fail(f"{rel(hooks_path)} event {event!r} missing command")
+                        elif hook_type == "mcp_tool":
+                            if not isinstance(command.get("server"), str) or not command["server"].strip():
+                                fail(f"{rel(hooks_path)} event {event!r} mcp_tool hook missing server")
+                            if not isinstance(command.get("tool"), str) or not command["tool"].strip():
+                                fail(f"{rel(hooks_path)} event {event!r} mcp_tool hook missing tool")
+                        else:
+                            fail(f"{rel(hooks_path)} event {event!r} must use command or mcp_tool hooks")
 
     user_path = re.compile(r"(?i)(?:[A-Z]:\\Users\\[^\\/\s]+|/Users/[^/\s]+|/home/[^/\s]+)")
     for root in (hooks_dir, plugin_path / "tests"):

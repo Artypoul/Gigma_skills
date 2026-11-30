@@ -1,0 +1,35 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'hooks','session_start.py'),run_name='__main__')\"",
+            "timeout": 30,
+            "command_windows": "& \"$env:LOCALAPPDATA\\Programs\\Python\\Python313\\python.exe\" -I -B -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'hooks','session_start.py'),run_name='__main__')\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "feedback",
+            "tool": "check_memory_on_prompt",
+            "input": {
+              "cwd": "${cwd}",
+              "prompt": "${prompt}",
+              "turn_id": "${turn_id}"
+            },
+            "timeout": 30,
+            "statusMessage": "Проверяю память «Фидбэка»"
+          }
+        ]
+      }
+    ]
+  }
+}

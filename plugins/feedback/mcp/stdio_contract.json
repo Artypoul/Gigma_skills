@@ -1,0 +1,237 @@
+{
+  "protocolVersions": [
+    "2024-11-05",
+    "2025-03-26",
+    "2025-06-18",
+    "2025-11-25"
+  ],
+  "initialize": {
+    "protocolVersion": "2025-11-25",
+    "capabilities": {
+      "experimental": {},
+      "prompts": {
+        "listChanged": false
+      },
+      "resources": {
+        "subscribe": false,
+        "listChanged": false
+      },
+      "tools": {
+        "listChanged": false
+      }
+    },
+    "serverInfo": {
+      "name": "feedback",
+      "version": "1.30.0"
+    }
+  },
+  "toolList": {
+    "tools": [
+      {
+        "name": "apply_feedback",
+        "title": "Применяю Feedback",
+        "description": "Load feedback guidance for a correction, proposal review, result check or global/project rule. Does not save memory.",
+        "inputSchema": {
+          "properties": {
+            "action": {
+              "enum": [
+                "correction",
+                "draft_review",
+                "result_check",
+                "project_rule"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "title": "apply_feedbackArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "properties": {
+            "result": {
+              "title": "Result",
+              "type": "string"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "apply_feedbackOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Применяю Feedback",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Применяю Feedback",
+          "openai/toolInvocation/invoked": "Применён Feedback"
+        }
+      },
+      {
+        "name": "check_memory_on_prompt",
+        "description": "Return the native prompt hook response for the current feedback memory.",
+        "inputSchema": {
+          "properties": {
+            "cwd": {
+              "title": "Cwd",
+              "type": "string"
+            },
+            "prompt": {
+              "title": "Prompt",
+              "type": "string"
+            },
+            "turn_id": {
+              "title": "Turn Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cwd",
+            "prompt",
+            "turn_id"
+          ],
+          "title": "check_memory_on_promptArguments",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "read_feedback",
+        "description": "Read the scoped feedback index or a named note and its storage location.",
+        "inputSchema": {
+          "properties": {
+            "cwd": {
+              "title": "Cwd",
+              "type": "string"
+            },
+            "scope": {
+              "default": "project",
+              "enum": [
+                "project",
+                "global"
+              ],
+              "title": "Scope",
+              "type": "string"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Name"
+            }
+          },
+          "required": [
+            "cwd"
+          ],
+          "title": "read_feedbackArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "read_feedbackDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "record_rejected_decision",
+        "description": "Record only an explicitly rejected concrete decision; never use for a rejected memory proposal, a quote, a one-off edit, or when the user forbids saving.",
+        "inputSchema": {
+          "properties": {
+            "cwd": {
+              "title": "Cwd",
+              "type": "string"
+            },
+            "decision": {
+              "title": "Decision",
+              "type": "string"
+            },
+            "when": {
+              "title": "When",
+              "type": "string"
+            },
+            "scope": {
+              "default": "project",
+              "enum": [
+                "project",
+                "global"
+              ],
+              "title": "Scope",
+              "type": "string"
+            },
+            "why": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Why"
+            },
+            "alternative": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Alternative"
+            }
+          },
+          "required": [
+            "cwd",
+            "decision",
+            "when"
+          ],
+          "title": "record_rejected_decisionArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "record_rejected_decisionDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    ]
+  }
+}
