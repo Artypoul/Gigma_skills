@@ -46,6 +46,8 @@ param(
     [switch]$HardBlocker,
     [string]$DelegationOutcome,
     [string]$DelegationScope,
+    [string]$DelegationAssignmentsJson,
+    [string]$DelegationTaskName,
     [string]$DelegationEvidence
 )
 
@@ -53,7 +55,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-$script:SchemaVersion = 4
+$script:SchemaVersion = 5
 $script:PolicyVersion = '0.4.1'
 $script:ListSeparator = '~~'
 
@@ -240,10 +242,23 @@ function Read-State {
         if ($state -and -not $state.ContainsKey('lastWriteToolSequence')) {
             $state.lastWriteToolSequence = if ($state.lastWriteToolUseId) { [int]$state.tools.count } else { $null }
         }
-        if ($state -and $state.delegation -and $state.delegation.completed -and -not $state.delegation.ContainsKey('completedToolSequence')) {
-            $state.delegation.completedToolSequence = [int]$state.tools.count
-        }
         if ($state) {
+            if (-not $state.ContainsKey('lastDelegationCheck')) { $state.lastDelegationCheck = $null }
+            if (-not $state.ContainsKey('observedDelegationCheckIds')) { $state.observedDelegationCheckIds = @() }
+            if (-not $state.ContainsKey('pendingDelegationChecks')) { $state.pendingDelegationChecks = @{} }
+            if (-not $state.ContainsKey('delegations')) {
+                $state.delegations = @()
+                if ($state['delegation']) {
+                    $legacy = New-DelegationAssignment -Outcome $state.delegation.outcome -Scope $state.delegation.scope -TurnId $state.turnId
+                    $legacy.authorityTurnIdHash = $state.delegation.authorityTurnIdHash
+                    $legacy.started = $state.delegation.started
+                    $legacy.toolUseId = $state.delegation.toolUseId
+                    # Old records did not distinguish synchronous results from asynchronous launch acknowledgments.
+                    if ($legacy.started) { $legacy.launchInvalid = $true }
+                    $state.delegations = @($legacy)
+                }
+                [void]$state.Remove('delegation')
+            }
             foreach ($entry in @($state.evidence)) {
                 if ($entry -and -not $entry.ContainsKey('toolSequence')) { $entry.toolSequence = 0 }
             }
@@ -321,9 +336,12 @@ function New-State {
             selfReview = 'pending'
             review = 'not_required'
         }
-        delegation = $null
+        delegations = @()
         tools = @{ count = 0; writes = 0; failures = 0 }
         lastTool = $null
+        lastDelegationCheck = $null
+        observedDelegationCheckIds = @()
+        pendingDelegationChecks = @{}
         lastWriteToolUseId = $null
         lastWriteToolSequence = $null
         lastWriteAt = $null
@@ -674,6 +692,7 @@ function Get-ToolClassification {
     $command = Get-CommandText $ToolInput
     if ($ToolName -eq 'Bash' -and (Test-IsQualityControlCommand $command)) { return @{ kind = 'management'; command = $command } }
     if ($ToolName -match '^(Agent|spawn_agent)$') { return @{ kind = 'delegation'; command = $command } }
+    if ($ToolName -match '^(send_message|interrupt_agent)$') { return @{ kind = 'delegation-control'; command = $command } }
     if ($ToolName -match '^(apply_patch|Edit|Write)$') { return @{ kind = 'write'; command = $command } }
     if ($ToolName -eq 'Bash') {
         $readPattern = '(?i)^\s*(rg\b|git\s+(status|diff|log|show|rev-parse|branch\s+--show-current|remote\s+(-v|get-url)|ls-files|ls-tree|cat-file)\b|gh\s+pr\s+(view|status|checks|diff|list)\b|gh\s+(issue|repo|run|workflow)\s+(view|list|status|watch)\b|gh\s+search\b|gh\s+auth\s+status\b|gh\s+(--version|version)\b|Get-Content\b|Get-ChildItem\b|Get-Item\b|Test-Path\b|Resolve-Path\b|Get-FileHash\b|Select-String\b|where\.exe\b|codex\s+(--version|features\s+list|plugin\s+list|doctor)\b)'
@@ -712,7 +731,7 @@ function Get-ToolClassification {
         if ($ToolName -match '(?i)(^|__)(get|list|read|search|find|status|inspect|view|query|fetch|open)(_|$)') { return @{ kind = 'read'; command = $command } }
         return @{ kind = 'external-write'; command = $command }
     }
-    if ($ToolName -match '^(update_plan|request_user_input)$') { return @{ kind = 'coordination'; command = $command } }
+    if ($ToolName -match '^(update_plan|request_user_input|list_agents|wait_agent)$') { return @{ kind = 'coordination'; command = $command } }
     return @{ kind = 'execute'; command = $command }
 }
 
@@ -900,6 +919,7 @@ function Get-RequiredAction {
         'execute' { 'execute' }
         'unclassified-shell' { 'unscoped-shell' }
         'delegation' { 'delegate' }
+        'delegation-control' { 'delegate' }
         'external-write' { 'production' }
         'production-shell' { 'production' }
         default { $null }
@@ -924,12 +944,245 @@ function Test-ProductionLockMatches {
     $true
 }
 
+function New-DelegationAssignment {
+    param([string]$Outcome, [string]$Scope, [string]$TurnId, [string]$TaskName)
+    @{
+        taskName = $TaskName
+        outcome = Get-NormalizedText $Outcome 500
+        scope = Get-NormalizedText $Scope 500
+        authorizedAt = Get-UtcNow
+        authorityTurnIdHash = (Get-Hash $TurnId).Substring(0, 24)
+        started = $false
+        completed = $false
+        verified = $false
+        toolUseId = $null
+        inputHash = $null
+        nativeTaskName = $null
+        transcriptPath = $null
+        launchInvalid = $false
+        completedAt = $null
+        completedToolSequence = $null
+        verifiedAt = $null
+        verifiedCompletion = $null
+        verifiedTranscriptLength = 0L
+        transcriptHeaderHash = $null
+    }
+}
+
+function Get-DelegationTranscriptPath {
+    param([AllowNull()][string]$Path)
+    if ($Path -and [IO.Path]::IsPathFullyQualified($Path)) { return [IO.Path]::GetFullPath($Path) }
+    $null
+}
+
+function Test-IsNativeDelegation {
+    param([string]$ToolName, [AllowNull()]$ToolInput)
+    $ToolName -eq 'spawn_agent' -or ($ToolName -eq 'Agent' -and $ToolInput -is [Collections.IDictionary] -and $ToolInput.Contains('task_name'))
+}
+
+function Test-ParentVerificationTool {
+    param([hashtable]$HookData, [string]$Kind)
+    -not $HookData['agent_id'] -and $HookData['tool_use_id'] -and $Kind -in @('read', 'execute', 'validate') -and
+        $HookData['tool_name'] -notin @('followup_task', 'send_message', 'interrupt_agent')
+}
+
+function Save-ParentVerificationStart {
+    param([hashtable]$State, [string]$Path, [hashtable]$HookData, [string]$Kind)
+    if (-not (Test-ParentVerificationTool $HookData $Kind)) { return }
+    $id = [string]$HookData.tool_use_id
+    if ($State.pendingDelegationChecks.ContainsKey($id) -or $id -cin $State.observedDelegationCheckIds) { return }
+    if (-not ($State.delegations | Where-Object { $_.started -and $_.nativeTaskName })) { return }
+    $transcript = Get-DelegationTranscriptPath $HookData['transcript_path']
+    if (-not $transcript) { return }
+    $State.pendingDelegationChecks[$id] = @{
+        startedAt = Get-UtcNow
+        transcriptPath = $transcript
+        toolName = [string]$HookData.tool_name
+        inputHash = Get-ToolInputHash $HookData.tool_input
+    }
+    Write-State -Path $Path -State $State
+}
+
+function Test-IsConfirmedAgentResult {
+    param([AllowNull()]$Response)
+    if (-not (Get-ToolSuccess $Response)) { return $false }
+    if ($Response -is [Collections.IDictionary]) {
+        if ($Response.Contains('success')) { return $Response['success'] -is [bool] -and $Response['success'] }
+        if ($Response.Contains('is_error')) { return $Response['is_error'] -is [bool] -and -not $Response['is_error'] }
+        $exitCode = if ($Response.Contains('exit_code')) { $Response['exit_code'] } else { $Response['exitCode'] }
+        return ($exitCode -is [int] -or $exitCode -is [long]) -and $exitCode -eq 0
+    }
+    if ($Response -isnot [string]) { return $false }
+    foreach ($label in @('OUTCOME:', 'EVIDENCE:', 'CHANGED_FILES:', 'LIMITATIONS:', 'PARENT_VERIFY:')) {
+        if ($Response -notmatch ('(?im)^\s*' + [regex]::Escape($label))) { return $false }
+    }
+    $true
+}
+
+function Test-DelegationPathMatches {
+    param([string]$Expected, [string]$Actual)
+    $Expected -and $Actual -and $Expected.Equals($Actual, (Get-PathStringComparison))
+}
+
+function Read-DelegationActivities {
+    param([hashtable]$Assignment, [string]$Session)
+    if ($Assignment.launchInvalid -or -not $Assignment.transcriptPath) { return }
+    try {
+        # Codex keeps the parent rollout open while the hook runs on Windows.
+        $stream = [IO.File]::Open($Assignment.transcriptPath, 'Open', 'Read', 'ReadWrite')
+        try {
+            $length = $stream.Length
+            if ($length -lt $Assignment.verifiedTranscriptLength) { return }
+            $reader = [IO.StreamReader]::new($stream, [Text.UTF8Encoding]::new($false, $true))
+            try {
+                $header = $reader.ReadLine()
+                if (-not $header) { return }
+                $meta = $header | ConvertFrom-Json -AsHashtable
+                if ($meta['type'] -cne 'session_meta' -or $meta['payload']['id'] -cne $Session) { return }
+                $headerHash = Get-Hash $header
+                if ($Assignment.transcriptHeaderHash -and $headerHash -cne $Assignment.transcriptHeaderHash) { return }
+                $activities = [Collections.Generic.List[hashtable]]::new()
+                while ($null -ne ($line = $reader.ReadLine())) {
+                    if (-not $line.StartsWith('{') -or -not $line.EndsWith('}')) { return }
+                    if (-not $line.Contains('"SubAgentActivity"')) { continue }
+                    $row = $line | ConvertFrom-Json -AsHashtable
+                    if ($row -isnot [Collections.IDictionary]) { return }
+                    if ($row['type'] -cne 'event_msg') { continue }
+                    $payload = $row['payload']
+                    if ($payload['type'] -cne 'item_completed' -or $payload['thread_id'] -cne $Session) { continue }
+                    $item = $payload['item']
+                    if ($item['type'] -cne 'SubAgentActivity') { continue }
+                    $activity = @{
+                        id = $item['id']
+                        kind = $item['kind']
+                        child = $item['agent_thread_id']
+                        path = $item['agent_path']
+                        timestamp = $row['timestamp']
+                    }
+                    $activities.Add($activity)
+                }
+            } finally { $reader.Dispose() }
+        } finally { $stream.Dispose() }
+        return @{ activities = $activities; length = $length; headerHash = $headerHash }
+    } catch {
+        # Missing, unreadable, and malformed rollout data cannot establish a child identity.
+        return
+    }
+}
+
+function Find-DelegationStart {
+    param([hashtable]$Assignment, [string]$Session, $Activities)
+    $starts = @($Activities | Where-Object { $_.id -ceq $Assignment.toolUseId })
+    if ($starts.Count -eq 0) { return }
+    $start = $starts[0]
+    if ($start.kind -cne 'started' -or $start.child -isnot [string] -or -not $start.child -or $start.child -ceq $Session -or
+        $start.path -isnot [string] -or -not $start.path.StartsWith('/') -or $start.path.Split('/')[-1] -cne $Assignment.nativeTaskName -or
+        -not $start.timestamp) { return }
+    try {
+        $startTime = [DateTimeOffset]$start.timestamp
+        foreach ($activity in $Activities) {
+            if ($activity.id -ceq $Assignment.toolUseId) {
+                if ($activity.kind -cne $start.kind -or $activity.child -cne $start.child -or $activity.path -cne $start.path -or $activity.timestamp -cne $start.timestamp) { return }
+            } elseif (($activity.child -ceq $start.child -or $activity.path -ceq $start.path) -and
+                [DateTimeOffset]$activity.timestamp -ge $startTime -and
+                ($activity.kind -ceq 'started' -or $activity.child -cne $start.child -or $activity.path -cne $start.path)) { return }
+        }
+        return $start
+    } catch {
+        # An invalid timestamp makes the launch order ambiguous.
+        return
+    }
+}
+
+function Get-DelegationCompletion {
+    param([hashtable]$Assignment, [string]$Session)
+    $transcript = Read-DelegationActivities -Assignment $Assignment -Session $Session
+    if (-not $transcript) { return }
+    $start = Find-DelegationStart -Assignment $Assignment -Session $Session -Activities $transcript.activities
+    if (-not $start) { return }
+    try {
+        $seen = [Collections.Generic.Dictionary[string, hashtable]]::new([StringComparer]::Ordinal)
+        $completion = $null
+        $startTime = [DateTimeOffset]$start.timestamp
+        $latestTime = $startTime
+        foreach ($activity in $transcript.activities) {
+            if ($activity.id -cne $Assignment.toolUseId -and $activity.child -cne $start.child -and $activity.path -cne $start.path) { continue }
+            if ($activity.id -isnot [string] -or -not $activity.id -or $activity.kind -isnot [string] -or
+                $activity.child -isnot [string] -or $activity.path -isnot [string] -or -not $activity.timestamp) { return }
+            $activityTime = [DateTimeOffset]$activity.timestamp
+            if ($activityTime -lt $startTime -and $activity.id -cne $Assignment.toolUseId) { continue }
+            if ($activity.child -cne $start.child -or $activity.path -cne $start.path) { return }
+            if ($seen.ContainsKey($activity.id)) {
+                $previous = $seen[$activity.id]
+                if ($previous.kind -cne $activity.kind -or $previous.timestamp -cne $activity.timestamp) { return }
+                continue
+            }
+            $seen.Add($activity.id, $activity)
+            if ($activity.id -ceq $Assignment.toolUseId) { continue }
+            if (-not $seen.ContainsKey($Assignment.toolUseId) -or $activity.kind -ceq 'started') { return }
+            if ($activityTime -lt $latestTime) { continue }
+            # A later interaction or a non-success activity invalidates the earlier handoff.
+            $completion = if ($activityTime -gt $latestTime -and $activity.kind -ceq 'completed') { $activity } else { $null }
+            $latestTime = $activityTime
+        }
+        if ($completion) {
+            return @{
+                id = Get-ToolInputHash @{ start = $start; completion = $completion }
+                at = $latestTime
+                transcriptLength = $transcript.length
+                headerHash = $transcript.headerHash
+            }
+        }
+    } catch {
+        # Missing, unreadable, and malformed rollout data cannot establish completion.
+        return
+    }
+}
+
+function Test-DelegationVerified {
+    param([hashtable]$Assignment, [string]$Session)
+    if (-not $Assignment.verified) { return $false }
+    if (-not $Assignment.nativeTaskName) { return $true }
+    $current = Get-DelegationCompletion -Assignment $Assignment -Session $Session
+    $current -and $current.id -ceq $Assignment.verifiedCompletion
+}
+
+function Test-PendingNativeDelegation {
+    param([hashtable]$State)
+    foreach ($assignment in $State.delegations) {
+        if ($assignment.nativeTaskName -and -not $assignment.launchInvalid -and -not (Test-DelegationVerified -Assignment $assignment -Session $State.sessionId)) { return $true }
+    }
+    $false
+}
+
+function Test-DelegationControlTarget {
+    param([hashtable]$State, [hashtable]$HookData)
+    if ($HookData['agent_id']) { return $false }
+    $target = Get-NestedValue -Value $HookData.tool_input -Path 'target'
+    if ($target -isnot [string] -or -not $target) { return $false }
+    $name = $target.Split('/')[-1]
+    $assignments = @($State.delegations | Where-Object { $_.nativeTaskName -ceq $name })
+    if ($assignments.Count -ne 1) { return $false }
+    $assignment = $assignments[0]
+    $path = Get-DelegationTranscriptPath $HookData['transcript_path']
+    if (-not (Test-DelegationPathMatches $assignment.transcriptPath $path)) { return $false }
+    $transcript = Read-DelegationActivities -Assignment $assignment -Session $State.sessionId
+    if (-not $transcript) { return $false }
+    $start = Find-DelegationStart -Assignment $assignment -Session $State.sessionId -Activities $transcript.activities
+    $start -and ($target -ceq $assignment.nativeTaskName -or $target -ceq $start.path)
+}
+
 function Get-ReadinessProblems {
     param([Parameter(Mandatory)][hashtable]$State)
     $problems = [Collections.Generic.List[string]]::new()
     if (-not $State.task) { $problems.Add('Task Lock is missing.') }
     if ($State.ContainsKey('failedWritePending') -and $State.failedWritePending) { $problems.Add('A failed write still requires recovery verification.') }
-    if ($State.ContainsKey('delegation') -and $State.delegation -and -not $State.delegation.verified) { $problems.Add('Delegated work has not been independently verified by the parent.') }
+    foreach ($assignment in $State.delegations) {
+        if (-not (Test-DelegationVerified -Assignment $assignment -Session $State.sessionId)) {
+            $problems.Add('Delegated work has not been independently verified by the parent.')
+            break
+        }
+    }
     foreach ($name in @('clarification', 'context', 'risk')) {
         if ([string]$State.gates[$name] -ne 'passed') { $problems.Add("Gate '$name' is not passed.") }
     }
@@ -1018,10 +1271,16 @@ function Invoke-UserPromptSubmit {
         }
         if (-not $state) { $state = New-State $HookData }
         if ([string]$state.status -in @('ready', 'partial', 'blocked', 'unknown')) {
-            $previous = $state
-            $state = New-State $HookData
-            $state.phase = 'needs_task_decision'
-            $state.previousTaskHash = if ($previous.task) { Get-Hash (($previous.task | ConvertTo-Json -Depth 12 -Compress)) } else { $null }
+            if (Test-PendingNativeDelegation $state) {
+                $state.status = 'active'
+                $state.phase = 'task_locked'
+                $state.stopOverride = $false
+            } else {
+                $previous = $state
+                $state = New-State $HookData
+                $state.phase = 'needs_task_decision'
+                $state.previousTaskHash = if ($previous.task) { Get-Hash (($previous.task | ConvertTo-Json -Depth 12 -Compress)) } else { $null }
+            }
         }
         $state.turnId = [string]$HookData.turn_id
         $state.model = [string]$HookData.model
@@ -1031,6 +1290,8 @@ function Invoke-UserPromptSubmit {
         $state.confirmationTurnId = $null
         $state.delegationCandidate = $false
         $state.delegationCandidateTurnId = $null
+        $currentTurnHash = (Get-Hash ([string]$state.turnId)).Substring(0, 24)
+        $state.delegations = @($state.delegations | Where-Object { $_.started -or $_.authorityTurnIdHash -ceq $currentTurnHash })
         if ($state.task) {
             $state.task.productionAuthorized = $false
             $state.task.productionAuthorizationTurnIdHash = $null
@@ -1047,7 +1308,8 @@ function Invoke-UserPromptSubmit {
         $stop = $stopCandidate -match '(?i)(^|\s)(стоп|оставь|не туда|pause|stop)(\s|$)'
         $negatedConfirm = $prompt -match "(?is)(\b(?:do\s+not|don['’]?t|never)\s+(?:confirm|execute|deploy|run)\b.{0,80}(?:production|продакш|боев)|(?:production|продакш|боев).{0,80}\b(?:not\s+confirmed|do\s+not|don['’]?t|never)\b|(?:^|\s)не\s+(?:подтверждаю|подтверждать|выполняй|делай|запускай)\b.{0,80}(?:production|продакш|боев)|(?:production|продакш|боев).{0,80}(?:^|\s)не\s+(?:подтверждаю|подтверждать|выполняй|делай|запускай)\b)"
         $confirm = -not $negatedConfirm -and $prompt -match '(?is)((подтверждаю|да,?\s*(выполняй|делай|запускай)|confirm(ed)?).{0,60}(production|продакш|боев)|(production|продакш|боев).{0,60}(подтверждаю|выполняй|делай|confirm|execute))'
-        $delegationRequested = $prompt -match '(?is)(субагент|подагент|делегир|параллельн.*агент|subagent|delegate|spawn\s+agent)'
+        $delegationNegated = $prompt -match "(?is)(\b(?:do\s+not|don['’]?t|never)\s+(?:(?:use|start|spawn)\s+(?:any\s+)?(?:sub)?agents?|delegate)\b|\b(?:without|no)\s+(?:subagents?|delegation)\b|(?:^|\s)(?:без\s+(?:субагент|подагент|делег)|не\s+(?:делегируй|используй\s+(?:субагент|подагент))))"
+        $delegationRequested = -not $delegationNegated -and $prompt -match '(?is)(субагент|подагент|делегир|параллельн.*агент|subagent|delegate|spawn\s+agent)'
         $autoReview = $prompt -match '(?is)(monster|монстр).*(PR\s*#?\d+).*(base|head).*(checklist|чек)'
         if ($stop) {
             $state.stopOverride = $true
@@ -1107,6 +1369,9 @@ function Invoke-PreToolUse {
     Invoke-WithSessionLock -Id $id -Operation {
         $path = Get-StatePath -Root $Root -Id $id
         $state = Read-State $path
+        if ($classification.kind -eq 'delegation-control' -and (-not $state -or -not $state.task)) {
+            $decisionBox.value = New-PreToolDeny 'Controlling a subagent requires a bounded parent Task Lock.'; return
+        }
         if (-not $state) {
             if (Test-Path -LiteralPath $path) {
                 # Файл состояния есть, но не читается: это порча, а не отсутствие — fail closed.
@@ -1125,10 +1390,15 @@ function Invoke-PreToolUse {
             $decisionBox.value = Get-AdvisoryDecision -Classification $classification -Root $Root -Id $id -DryRun:$DryRun -ToolName $toolName -WarnMessage 'First-pass quality: no Task Lock, so gates run in advisory mode (production actions stay blocked). For strict enforcement run StartTask (audited, or -FullySpecified -SpecificationBasis) after the clarification.'
             return
         }
-        if ([string]$state.status -ne 'active') {
-            # Advisory-режим: прежний замок завершён; новые сообщения не должны блокироваться намертво.
-            $decisionBox.value = Get-AdvisoryDecision -Classification $classification -Root $Root -Id $id -DryRun:$DryRun -ToolName $toolName -WarnMessage "First-pass quality: previous Task Lock is terminal ($($state.status)) — advisory mode until a new Task Lock is created (production actions stay blocked)."
-            return
+        if ([string]$state.status -ne 'active' -and $classification.kind -ne 'delegation-control') {
+            if (-not (Test-PendingNativeDelegation $state)) {
+                # Advisory-режим: прежний замок завершён; новые сообщения не должны блокироваться намертво.
+                $decisionBox.value = Get-AdvisoryDecision -Classification $classification -Root $Root -Id $id -DryRun:$DryRun -ToolName $toolName -WarnMessage "First-pass quality: previous Task Lock is terminal ($($state.status)) — advisory mode until a new Task Lock is created (production actions stay blocked)."
+                return
+            }
+            if ($classification.kind -notin @('read', 'validate', 'coordination')) {
+                $decisionBox.value = New-PreToolDeny 'Parent verification of the delegated result is required before mutation.'; return
+            }
         }
         $requiredAction = Get-RequiredAction -Classification $classification
         if ($requiredAction -and $requiredAction -notin @($state.task.allowedActions)) {
@@ -1137,7 +1407,10 @@ function Invoke-PreToolUse {
         if ($toolName -eq 'Bash' -and (Test-HasShellCommandChaining ([string]$classification.command))) {
             $decisionBox.value = New-PreToolDeny 'Run one shell command per tool call; chained, piped, multiline, and backtick-composed commands cannot be classified safely.'; return
         }
-        if ($classification.kind -in @('read', 'validate')) { return }
+        if ($classification.kind -in @('read', 'validate')) {
+            if (-not $DryRun) { Save-ParentVerificationStart $state $path $HookData $classification.kind }
+            return
+        }
         if ([string]$HookData.permission_mode -eq 'plan' -and $classification.kind -notin @('coordination', 'read', 'validate')) {
             $decisionBox.value = New-PreToolDeny 'Plan permission mode does not allow implementation or side effects.'; return
         }
@@ -1154,19 +1427,50 @@ function Invoke-PreToolUse {
             $decisionBox.value = New-PreToolDeny 'Version-control publication actions require a PR Task Lock.'; return
         }
         if ($state.failedWritePending) { $decisionBox.value = New-PreToolDeny 'A previous write failed or has unknown outcome. Inspect current state and run AcknowledgeWriteRecovery before another mutation.'; return }
+        if ($classification.kind -eq 'delegation-control') {
+            if (-not (Test-DelegationControlTarget $state $HookData)) {
+                $decisionBox.value = New-PreToolDeny 'The target does not match a trusted native launch in this parent session.'
+            }
+            return
+        }
         if ($classification.kind -eq 'delegation') {
-            if (-not $state.delegation) { $decisionBox.value = New-PreToolDeny 'Delegation is not authorized in the Task Lock. Run AuthorizeDelegation with bounded outcome and scope.'; return }
-            if ($state.delegation.started -and -not $state.delegation.verified) { $decisionBox.value = New-PreToolDeny 'The existing delegated handoff is still awaiting parent verification.'; return }
+            if ($HookData['agent_id']) { $decisionBox.value = New-PreToolDeny 'This delegation grant belongs to the parent session.'; return }
+            $callId = [string]$HookData.tool_use_id
+            $native = Test-IsNativeDelegation $toolName $HookData.tool_input
+            $nativeName = if ($native) { Get-NestedValue -Value $HookData.tool_input -Path 'task_name' }
+            if ($native -and ($nativeName -isnot [string] -or $nativeName -cnotmatch '^[a-z0-9_]+$')) {
+                $decisionBox.value = New-PreToolDeny 'A native delegation requires a valid task_name.'; return
+            }
+            $turnHash = (Get-Hash ([string]$HookData.turn_id)).Substring(0, 24)
+            $matches = @($state.delegations | Where-Object {
+                $_.authorityTurnIdHash -ceq $turnHash -and (-not $_.taskName -or ($native -and $_.taskName -ceq $nativeName))
+            })
+            if ($matches.Count -ne 1 -or -not $callId -or [string]$HookData.turn_id -cne [string]$state.turnId) {
+                $decisionBox.value = New-PreToolDeny 'This launch does not match a bounded delegation grant from the latest user prompt.'; return
+            }
+            $assignment = $matches[0]
+            $inputHash = Get-ToolInputHash $HookData.tool_input
+            if ($assignment.started) {
+                if ($DryRun -and $assignment.toolUseId -ceq $callId -and $assignment.inputHash -ceq $inputHash) { return }
+                $decisionBox.value = New-PreToolDeny 'This assignment has already used its approved launch.'; return
+            }
+            if (@($state.delegations | Where-Object { $_.toolUseId -ceq $callId -or ($nativeName -and $_.nativeTaskName -ceq $nativeName) }).Count -gt 0) {
+                $decisionBox.value = New-PreToolDeny 'This task name or tool use ID already belongs to a delegated assignment.'; return
+            }
             if (-not $DryRun) {
-                $state.delegation.started = $true
-                $state.delegation.verified = $false
-                $state.delegation.toolUseId = [string]$HookData.tool_use_id
+                $assignment.started = $true
+                $assignment.toolUseId = $callId
+                $assignment.inputHash = $inputHash
+                $assignment.nativeTaskName = $nativeName
+                if ($native) { $assignment.transcriptPath = Get-DelegationTranscriptPath $HookData['transcript_path'] }
                 Write-State -Path $path -State $state
             }
             return
         }
-        if ($state.delegation -and $state.delegation.started -and -not $state.delegation.verified) {
-            $decisionBox.value = New-PreToolDeny 'Parent verification of the delegated result is required before mutation.'; return
+        foreach ($assignment in $state.delegations) {
+            if ($assignment.started -and -not $assignment.launchInvalid -and -not (Test-DelegationVerified -Assignment $assignment -Session $id)) {
+                $decisionBox.value = New-PreToolDeny 'Parent verification of the delegated result is required before mutation.'; return
+            }
         }
         $workdir = Get-ToolWorkdir -ToolInput $HookData.tool_input -Fallback ([string]$HookData.cwd)
         if (-not (Test-PathWithinScope -Candidate $workdir -Roots @($state.task.scopePaths))) {
@@ -1266,6 +1570,7 @@ function Invoke-PreToolUse {
                 $decisionBox.value = New-PreToolDeny 'Commit/push/PR publication requires passed pre-publish evidence and self-review gates.'; return
             }
         }
+        if (-not $DryRun -and $classification.kind -eq 'execute') { Save-ParentVerificationStart $state $path $HookData $classification.kind }
     }
     if ($decisionBox.value) {
         $stateForLog = Read-State (Get-StatePath -Root $Root -Id $id)
@@ -1307,6 +1612,21 @@ function Invoke-PostToolUse {
             observedAt = $observedAt
             responseHash = $responseHash
         }
+        $toolUseId = $state.lastTool.toolUseId
+        if ($state.task -and $toolUseId -cnotin $state.observedDelegationCheckIds -and (Test-ParentVerificationTool $HookData $classification.kind)) {
+            $state.observedDelegationCheckIds += $toolUseId
+            $state.lastDelegationCheck = $state.lastTool.Clone()
+            $state.lastDelegationCheck.transcriptPath = Get-DelegationTranscriptPath $HookData['transcript_path']
+            $state.lastDelegationCheck.startedAt = $null
+            $checkStart = $state.pendingDelegationChecks[$toolUseId]
+            if ($checkStart) {
+                [void]$state.pendingDelegationChecks.Remove($toolUseId)
+                if ($checkStart.toolName -ceq $toolName -and $checkStart.inputHash -ceq (Get-ToolInputHash $HookData.tool_input) -and
+                    (Test-DelegationPathMatches $checkStart.transcriptPath $state.lastDelegationCheck.transcriptPath)) {
+                    $state.lastDelegationCheck.startedAt = $checkStart.startedAt
+                }
+            }
+        }
         $mutationKinds = @('write', 'unclassified-shell', 'vcs-stage', 'commit', 'push', 'pr-write', 'external-write', 'production-shell')
         if ($classification.kind -in $mutationKinds) {
             $state.tools.writes = [int]$state.tools.writes + 1
@@ -1334,11 +1654,27 @@ function Invoke-PostToolUse {
         if ($success -and [string]$state.status -eq 'active' -and $classification.kind -eq 'push' -and $state.task -and $state.task.reviewRequired) {
             $state.gates.review = 'pending'
         }
-        if ($classification.kind -eq 'delegation' -and $state.delegation) {
-            $state.delegation.completed = $true
-            $state.delegation.completedAt = Get-UtcNow
-            $state.delegation.completedToolSequence = $toolSequence
-            $state.delegation.verified = $false
+        if ($classification.kind -eq 'delegation' -and -not $HookData['agent_id']) {
+            foreach ($assignment in $state.delegations) {
+                if (-not $assignment.started -or $assignment.toolUseId -cne [string]$HookData.tool_use_id -or $assignment.launchInvalid) { continue }
+                $native = Test-IsNativeDelegation $toolName $HookData.tool_input
+                if ([bool]$assignment.nativeTaskName -ne $native -or $assignment.inputHash -cne (Get-ToolInputHash $HookData.tool_input)) {
+                    $assignment.launchInvalid = $true
+                } elseif ($native) {
+                    $postPath = Get-DelegationTranscriptPath $HookData['transcript_path']
+                    if (-not $success -or ($postPath -and $assignment.transcriptPath -and -not (Test-DelegationPathMatches $assignment.transcriptPath $postPath))) {
+                        $assignment.launchInvalid = $true
+                    } elseif (-not $assignment.transcriptPath) {
+                        $assignment.transcriptPath = $postPath
+                    }
+                } elseif (-not $assignment.completed -and (Test-IsConfirmedAgentResult $HookData.tool_response)) {
+                    $assignment.completed = $true
+                    $assignment.completedAt = $observedAt
+                    $assignment.completedToolSequence = $toolSequence
+                } elseif (-not $assignment.completed) {
+                    $assignment.launchInvalid = $true
+                }
+            }
         }
         if ($classification.kind -eq 'external-write' -and $state.pendingProduction -and $state.pendingProduction.toolUseId -eq [string]$HookData.tool_use_id) {
             $state.lastProduction = @{
@@ -1410,10 +1746,19 @@ function Invoke-PermissionRequest {
 function Invoke-SubagentStart {
     param([Parameter(Mandatory)][hashtable]$HookData, [Parameter(Mandatory)][string]$Root)
     $state = Read-State (Get-StatePath -Root $Root -Id ([string]$HookData.session_id))
-    if (-not $state -or -not $state.delegation) {
+    if (-not $state -or -not $state.delegations) {
         return @{ systemMessage = 'Subagent started without a bounded handoff. Treat its output as untrusted and do not mutate.' }
     }
-    $context = "Bounded subagent handoff. Outcome: $($state.delegation.outcome). Scope: $($state.delegation.scope). Mode: $($state.task.mode). Authority is not expanded. End with all exact labels: OUTCOME:, EVIDENCE:, CHANGED_FILES:, LIMITATIONS:, PARENT_VERIFY:."
+    $callId = [string]$HookData['tool_use_id']
+    $matches = @($state.delegations | Where-Object { $callId -and $_.toolUseId -ceq $callId })
+    if ($matches.Count -eq 0 -and $state.delegations.Count -eq 1 -and -not $state.delegations[0].taskName) {
+        $matches = @($state.delegations[0])
+    }
+    $context = 'Follow the scope and outcome supplied in your assignment. Authority is not expanded.'
+    if ($matches.Count -eq 1) {
+        $context = "Bounded subagent handoff. Outcome: $($matches[0].outcome). Scope: $($matches[0].scope). Mode: $($state.task.mode). Authority is not expanded."
+    }
+    $context += ' End with all exact labels: OUTCOME:, EVIDENCE:, CHANGED_FILES:, LIMITATIONS:, PARENT_VERIFY:.'
     @{ hookSpecificOutput = @{ hookEventName = 'SubagentStart'; additionalContext = $context } }
 }
 
@@ -1487,6 +1832,9 @@ function Invoke-Stop {
             $problems = @(Get-ReadinessProblems $state)
             if ($problems.Count -gt 0) { $outputBox.value = New-StopBlock ('Ready is not supported by evidence: ' + ($problems -join ' ')); return }
         }
+        if ($state.status -eq 'ready' -and $state.postTerminalActivity -and (Test-PendingNativeDelegation $state)) {
+            $outputBox.value = New-StopBlock 'Ready requires fresh parent verification of the pending native handoff.'; return
+        }
         if ($state.status -in @('partial', 'blocked', 'unknown')) {
             if (-not $state.terminal.reason -or @($state.terminal.limitations).Count -eq 0 -or -not $state.terminal.nextAction) {
                 $outputBox.value = New-StopBlock 'Partial/blocked/unknown requires a reason, limitations, and next action.'; return
@@ -1550,6 +1898,13 @@ function Invoke-StateAction {
         if (-not $state) { throw 'Quality state is missing for this session.' }
         switch ($Action) {
             'StartTask' {
+                foreach ($assignment in $state.delegations) {
+                    if (($state.status -eq 'active' -or $assignment.nativeTaskName) -and $assignment.started -and
+                        -not $assignment.launchInvalid -and
+                        -not (Test-DelegationVerified -Assignment $assignment -Session $state.sessionId)) {
+                        throw 'Parent verification of the delegated result is required before replacing an active Task Lock.'
+                    }
+                }
                 if ($FullySpecified -and [string]::IsNullOrWhiteSpace($SpecificationBasis)) {
                     throw 'SpecificationBasis is required with -FullySpecified so the skipped clarification is auditable.'
                 }
@@ -1634,7 +1989,9 @@ function Invoke-StateAction {
                 $state.failedWritePending = $false
                 $state.pendingProduction = $null
                 $state.lastProduction = $null
-                $state.delegation = $null
+                $state.delegations = @()
+                $state.lastDelegationCheck = $null
+                $state.pendingDelegationChecks = @{}
                 $state.clarified = $true
                 $state.contextConfirmed = $true
                 $state.phase = 'task_locked'
@@ -1786,37 +2143,78 @@ function Invoke-StateAction {
             }
             'AuthorizeDelegation' {
                 if (-not $state.task) { throw 'Task Lock is missing.' }
-                if (-not $DelegationOutcome -or -not $DelegationScope) { throw 'DelegationOutcome and DelegationScope are required.' }
                 if ('delegate' -notin @($state.task.allowedActions)) { throw 'The Task Lock does not allow delegation.' }
                 if (-not $state.delegationCandidate -or -not $state.delegationCandidateTurnId -or [string]$state.delegationCandidateTurnId -ne [string]$state.turnId) { throw 'The latest user prompt does not explicitly authorize delegation.' }
-                if ($state.delegation -and -not $state.delegation.verified) { throw 'Existing delegated work must be verified before another delegation.' }
-                $state.delegation = @{
-                    outcome = Get-NormalizedText $DelegationOutcome 500
-                    scope = Get-NormalizedText $DelegationScope 500
-                    authorizedAt = Get-UtcNow
-                    authorityTurnIdHash = (Get-Hash ([string]$state.turnId)).Substring(0, 24)
-                    started = $false
-                    completed = $false
-                    verified = $false
-                    toolUseId = $null
-                    completedAt = $null
-                    completedToolSequence = $null
-                    verifiedAt = $null
+                foreach ($assignment in $state.delegations) {
+                    if (-not (Test-DelegationVerified -Assignment $assignment -Session $state.sessionId)) {
+                        throw 'Existing delegated work must be verified before another delegation.'
+                    }
+                }
+                $previousNative = @($state.delegations | Where-Object { $_.nativeTaskName })
+                if ($script:PSBoundParameters.ContainsKey('DelegationAssignmentsJson')) {
+                    if ($DelegationOutcome -or $DelegationScope) { throw 'Use either DelegationAssignmentsJson or the singleton outcome and scope.' }
+                    $requested = ConvertFrom-Json -InputObject $DelegationAssignmentsJson -AsHashtable -NoEnumerate
+                    if ($requested -isnot [array] -or $requested.Count -eq 0) { throw 'DelegationAssignmentsJson must be a nonempty JSON array.' }
+                    $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+                    foreach ($previous in $previousNative) { [void]$names.Add($previous.nativeTaskName) }
+                    $assignments = @(foreach ($entry in $requested) {
+                        if ($entry -isnot [Collections.IDictionary] -or $entry.Count -ne 3 -or
+                            $entry['taskName'] -isnot [string] -or $entry['taskName'] -cnotmatch '^[a-z0-9_]+$' -or
+                            $entry['scope'] -isnot [string] -or [string]::IsNullOrWhiteSpace($entry['scope']) -or
+                            $entry['outcome'] -isnot [string] -or [string]::IsNullOrWhiteSpace($entry['outcome']) -or -not $names.Add($entry['taskName'])) {
+                            throw 'Each delegation requires a unique native taskName and a nonempty scope and outcome.'
+                        }
+                        New-DelegationAssignment -Outcome $entry['outcome'] -Scope $entry['scope'] -TurnId $state.turnId -TaskName $entry['taskName']
+                    })
+                    $state.delegations = $previousNative + $assignments
+                    $resultBox.value = @{ action = 'AuthorizeDelegation'; delegations = $assignments }
+                } else {
+                    if ([string]::IsNullOrWhiteSpace($DelegationOutcome) -or [string]::IsNullOrWhiteSpace($DelegationScope)) {
+                        throw 'DelegationOutcome and DelegationScope are required.'
+                    }
+                    $assignment = New-DelegationAssignment -Outcome $DelegationOutcome -Scope $DelegationScope -TurnId $state.turnId
+                    $state.delegations = $previousNative + @($assignment)
+                    $resultBox.value = @{ action = 'AuthorizeDelegation'; delegation = $assignment }
                 }
                 $state.delegationCandidate = $false
                 $state.delegationCandidateTurnId = $null
-                $resultBox.value = @{ action = 'AuthorizeDelegation'; delegation = $state.delegation }
             }
             'VerifyDelegation' {
-                if (-not $state.delegation -or -not $state.delegation.completed) { throw 'No completed delegated handoff is awaiting verification.' }
+                $matches = if ($DelegationTaskName) {
+                    $state.delegations | Where-Object { $_.taskName -ceq $DelegationTaskName -or $_.nativeTaskName -ceq $DelegationTaskName }
+                } elseif ($state.delegations.Count -eq 1) {
+                    $state.delegations[0]
+                } else {
+                    $state.delegations | Where-Object { -not $_.taskName -and -not (Test-DelegationVerified -Assignment $_ -Session $state.sessionId) }
+                }
+                $matches = @($matches | Where-Object { $_ })
+                if ($matches.Count -ne 1) { throw 'Select one authorized assignment by DelegationTaskName.' }
+                $assignment = $matches[0]
+                if (-not $assignment.started -or $assignment.launchInvalid) { throw 'No trusted delegated launch is awaiting verification.' }
                 if ([string]::IsNullOrWhiteSpace($DelegationEvidence)) { throw 'DelegationEvidence is required.' }
-                if (-not $state.lastTool -or -not $state.lastTool.success -or [string]$state.lastTool.kind -notin @('read', 'execute', 'validate')) { throw 'Parent verification requires a successful non-delegated read, execution, or validator tool result.' }
-                if ([int]$state.lastTool.toolSequence -le [int]$state.delegation.completedToolSequence) { throw 'Parent verification tool result predates the delegated handoff.' }
-                $state.delegation.verified = $true
-                $state.delegation.verifiedAt = Get-UtcNow
-                $state.delegation.verificationHash = Get-Hash $DelegationEvidence
-                $state.delegation.verificationToolUseId = $state.lastTool.toolUseId
-                $resultBox.value = @{ action = 'VerifyDelegation'; verified = $true; toolUseId = $state.lastTool.toolUseId }
+                $check = $state.lastDelegationCheck
+                if (-not $check -or -not $check.success -or -not $check.toolUseId) { throw 'Parent verification requires a successful non-delegated read, execution, or validator tool result.' }
+                if ($assignment.nativeTaskName) {
+                    $completion = Get-DelegationCompletion -Assignment $assignment -Session $state.sessionId
+                    if (-not $completion) { throw 'No positive completion for this launch was found in the parent rollout.' }
+                    if (-not (Test-DelegationPathMatches $assignment.transcriptPath $check.transcriptPath)) { throw 'Parent verification was observed with a different or missing rollout.' }
+                    if (-not $check.startedAt -or [DateTimeOffset]$check.startedAt -le $completion.at -or [DateTimeOffset]$check.observedAt -le $completion.at) {
+                        throw 'Parent verification must begin and finish after the delegated handoff.'
+                    }
+                    $assignment.completed = $true
+                    $assignment.completedAt = $completion.at.ToString('o')
+                    $assignment.verifiedCompletion = $completion.id
+                    $assignment.verifiedTranscriptLength = $completion.transcriptLength
+                    $assignment.transcriptHeaderHash = $completion.headerHash
+                } else {
+                    if (-not $assignment.completed) { throw 'No successful synchronous delegated handoff is awaiting verification.' }
+                    if ([int]$check.toolSequence -le [int]$assignment.completedToolSequence) { throw 'Parent verification tool result predates the delegated handoff.' }
+                }
+                $assignment.verified = $true
+                $assignment.verifiedAt = Get-UtcNow
+                $assignment.verificationHash = Get-Hash $DelegationEvidence
+                $assignment.verificationToolUseId = $check.toolUseId
+                $resultBox.value = @{ action = 'VerifyDelegation'; verified = $true; toolUseId = $check.toolUseId; taskName = $assignment.taskName }
             }
             'AcknowledgeWriteRecovery' {
                 if (-not $state.failedWritePending) { throw 'No failed write is awaiting recovery.' }
@@ -1827,9 +2225,13 @@ function Invoke-StateAction {
                 $state.writeRecovery = @{ reasonHash = Get-Hash $Reason; toolUseId = $state.lastTool.toolUseId; recoveredAt = Get-UtcNow }
                 $resultBox.value = @{ action = 'AcknowledgeWriteRecovery'; recovered = $true; toolUseId = $state.lastTool.toolUseId }
             }
-            'ShowStatus' { $resultBox.value = $state }
+            'ShowStatus' {
+                $resultBox.value = $state.Clone()
+                $resultBox.value.delegation = if ($state.delegations.Count -eq 1) { $state.delegations[0] }
+            }
             'ResetTask' {
                 if ($state.status -notin @('ready', 'partial', 'blocked', 'unknown') -and -not $state.stopOverride) { throw 'An active task cannot be reset without a terminal status or stop override.' }
+                if (Test-PendingNativeDelegation $state) { throw 'Parent verification of the delegated result is required before resetting the Task Lock.' }
                 $state = New-State @{ session_id = $id; turn_id = $state.turnId; model = $state.model; cwd = $state.cwd }
                 $resultBox.value = @{ action = 'ResetTask'; phase = $state.phase }
             }

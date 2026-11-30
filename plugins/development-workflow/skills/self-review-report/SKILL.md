@@ -7,6 +7,8 @@ description: Use when a final response needs an evidence, scope, permission, or 
 
 Before every final response, including a clarification, stopped response, or blocked result, review the current task result and draft privately. Fix in-scope issues before the user sees the response, then report the outcome concisely.
 
+Use the current task acceptance criteria in the selected review pass. Compare each applicable criterion with current evidence from the agreed route through the authorized endpoint, and name any unfinished criterion. Reuse the existing `DoneWhen` when present.
+
 ## Select the review protocol first
 
 | Observable condition | Active protocol |

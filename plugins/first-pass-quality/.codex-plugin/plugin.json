@@ -1,6 +1,6 @@
 {
   "name": "first-pass-quality",
-  "version": "0.4.1+codex.20260809233000",
+  "version": "0.4.2+codex.20260809233000",
   "description": "Enforces task scope, fresh evidence, one-shot production identity, and honest completion in Codex.",
   "author": {
     "name": "Artypoul"
