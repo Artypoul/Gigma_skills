@@ -1,0 +1,30 @@
+{
+  "name": "school-meals",
+  "version": "0.1.0",
+  "description": "Заполнение и проверка табеля школьного питания по подтверждённым данным посещаемости.",
+  "author": {
+    "name": "Artypoul"
+  },
+  "license": "MIT",
+  "keywords": [
+    "school",
+    "meals",
+    "attendance",
+    "spreadsheets"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Школьное питание",
+    "shortDescription": "Перенос пропусков и сверка табеля питания",
+    "longDescription": "Построчная сверка учеников и дат, перенос подтверждённых отсутствий, проверка сопоставимого итога столовой и исправления с указанием основания.",
+    "developerName": "Artypoul",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Используй $fill-meal-attendance для заполнения и проверки табеля школьного питания."
+    ]
+  }
+}
