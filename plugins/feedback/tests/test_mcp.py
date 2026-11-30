@@ -16,19 +16,28 @@ from mcp.client.stdio import stdio_client
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def mcp_config():
+def raw_mcp_config():
     return json.loads((ROOT / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["feedback"]
 
 
+def mcp_config():
+    raw = raw_mcp_config()
+    cwd = Path(raw["cwd"])
+    cwd = cwd if cwd.is_absolute() else (ROOT / cwd).resolve()
+    script = Path(raw["args"][-1])
+    script = script if script.is_absolute() else (cwd / script).resolve()
+    return {**raw, "cwd": str(cwd), "args": [*raw["args"][:-1], str(script)]}
+
+
 class FeedbackMcpTest(unittest.IsolatedAsyncioTestCase):
-    def test_mcp_launch_does_not_depend_on_version_cache(self):
+    def test_mcp_config_is_portable_and_relative_to_the_plugin(self):
+        raw = raw_mcp_config()
+        self.assertEqual(raw["command"], "python")
+        self.assertEqual(raw["cwd"], ".")
+        self.assertEqual(raw["args"], ["-I", "-B", "mcp/server.py"])
         config = mcp_config()
-        directory = Path(config["cwd"])
-        self.assertTrue(directory.is_absolute())
-        self.assertEqual(directory.resolve(), (Path.home() / ".agents/plugins/feedback").resolve())
-        script = Path(config["args"][-1])
-        self.assertTrue(script.is_absolute())
-        self.assertEqual(script.resolve(strict=True), directory / "mcp/server.py")
+        self.assertEqual(Path(config["cwd"]), ROOT.resolve())
+        self.assertEqual(Path(config["args"][-1]), (ROOT / "mcp/server.py").resolve())
 
     def test_project_read_resolves_git_directory_once(self):
         with tempfile.TemporaryDirectory() as temp:

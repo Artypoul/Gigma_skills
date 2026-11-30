@@ -6,9 +6,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I -B -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'hooks','session_start.py'),run_name='__main__')\"",
+            "command": "python3 -I -B -c \"import os,runpy;root=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');runpy.run_path(os.path.join(root,'hooks','session_start.py'),run_name='__main__')\"",
             "timeout": 30,
-            "command_windows": "& \"$env:LOCALAPPDATA\\Programs\\Python\\Python313\\python.exe\" -I -B -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'hooks','session_start.py'),run_name='__main__')\""
+            "commandWindows": "python -I -B -c \"import os,runpy;root=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');runpy.run_path(os.path.join(root,'hooks','session_start.py'),run_name='__main__')\""
           }
         ]
       }

@@ -1,13 +1,9 @@
 {
   "mcpServers": {
     "feedback": {
-      "command": "C:/Users/Art/AppData/Local/Programs/Python/Python313/python.exe",
-      "args": [
-        "-I",
-        "-B",
-        "C:/Users/Art/.agents/plugins/feedback/mcp/server.py"
-      ],
-      "cwd": "C:/Users/Art/.agents/plugins/feedback",
+      "command": "python",
+      "args": ["-I", "-B", "mcp/server.py"],
+      "cwd": ".",
       "env_vars": ["CODEX_HOME", "CODEX_FEEDBACK_HOME"]
     }
   }
