@@ -90,6 +90,22 @@
       "category": "Productivity"
     },
     {
+      "name": "compound-engineering-review",
+      "source": {
+        "source": "local",
+        "path": "./plugins/compound-engineering-review"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools",
+      "description": "Compound Engineering — организация глубокого код-ревью: риск-ориентированный выбор ревьюеров, независимая проверка, агрегация и валидация замечаний, отчет и явное разрешение на внешнее ревью.",
+      "interface": {
+        "displayName": "Compound Engineering — код-ревью"
+      }
+    },
+    {
       "name": "frontend-workflow",
       "source": {
         "source": "local",

@@ -79,6 +79,12 @@
 - Главное правило: продолжать работу от фактов Git/GitHub/CI/локальных файлов, а не от устаревшей памяти чата; фиксировать принятые product/API/runtime/compatibility decisions как decision lock; перед skill move/add/remove проверять ownership, версии плагинов, marketplace discovery, `.codex` sync и re-review.
 - Graphify: **`graphify-workflow`** — настройка и использование графов кода/процессов и Graphify MCP; для обычного одноразового поиска по коду не нужен.
 
+### Compound Engineering — организация глубокого код-ревью
+
+- `ce-code-review` — оркестрация доказательного код-ревью: риск-ориентированный выбор ролей, lite/focused/full, независимые ревьюеры, слияние и валидация findings, структурированный отчёт. По умолчанию только ревью; исправления только по явному запросу, без push.
+- Канон: `plugins/compound-engineering-review/skills/ce-code-review/`; зеркало: `.codex/skills/ce-code-review/`. Полный каталог скила Compound Engineering v3.39.0; исходный автор, лицензия MIT и upstream SHA сохранены. Скилл не заменяет Fable/Superpowers или специализированные технические проверки.
+- Внешняя cross-model проверка — только с явным разрешением пользователя на получателя, включая посредников, и точный объем передаваемого кода. При отсутствии разрешения или возможностей хоста не запускать внешний peer; обозначить ограничения, использовать доступный локальный review. Не выдавать саморевью за независимое ревью.
+
 ### Frontend workflow
 Generic frontend engineering skills for reusable project work, not tied to Gigma-only business logic.
 - Вход: **`frontend-plan`** — планирует frontend-задачу до кода: читает правила репо, текущий контекст и живой код, затем возвращает scope, контракты, риски и verification.
