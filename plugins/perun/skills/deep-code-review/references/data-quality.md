@@ -1,0 +1,493 @@
+# Data integrity & data quality review
+
+Read this when the target produces, transforms, enriches, scrapes, merges, or
+serves a **dataset** — any pipeline, ETL, enrichment, entity-resolution, or
+scoring system where the value of the product is the correctness of the data it
+emits. Expands section D of `SKILL.md`. Here, "better code" and "better outcome"
+diverge: **judge the output, not just the source.**
+
+The governing rule: **good data can only be kept or improved, never silently
+degraded.** Everything below serves that.
+
+## Routed depth — load a sub-file only on its trigger
+
+Every section below keeps the checks each data review needs: units and scale, nulls and
+defaults, joins and keys, dedupe and identity, provenance, freshness, and idempotent writes.
+Narrower depth lives in these sub-files; load one when the target or diff matches its trigger.
+
+| Load | When the target or diff … |
+|---|---|
+| `data-identity.md` | resolves or clusters entity identity without a stable id (name or fuzzy matching, an external identity cluster, clusters built from pairwise links), weights a shared value as a match key, changes the entity roster or resolution logic, or runs a connector / transform pivot graph |
+| `data-scoring.md` | computes a score, rank, tier, leaderboard, or confidence; fuses or corroborates several sources into one value; or sets a decision field (`status`, `verdict`, `recommendation`) under a stated source precedence |
+| `data-metrics.md` | measures its own output quality or enrichment lift, aggregates a sampled event stream, validates a score against labels or ground truth, or reports a per-group ratio (per team, segment, or cohort) |
+| `data-freshness.md` | scores activity over time (recency, trend, velocity, an activity window), renders a per-subject verdict from store reads that can fail, serves a background-refreshed cache, or probes an external source for a current-state signal |
+| `data-ml.md` | calls a model inside the pipeline, computes ML features for both training and serving, or builds or queries an embedding / vector index |
+| `data-contracts.md` | ships data another system consumes for scoring or automation (aggregates vs raw events, delivery cadence, per-field source of truth), or converts or renders a fraction, percent, or ratio |
+| `data-shapes.md` | serves several record shapes or types through one generic list / search / filter path (a shared key accessor, a per-type scope or tag accessor, a polymorphic union) |
+| `data-graph.md` | authors or validates a graph, diagram, ring, or state machine as data (a node list, edges, an `anchor` / `startNode` field, a topology or closure check) |
+
+---
+
+## 1. The monotonic-quality invariant (hard)
+
+A write or merge may **never** replace a populated, higher-confidence value with
+an empty, lower-confidence, or duplicate one.
+
+- **Upsert must field-merge with preserve-if-absent semantics — never
+  wholesale-replace a record.** A pass that recomputes only some fields must not
+  wipe expensive derived fields it never touched. This is the single most common
+  way a "harmless" enrichment run destroys data.
+- **Persist expensive derived output to the system of record.** A disposable
+  cache must never be its only home, or a rebuild loses it unrecoverably.
+- **Require a regression test that fails on this exact failure mode** — e.g.
+  "an existing verified email must survive an enrichment run that returns blank
+  for that field." The test fails on the old code, passes after the fix.
+- **A degraded/fallback/timeout result written as valid-but-empty** (e.g.
+  `status: complete` with all fields blank / `NO_PUBLIC_INFO`) is the same breach
+  when a **"latest/max" read surfaces it over a good prior record** — *even
+  though no overwrite occurred*, so a naive "did we UPDATE a good row?" check
+  misses it entirely. Tag it (`degraded: true`) and have latest/best reads skip
+  or de-prioritize it, or do not persist it as the newest record. This is
+  precisely why the pinned populated→worse regression test is mandatory and a
+  runtime echo-verify **cannot** replace it: some stores omit empty fields from a
+  write's response, so an empty write **reads back as equal to absent** and the
+  clobber passes echo-verification silently.
+
+### The two-part non-regression gate
+
+1. **Within-dataset invariant (needs no baseline):** a value that must be unique
+   to one entity (a handle, email, canonical id) appearing on two entities is
+   corruption — detect it in the artifact itself.
+2. **Against-baseline check:** populated→empty / higher→lower-confidence /
+   count-drop, compared to an **explicitly pinned prior baseline** — never the
+   live/current artifact, which may already be the corrupted one. Fail closed
+   (exit non-zero) on a regression.
+
+Also run a **run-over-run drift guard** on derived-field population counts:
+enrichment is additive, so any populated-column count that falls beyond known
+record attrition is a regression.
+
+**A uniqueness violation is corruption only if the value was *absorbed from a
+now-departed distinct record* — not when it is newly and legitimately *shared*.**
+The within-dataset invariant above false-positives during legitimate coverage
+expansion: many related entities newly and correctly sharing one value (sub-teams
+adopting a parent org's handle — co-branding) each trip the fanout arm. Hard-block
+only the collapse-of-two-distinct-records shape; for a newly-shared *standing*
+value among related entities keep a human at the gate or a small reviewed
+allowlist, and never re-refuse an unchanged standing shared value every run (that
+just gets the gate switched off) — and don't relax the gate's baseline to pass,
+which the never-lower-a-baseline rule under *Scoring & config discipline* already
+governs.
+
+**Grade-monotonic write-authority — arbitrate a non-empty *overwrite*, not just a blanking.** The
+against-baseline check blocks populated→empty and the fanout arm blocks collapse; neither arbitrates
+a **value-A → different-value-B overwrite**, so a lower-grade source can silently replace a
+higher-grade value while the field stays populated, just **wrong** (a "did a good row go empty?"
+check waves it through). Attach a **source grade** to every asserted value (an authored,
+deterministic per-source table, not an inferred judgement) and refuse a write when `new.grade <
+incumbent.grade`; keep the incumbent on ties. Additive to the populated→empty and fanout checks,
+never a replacement (grade-gating alone won't stop an equal-grade blanking). Record each refused /
+accepted overwrite with the grades, so the arbitration is auditable.
+
+Depth: `data-scoring.md` (a stated precedence over a decision field), `data-identity.md` (an identity or roster change that re-attributes cached signals).
+
+## 2. No fabrication in the data itself
+
+- **Skip a field rather than guess it.** An empty cell beats a confident-looking
+  wrong one. Omit an unverifiable claim entirely rather than softening it into a
+  hedge.
+- **Corroboration = two or more distinct, independent sources.** Label
+  self-attested facts `inferred`, never `sourced`. One source is a lead, not a
+  fact. **Independence means independent *origins*, not distinct domains:** a
+  conference page, the speaker's blog on another domain, an aggregator that scraped
+  it, and a repost are four domains but **one** origin — three *derive from* the
+  first, and counting them as four inflates confidence with derivative echoes.
+  Collapse **derivation** (a source that cites or derives from another is the same
+  origin), not just same-domain duplicates; where derivation cannot be established
+  deterministically (no citation / link / "via" signal, no known-aggregator list),
+  prefer the **conservative** count over assuming independence. (This is source *independence* — how many origins exist; a separate rule governs what a corroboration count may *promote*: occurrence, never entity-attribution, `data-scoring.md`.)
+- **Provenance + confidence per record/field:** where a value came from and how
+  sure you are (a deterministic score is preferred over a model-assigned one).
+  Keep provenance tags honest — "live-queried" (a command that returns the same
+  answer on re-run) is not the same as counting a static document.
+- **Backward lineage: a wrong output must be traceable to the transform that produced it.**
+  Record/field provenance (above) says *where a value entered*; it does not say *which step made a
+  wrong derived value*. When a downstream field is wrong, can you trace it back to the specific
+  transform — and ideally the specific input columns — that produced it? Without that, every data
+  bug is an unbounded search across every stage. The reviewable property is **column-level
+  lineage**: each output column mapped to the input columns and the transformation (a direct copy
+  vs. an aggregation / join / filter) that produced it, so "which root inputs construct column X?"
+  and its inverse "what breaks if column Y changes?" are answerable — the backward, transform-level
+  counterpart to forward provenance (origin, above) and the forward consumer census (§5).
+- **UI chrome is itself a claim.** A tab, heading, count, or label asserts that
+  something sits beneath it — render it only when backing data exists. "Empty
+  beats fabricated" applies to layout, not just fields.
+- **Make a dishonest value unrepresentable; don't rely on a render-time convention.** When an output
+  must not assert what it can't back — an uncollected period shown as a measured zero, a fabricated
+  score, a placeholder rendered as data — enforcing that with a *convention* ("remember not to draw a
+  zero cell") lives in reviewers' heads and scattered call sites, and a later edit silently ships the
+  fabrication. Prefer enforcing the invariant **by construction**: shape the type/return so the
+  dishonest value has **no code path that can build it** (emit a bin only for an observed period, so a
+  "collected-zero" cell has no constructor), then pin it with a "never emits X" test. This is
+  `reliability-error-handling.md`'s *make impossible states unrepresentable* applied to data honesty —
+  the how-to-guarantee behind the open-world third state (`ux-dataviz.md`) and "an absent
+  window is not a decline" (`data-freshness.md`). Reviewer check for each honesty invariant: *can the dishonest value
+  even be constructed?* If yes, it rests on a convention a future edit can silently violate.
+
+## 3. Entity resolution — bias false-exclude over false-merge
+
+- **Identity requires a stable id or same-person/same-entity proof — never a
+  name-only match.** Two distinct records wrongly merged is worse than two left
+  separate.
+- **Resolution order when no stable id exists:** normalized domain/handle first,
+  then a name **only as a last resort behind a collision (namesake) guard** — and
+  surface the **unresolved/ambiguous count as a first-class output**, never a
+  silent drop.
+- Matches must clear a threshold on **multiple independent signals**; ambiguous
+  or conflicting matches are **flagged for review, never auto-merged**.
+- **Join on a normalized key or a resolved id — a *substring-containment* match (`a in b or b in a`)
+  leaks one entity's row onto another, and over-correcting to bare exact-match silently drops
+  legitimate rows.** Matching two datasets by bidirectional substring with no word-boundary or length
+  guard is **worse than the name-only match** warned against above: a short name is a substring of an
+  unrelated longer one (`"AV"` inside `"Haven"`), so the row **inherits a stranger's — often
+  confidential — fields**, pasted into a human-facing output (a privacy leak, not just a quality
+  defect). The reflexive fix — strict exact-match — then **over-corrects**: rows whose names differ
+  only trivially (a legal suffix, `Inc`, `gmbh`, punctuation, case) stop matching and **vanish
+  silently**. Fix both failure directions at once: match on a **normalized key** (case / whitespace /
+  unicode-NFC / suffix-folded — the canonicalize-before-compare rule in §5) or a **resolved stable
+  id**, and when overlaying one set onto another **emit every overlay entry as a matched-or-unmatched
+  row** so a miss is a **visible unmatched row, never a silent drop** (the resolution-order *surface
+  the ambiguous count* rule above, at row grain). Prove the join **both ways on real data** before
+  trusting it — sweep for **false positives** (a wrong row attached) *and* **false negatives** (an
+  expected row missing); a join is unproven until both counts are seen. Same substring-`includes`
+  antipattern as the status / suppression rule in §7, on a different surface — a **join key** that
+  leaks a whole row, not a categorical decision that drops one.
+- Temporal claims (a prior role, a past affiliation) require an explicit
+  temporal anchor — don't write a current attribute as a historical one.
+- Free-text→structured extraction reliably captures **descriptors, not
+  entities** (a category or adjective lands where a name belongs). It needs a
+  structured source, not a regex; treat its bulk writes as unsafe by default.
+
+Depth (external identity clusters, value-commonness weighting, revealed-preference evidence, bridge-edge false merges): `data-identity.md`.
+
+## 4. The six data-quality dimensions — measure separately
+
+Completeness (fill rate), accuracy (vs a source of truth), consistency
+(cross-field / cross-source agreement), timeliness/freshness, uniqueness (dedup
+rate), validity (schema/format/range). For each:
+
+- **Mark a structurally-inapplicable metric `N/A` — never score it `0`.** A `0`
+  silently penalizes rank and pollutes aggregates. Make penalties grain-aware.
+- **Denominator integrity:** every entity type that can fail a check must be
+  eligible for the denominator (`checks_total` / coverage base). Scoring failures
+  against a narrower type set than the failure set understates or misstates
+  coverage. Conversely, **test / QA / staging / internal traffic reaching a production metric
+  pollutes the denominator** the same way an ineligible type does — inflating the base and skewing
+  every rate derived from it. Filter or tag it out at the **emitter / ingestion boundary**
+  — the same single-enforcement-point discipline as the shared quality/noise filter below and
+  `privacy-compliance.md`'s suppression boundary, not a per-dashboard filter a new consumer omits; an
+  `is_test` / `environment` field that rides on the event but isn't enforced at the boundary is
+  the red flag.
+- **Empty-shape honesty:** distinguish **absent**, **expected-empty**,
+  **false**, and **empty-list** when completeness or compare-and-swap logic
+  collapses them — treating "blank field" as "no check" or "no prior" mis-scores
+  and loses races.
+- **A named quantity must carry the same value everywhere** it appears; add a
+  check that flags stale duplicates. Repetition is not corroboration.
+- **Freshness is computed from the subject's own newest activity**, never your
+  crawl/fetch timestamp (re-crawling otherwise makes dormant records look
+  permanently fresh). Treat "undated" as a flagged third state, never silently
+  fresh or stale.
+- **Validate what lands in a field:** reject your own pipeline labels leaking in
+  as a subject's name; reject shape mismatches (an email in a name field is both
+  a quality defect and an unintended PII exposure).
+
+Depth: `data-metrics.md` (per-group ratio membership), `data-graph.md` (a graph or diagram authored as data), `data-freshness.md` (trend cold start), `data-contracts.md` (percent-unit guard).
+
+## 5. Deduplication & consistency
+
+- Exact **and** near-duplicate detection; canonicalize (normalize case,
+  whitespace, unicode NFC, punctuation) **before** comparing. No duplicate
+  columns; no near-duplicate rows.
+- Stable join/dedup keys are snapshot-tested so a normalization change is caught
+  (a NFC/NFD or casing change silently splits or merges keys — see the i18n note
+  in `SKILL.md`).
+- **Every consumer, renderer, and export calls the same shared quality/noise
+  filter as the upstream pipeline.** A surface that skips it silently re-admits
+  already-filtered junk.
+- **Artifact → consumer census:** for each file/table/topic a pipeline writes,
+  find the readers and exports that consume it. An artifact with **zero
+  consumers** (in-repo — but see the externally-consumed carve-out below) is dead pipe (honest comment or wire it); a consumer that reads a
+  sibling path skipping the stated guard/filter is the bypass-census miss from
+  Phase 2. When testing degraded/empty output, confirm consumers treat
+  present-empty as empty — not as valid data (cross-ref
+  `reliability-error-handling.md` soft-no-op persistence). **Carve-out for an externally-consumed
+  event / metric:** an analytics or telemetry `track()` / `emit()` whose real consumer is
+  out-of-tree — a vendor dashboard, a warehouse / BI model, a funnel or retention definition —
+  has **no in-repo reader by design**, so "zero in-repo consumers" is *not* dead pipe here, and
+  renaming or removing a published event or property is a **breaking change** on par with a public
+  API (`api-contracts.md`), silently breaking a downstream surface the diff can't see — not a safe
+  cleanup. Verify against a schema / event registry, a tracking plan, or a named owner, not in-repo
+  call sites.
+- **A write/erosion guard must intercept every mutation primitive the storage
+  layer offers** (update AND clear AND append AND delete), not just the common
+  one — a cleanup pass that blanks populated cells via an unguarded `clear`/
+  `batchClear` bypasses a guard that only wraps `update`/`batchUpdate`, and its
+  only remaining protection is a volume ceiling, not the erosion check. Enumerate
+  the primitives and check each. The test that proves guard coverage must
+  **discover** write-sites (grep/AST), never hardcode a list that goes stale as
+  new sites are added.
+
+Depth (a shared accessor over polymorphic record shapes): `data-shapes.md`.
+
+## 6. Idempotency, ownership & lifecycle
+
+- Idempotent, safe to run twice; last-write-wins **only** by a stable key and
+  **only** when it does not violate §1.
+- **A diff/index key must be unique across every *kind* the input mixes — a bare `id` over a
+  multi-kind list silently merges two entities.** When a comparison indexes a list that folds more
+  than one entity kind into one array (a discriminated union — `kind` + `id`) with
+  `new Map(list.map(x => [x.id, x]))` or `new Set(list.map(x => x.id))`, two different kinds
+  sharing an id **collide**: `Map`/`Set` keep last-write-wins, so one entity vanishes from the diff
+  with **zero signal** — not flagged added, removed, or ambiguous, just gone (the comparison
+  iterates surviving keys and emits one delta instead of two). Key on the **compound `(kind, id)`**.
+  The tell is cross-referential, not local: each function reads fine alone, but a **sibling** in the
+  same module often already takes a `(kind, id)` key (sometimes with a comment saying why), so the
+  bare-id diff is a **regression against a contract the codebase set for itself**. Report it even
+  when today's data has no collision and the diff has no live caller yet (a latent silent
+  false-merge in shared code), but state plainly whether it is currently reachable. A silent merge
+  is the false-merge §3 warns against — bias to false-exclude (surface both, flag ambiguous) over
+  collapsing two entities into one.
+- **A dedup/idempotency key must hash the *full* content, not a truncated display slug.** A
+  human-readable id built as `slug(source, key, text.slice(0, N))` — any id whose uniqueness
+  component is computed **after** truncation — collides for any two payloads that share the
+  first N characters (a common prefix, a boilerplate lead-in, a shared title stem). If that id
+  also gates dedup or an idempotency upsert, the second payload is silently dropped or
+  overwrites the first. Keep the readable slug and the **collision-resistant key separate**:
+  hash the full, untruncated content (or a natural unique key) for identity, and let the
+  truncated part be display-only. Test two inputs that differ only *past* the truncation point
+  and confirm both survive.
+- **Batch membership is an explicit batch id, never a shared timestamp.**
+  Selecting "the latest batch/generation" via `WHERE col = max(col)` (or
+  `ORDER BY col DESC LIMIT`-as-batch) is silently repointed by *any* single-row
+  write to `col` — collapsing the view to one row. Stamp an explicit
+  generation/batch id and select on it (cross-ref A in `SKILL.md`).
+- **Machine-computed fields are owned by the pipeline** — never hand-edited.
+  Reject any change or proposal that mutates them.
+- **A dual-registered entity has one write target *per field* — the store the read path treats
+  as authoritative.** When the same entity lives in two stores (a legacy CSV/table row and a
+  newer per-entity file/record), an edit tool must write each field to whichever store the
+  read/compile path actually reads for **that** field — not "whichever is easier" or "both."
+  Writing the legacy row for a field the reader now takes from the new file makes the edit a
+  **silent no-op** (the change never shows); writing both without a defined precedence lets them
+  **drift** into two disagreeing values. Map read-authority per field first, point the write
+  there, and test that an edit is observable through the read path. (This is the field-granularity
+  case of §5's artifact→consumer census — the target store *has* readers, just not for **this**
+  field — and the steady-state sibling of the dual-write family in `reliability-error-handling.md`
+  (cross-system) and `performance-db-cost.md` (same-table migration); distinct from §1's
+  write-authority arbitration over one field's *value*, and §12's train/serve data contract —
+  this is *which store* to write.)
+- **Never mass-close, expire, or delete records on a failed or partial upstream
+  fetch.** Mutate status only when the refresh provably ran. Prefer insert-only
+  / least-mutation with an explicit, documented edit allow-list; fail-fast on
+  schema drift at boot.
+- Deletes are soft status changes; support subject erasure-on-request; a
+  rejected record re-enters the active set only on a material, tracked quality
+  improvement, never silently.
+- **Soft-delete correctness — a `deleted_at` demands discipline everywhere it is read.** Once a
+  table has a soft-delete marker, **every** read must exclude deleted rows (a query, a JOIN, a
+  COUNT, an aggregate, a uniqueness check) — via a **default-scoped accessor** (a base query /
+  repository scope filtering `deleted_at IS NULL`), not per-call-site filters that drift (one
+  site forgets and silently re-admits deleted rows into results, counts, exports). Flag raw
+  reads that bypass the scope.
+- **A `UNIQUE` constraint must carve out soft-deleted rows.** `UNIQUE(email)` on a soft-delete
+  table blocks re-creating a value whose row was soft-deleted (the tombstone still holds the
+  constraint) — the user cannot re-sign-up. Make it a **partial index**
+  (`UNIQUE … WHERE deleted_at IS NULL`); on an engine without partial indexes, fold a **non-null**
+  delete marker into the key (a fixed epoch / `0` / generated column) — never a bare nullable
+  `deleted_at` in a composite `UNIQUE`, since `NULL ≠ NULL` lets duplicate **live** rows through
+  (Postgres / MySQL / SQLite).
+- **Delete semantics are deliberate across relationships.** `ON DELETE CASCADE` can
+  **over-delete** (deleting a user nukes shared or audit rows the delete never intended); a hard
+  delete with no cascade **under-deletes** — leaving **dangling foreign keys** / orphaned children
+  where the FK is **unenforced** (an app-level / cross-service / warehouse relation, a disabled
+  constraint) or `ON DELETE SET NULL`; an *enforced* FK with the default `RESTRICT` / `NO ACTION`
+  instead **blocks** the delete. Confirm each FK's on-delete policy is chosen on purpose, and a soft-delete cascades
+  to its children (or deliberately does not); a parent soft-deleted while children stay
+  live-and-reachable is a leak. (The privacy **erasure** obligation is separate —
+  `privacy-compliance.md`; this is delete *correctness*.)
+
+## 7. Scoring & config discipline
+
+- **Scoring is deterministic, explainable code — never a model-authored
+  number.** The model may return at most a coarse tier; deterministic code
+  computes the score and does all gating.
+- Weights and thresholds live in **version-stamped, version-controlled config**
+  and are **pinned in a snapshot test**, so a change shows up as a reviewed diff,
+  not a silent behavior shift. Bump the version to mark stored derived values
+  stale and trigger a backfill.
+- New signals are **additive** (a badge, a tie-break, a secondary rank) and are
+  never folded into a pinned score without a version bump.
+- **Never lower a coverage floor, threshold, or golden baseline just to make a
+  build pass.** An intended drop is acknowledged explicitly, per field, with a
+  stated reason. (This is the monotonic invariant applied to the *gates
+  themselves*.)
+- **An acknowledgment or readiness flag that nothing *reads* is not a control — it must be active,
+  not merely emitted.** A "drop acknowledged" field, a `data_ready` / `is_complete` flag, a coverage
+  note — if no gate consumes it and nothing renders it, it is a **write-only** value that changes no
+  behavior: the drop still ships silently, the not-ready data is still served. Require a **reader** —
+  the acknowledgment gates the merge/publish (or a review surfaces it); the readiness flag is checked
+  before the consumer reads. The review test is a **grep for a reader**: a flag written at one site
+  and read at none is the finding (§5's **artifact → consumer census** — a written artifact with
+  zero readers is dead pipe — is the persisted-store cousin of the same defect).
+- **Test every enum/config mapping against the source's *real* value
+  distribution.** A lookup keyed on the wrong domain — a geography→multiplier map
+  keyed on region names while the source emits ISO-3166 alpha-2 codes (plus
+  lowercase and placeholder values) — silently no-ops: it carries its cost and
+  delivers nothing, and unit tests pass because they feed the map the literals it
+  expects. `SELECT DISTINCT` the real values and test against them before trusting
+  the map.
+- **A boolean / categorical parser accepts every shape the source emits — and an
+  exclusion gate fails *closed*.** `bool(v) = v === true || String(v) === "true"`
+  silently maps a warehouse `1`, `"yes"`, `"y"`, `"t"` to `false`; a row with
+  `is_fund: 1` or `is_discontinued: "yes"` then reads as operating and reaches a
+  live shortlist — a dead or ineligible entity presented as a target. Accept the
+  full shape set (`true/false`, `1/0`, `yes/no`, `y/n`, `t/f`), and for a gate that
+  **excludes** (`is_fund`, `is_discontinued`, `is_deleted`) treat an unrecognised
+  non-empty value as **exclude / unknown**, never a silent `false` — fail closed,
+  and test the parser against the values the source actually emits (as with the
+  config maps above).
+- **A deserializer re-enforces every invariant its builder guarantees — never trust
+  the serialized form.** In a build → serialize → parse pipeline, a serialized line
+  can be violated by a torn append, a hand edit, an older schema version, or a
+  different writer, so "the builder guarantees X" does **not** mean a parsed object
+  satisfies X. The parse path must independently **re-derive computed fields** (a
+  count re-derived from the validated collection, not read verbatim) and **validate
+  element shape** (not just a primitive type) against the same invariants the builder
+  and the type's docstring claim. A parser weaker than its own builder reintroduces,
+  at the deserialize trust boundary, the exact fabrication the builder prevents (a
+  stored count that exceeds its evidence) — invisible to a builder-only test suite,
+  since the builder is correct and the parser silently downgrades the guarantee.
+  Prove it with property tests: `parse(serialize(x))` preserves the invariant, and
+  `parse(torn / adversarial input)` **drops or rejects, never emits** an
+  invariant-violating object (a generator that bakes in the invariant can't produce
+  the violation, so it exercises only round-trip fidelity, never the violation path
+  — `testing-situational.md`). This is the
+  data-integrity face of untrusted deserialization (CWE-502, `security-appsec.md`).
+- **A suppression / allow-list / status match compares an *exact value set*, never
+  a substring.** `status.toLowerCase().includes("pass")` matches "passed term sheet
+  to legal" and "compass" as readily as the intended "need to pass", silently
+  dropping rows — invisibly, when the dropped rows are filtered out before
+  rendering. Match against an explicit `Set` through **one shared predicate** (not a
+  copy-pasted `includes` at each funnel stage), and emit a **row-level audit** of
+  everything auto-excluded so a wrong suppression is visible, not silent.
+
+Depth (composite scores, derived-field names, corroboration and fusion, published standards, liveness gates, per-row coverage flags): `data-scoring.md`.
+
+## 8. Measuring the outcome honestly
+
+Depth: `data-metrics.md` (enrichment lift, sampled streams, label quality, backtests, validation metrics), `data-freshness.md` (absent windows, recency, read failures, cache as-of, observability classes, freshness windows).
+
+## 9. The model's role in a data pipeline (if any)
+
+Depth (the model never authors a fact, adversarial input, grounding gate, output neutralization): `data-ml.md`.
+
+## 10. Honest data collection
+
+- **Represent your client honestly.** No rotating/spoofed User-Agents, fake
+  accounts, cookie replay, or logged-in sessions to reach gated data. Besides
+  the ethical/ToS problem, it is *counterproductive*: modern gates fingerprint
+  the TLS handshake and HTTP/2 frame ordering, so a browser token on a
+  non-browser client is a **stronger** bot signal than an honest one. Prefer an
+  official API to scraping; exhaust free/public sources before paid ones.
+- Enforce data-subject suppression/erasure **once at the export/publish
+  boundary**, so every downstream consumer inherits it.
+
+Depth (a connector / transform pivot graph): `data-identity.md`.
+
+- **Keep a scraper canary.** Parsers written against synthetic fixtures can match nothing on the real page (extra
+  CSS classes, changed markup) while every fixture test stays green. Require a canary that runs each parser
+  against a well-known public live example and fails loudly (non-zero exit, alert) when the match count drops
+  below a floor. Finding: a scraper with only synthetic-fixture tests and no live-page canary; a 0-match run that
+  reports success.
+
+## 11. Cost discipline (enrichment specifics)
+
+- Cascade free/keyless pre-gates **ahead of** any paid call, and apply the spend
+  governance from `performance-db-cost.md` (before-call caps, per-run **and**
+  global/monthly, a dry-run that costs nothing, calibrate on a zero-write sample)
+  — it is not restated here.
+- **Data-specific precision floor:** a gate that **drops/deletes** records needs
+  far higher measured precision than one that merely enriches — refuse a
+  whole-dataset apply unless it is scoped to a verified subset.
+- **Measure existing-source coverage for the target set before scoping new
+  enrichment or scrapers.** Re-querying the internal warehouse is frequently the
+  largest, cheapest coverage lever — it can match a from-scratch enrichment plan's
+  target at zero marginal cost and surface already-reconciled fields (a stable
+  entity id, dated events, location) the working copy lacks. Scope external
+  acquisition to the **measured residual** only; a plan that adds scrapers before
+  measuring over-scopes.
+- **Gate a paid-enrichment pilot on verified-correct-ENTITY rate, not cost-per-item or raw
+  hit-rate.** A pilot that reports only cost and fill-rate can green-light a source that is cheap,
+  high-hit, and half wrong-entity: a name-only search silently returns an unrelated same-named
+  firm (short/generic names collide), so a headline "93% hit at $0.004" can still be only ~47%
+  correct once each hit is cross-checked against an **independent** source (the target's own
+  website/domain — the corroboration discipline in §2). Resolve a **strong key first** (a
+  canonical URL/domain), fall back to name-search only with a **mandatory post-hoc cross-check
+  that discards a mismatch** — never promote a name-search hit to a result on the raw hit-rate
+  alone. Skip-rather-than-guess (§2) applies at pilot scale too: a blank beats a confidently-wrong
+  row, especially where the row is human-facing. For this class of vendor, identity accuracy plus
+  its verification step is usually the binding constraint, not cost — size and judge the pilot on
+  the verified rate, and land the resolver + cross-check in the pipeline before any full run.
+
+Depth (a feasibility probe for a current-state signal): `data-freshness.md`.
+
+## 12. Data contracts & the train/serve seam
+
+- **A data contract is a declared, versioned agreement** between a data **producer** and its
+  **consumers** — the schema, the quality/SLA guarantees (freshness, null-rate, distribution
+  bounds), the **semantics** (what each field means and its unit), and an **owner**. It is the
+  data-plane sibling of the API/message contract in `api-contracts.md` (consumer-driven contract),
+  not restated here — a data contract adds **quality/SLA + semantic meaning**, not just shape. A
+  producer schema/semantic change that breaks a **declared** consumer expectation is a finding
+  *even when the row still parses* — a currency silently switched from cents to dollars passes
+  every type check. Look for the contract expressed **as code** (a schema-plus-expectations
+  fixture, e.g. Great Expectations or dbt tests) so a breach fails CI, not a downstream dashboard.
+
+Depth: `data-contracts.md` (a provider that feeds another system's scoring), `data-ml.md` (training/serving skew, vector indexes).
+
+---
+
+**🚩 red flags**:
+unconditional `UPDATE`/upsert that ignores existing confidence;
+`merge` on a single fuzzy field;
+dedup on non-normalized keys;
+a dedup/idempotency key hashed over a truncated display slug;
+"latest wins" clobbering verified data;
+a metric scored `0` where it doesn't apply;
+failure types excluded from the denominator;
+absent/empty/false/list collapsed in completeness or CAS;
+freshness derived from `fetched_at`;
+a model call that returns a score or a boolean gate;
+weights inlined in code with no snapshot;
+a consumer/export that re-queries raw instead of the filtered set;
+written artifact with no reader;
+an edit written to a store the read path does not read for that field;
+mass status-change on an upstream error;
+a read / JOIN / COUNT on a soft-delete table with no `deleted_at IS NULL` filter (deleted rows leak into results);
+a `UNIQUE` column on a soft-delete table with no partial-index carve-out (cannot re-create a soft-deleted value);
+a hard delete leaving dangling foreign keys on an unenforced/`SET NULL` FK, or an `ON DELETE CASCADE` that over-deletes shared/audit rows;
+live counts hard-coded into docs;
+a coverage threshold lowered in the same diff that would otherwise fail it;
+a config/enum map never tested against a `SELECT DISTINCT` of real source values;
+a fanout/uniqueness gate that blanket-blocks a newly-shared standing value;
+new enrichment scoped before existing-source coverage was measured;
+a boolean parser that recognises only `"true"`, or an exclusion gate defaulting an unrecognised value to `false`;
+a substring `includes`/`indexOf` driving a categorical status / suppression decision;
+a producer schema/semantic change with no declared consumer data contract (breaks a consumer even though the row still parses);
+a deserializer that trusts a serialized computed field (a count read verbatim, not re-derived from the validated collection) or checks only a primitive type, not element shape — weaker than its own builder;
+a non-empty value-A→value-B overwrite with no source-grade arbitration;
+a corroboration count that collapses same-domain duplicates but not derivation;
+a diff / index keyed on a **bare `id`** over a list mixing multiple entity **kinds** (a `(kind, id)` collision that silently merges two entities into one delta);
+a dataset join by unguarded substring containment (`a in b or b in a`) that inherits an unrelated entity's confidential row, or a bare exact-match overlay that silently drops rows differing only by a legal suffix / case / punctuation;
+an enrichment-pilot readout headlined by cost-per-item or raw hit-rate with no verified-correct-entity rate cross-checked against an independent source;

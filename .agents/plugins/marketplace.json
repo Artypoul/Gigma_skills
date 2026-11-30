@@ -270,6 +270,22 @@
         "authentication": "ON_USE"
       },
       "category": "Productivity"
+    },
+    {
+      "name": "perun",
+      "source": {
+        "source": "local",
+        "path": "./plugins/perun"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools",
+      "description": "Perun — глубокие технические проверки (deep technical checks): evidence-based code review, architecture, security, correctness, data, performance, reliability, testing, CI, infrastructure, and accessibility.",
+      "interface": {
+        "displayName": "Perun — глубокие технические проверки"
+      }
     }
   ]
 }

@@ -1,0 +1,11 @@
+{
+  "name": "perun",
+  "description": "Perun — глубокие технические проверки (deep technical checks): evidence-based code review, architecture, security, correctness, data, performance, reliability, testing, CI, infrastructure, and accessibility.",
+  "version": "1.673.0",
+  "author": {
+    "name": "deep-code-review contributors"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/protocol/perun",
+  "repository": "https://github.com/protocol/perun"
+}

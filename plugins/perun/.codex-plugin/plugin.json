@@ -1,0 +1,34 @@
+{
+  "name": "perun",
+  "version": "1.673.0",
+  "description": "Perun — глубокие технические проверки (deep technical checks): evidence-based code review, architecture, security, correctness, data, performance, reliability, testing, CI, infrastructure, and accessibility.",
+  "author": {
+    "name": "deep-code-review contributors"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/protocol/perun",
+  "repository": "https://github.com/protocol/perun",
+  "keywords": [
+    "perun",
+    "deep-code-review",
+    "technical-audit",
+    "security",
+    "reliability",
+    "performance"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Perun — глубокие технические проверки",
+    "shortDescription": "Глубокое техническое код-ревью",
+    "longDescription": "Полная библиотека deep-code-review из Perun: доказательные технические проверки кода, PR, веток и репозиториев с профильными справочниками, скриптами, шаблонами и evals. По умолчанию ревью без изменений кода.",
+    "developerName": "deep-code-review contributors",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read"
+    ],
+    "defaultPrompt": [
+      "Use $deep-code-review for deep technical checks (глубокие технические проверки) of this code, pull request or repository."
+    ]
+  }
+}
