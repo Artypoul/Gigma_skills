@@ -1,0 +1,67 @@
+"use strict";
+const { auditMealJournal } = require("./validate-journal.cjs");
+function runCases(audit) {
+  const assertions=[];const check=(name,fn)=>{try{if(!fn())throw Error("assertion failed");assertions.push({name,pass:true});}catch(e){assertions.push({name,pass:false,error:String(e)});}};
+  const rejects=fn=>{try{fn();return false;}catch(e){return true;}};
+  const dates=["2026-03-02","2026-03-03","2026-03-04"];
+  const scope={roster:"synthetic-register",start:dates[0],end:dates[2],category:"example",mealType:"lunch",unit:"meal-per-student-date"};
+  const make=(key,name,values)=>({key,name,class:"7Б",days:values.map((raw,i)=>({date:dates[i],ref:`source/${key}/${dates[i]}`,raw,complete:true,blankIsPresent:true,nIsAbsence:true}))});
+  const row=(key,name)=>({key,name,class:"7Б",dates:dates.map(date=>({date,eligible:true,evidence:"confirmed calendar"})),cells:dates.map(date=>({date,ref:`target/${key}/${date}`,value:null}))});
+  const input=()=>({scope:{...scope},attendanceDrivesMeal:true,attendanceEvidence:"agreed rule",sources:[make("s1","Student One",[2,null,8]),make("s2","Student Two",[null,5,null]),make("extra","Student Extra",[8,8,8])],target:{id:"example",readId:"original read",rows:[row("t2","Student Two"),row("t1","Student One")]},control:{scope:{...scope},value:3,evidence:"cafeteria example"}});
+  const clone=v=>JSON.parse(JSON.stringify(v));
+  function readback(d,p=audit(d,"plan")){d.readback={id:d.target.id,readId:"fresh read",rows:p.expected.map(r=>({key:r.key,name:r.name,class:r.class,studentId:r.studentId,cells:r.days.map(c=>({date:c.date,ref:c.ref,value:c.value,formula:c.formula}))}))};return d;}
+  function verified(d,p){return audit(readback(d,p),"verify").report;}
+  function done(d){const v=audit(readback(d),"verify");d.reportReadback={readId:"separate report read",ref:"persisted report",value:clone(v.report)};return audit(d,"finalize");}
+  check("plan cannot report final counts before write/readback",()=>{const p=audit(input(),"plan");return p.status==="readback-required"&&p.updates.length===3&&p.steps.length===3&&!p.report&&p.expected[0].key==="t2";});
+  check("normalization, strict roster, both axes, control",()=>{const r=done(input());return r.status==="reconciled"&&r.report.roster===2&&r.report.totals.absences===3&&r.report.totals.visits===3&&r.report.totals.meals===3&&r.report.totals.marksInGrid===3&&r.report.byDate.every(d=>d.absences===1)&&r.report.comparison.difference===0;});
+  check("readback mandatory",()=>rejects(()=>audit(input())));
+  check("same observation cannot pass fresh read",()=>{const d=readback(input());d.readback.readId=d.target.readId;return rejects(()=>audit(d));});
+  check("missing child in readback rejected",()=>{const d=readback(input());d.readback.rows.pop();return rejects(()=>audit(d));});
+  check("extra child in readback rejected",()=>{const d=readback(input());d.readback.rows.push(clone(d.readback.rows[0]));return rejects(()=>audit(d));});
+  check("wrong roster order rejected",()=>{const d=readback(input());d.readback.rows.reverse();return rejects(()=>audit(d));});
+  check("wrong target ID rejected",()=>{const d=readback(input());d.readback.id="wrong";return rejects(()=>audit(d));});
+  check("wrong transferred value rejected",()=>{const d=readback(input());d.readback.rows[0].cells[1].value=5;return rejects(()=>audit(d));});
+  check("missing target cell rejected",()=>{const d=input();d.target.rows[0].cells.pop();return rejects(()=>audit(d,"plan"));});
+  check("readback missing cell rejected",()=>{const d=readback(input());d.readback.rows[0].cells.pop();return rejects(()=>audit(d));});
+  check("duplicate target address rejected",()=>{const d=input();d.target.rows[1].cells[0].ref=d.target.rows[0].cells[0].ref;return rejects(()=>audit(d,"plan"));});
+  check("duplicate source date rejected",()=>{const d=input();d.sources[0].days.push({...d.sources[0].days[0],ref:"another cell"});return rejects(()=>audit(d,"plan"));});
+  check("unmatched child stays unknown, not zero",()=>{const d=input();d.target.rows.push(row("missing","Missing Student"));const r=done(d);return r.status==="partial"&&r.report.roster===3&&r.report.matched===2&&r.report.totals.attendanceUnknown===3&&r.report.comparison.difference===null;});
+  check("two possible identities not guessed",()=>{const d=input();d.sources.push(make("twin","Student One",[null,null,null]));return verified(d).matched===1;});
+  check("source reused across target rows rejected",()=>{const d=input();d.target.rows.push(row("t3","Student One"));return rejects(()=>audit(d,"plan"));});
+  check("explicit alias needs evidence",()=>{const d=input();d.target.rows[0].sourceKey="s2";return rejects(()=>audit(d,"plan"));});
+  check("explicit stable ID disagreement rejected",()=>{const d=input();d.sources[1].studentId="s-id";Object.assign(d.target.rows[0],{studentId:"other",sourceKey:"s2",matchEvidence:"review"});return rejects(()=>audit(d,"plan"));});
+  check("missing source day is not attendance",()=>{const d=input();d.sources[0].days.pop();const r=verified(d);return r.totals.attendanceUnknown===1&&r.comparison.status==="partial";});
+  check("uncompleted blank is not attendance",()=>{const d=input();d.sources[0].days[1].complete=false;return verified(d).totals.attendanceUnknown===1;});
+  check("blank with unconfirmed meaning is unknown",()=>{const d=input();d.sources[0].days[1].blankIsPresent=false;return verified(d).totals.attendanceUnknown===1;});
+  check("zero and unsupported codes are unknown",()=>{const d=input();d.sources[0].days[0].raw=0;d.sources[0].days[2].raw="x";return verified(d).totals.attendanceUnknown===2;});
+  check("numeric string and н are normalized",()=>{const d=input();d.sources[0].days[0].raw=" 2 ";d.sources[0].days[2].raw="Н";return verified(d).totals.absences===3;});
+  check("unconfirmed н is unknown",()=>{const d=input();d.sources[0].days[0].raw="н";d.sources[0].days[0].nIsAbsence=false;return verified(d).totals.attendanceUnknown===1;});
+  check("excluded calendar date does not count",()=>{const d=input();d.target.rows[1].dates[0].eligible=false;const r=verified(d);return r.totals.excluded===1&&r.totals.absences===2&&r.totals.visits===3;});
+  check("unconfirmed calendar not counted",()=>{const d=input();d.target.rows[1].dates[0].eligible=null;const r=verified(d);return r.totals.attendanceUnknown===1&&r.resultStatus==="partial";});
+  check("manual conflicting mark retained but not confirmed",()=>{const d=input();d.target.rows[1].cells[1].value=1;const r=verified(d);return r.totals.attendanceConflicts===1&&r.totals.marksInGrid===4&&r.totals.absences===3&&r.comparison.difference===null;});
+  check("confirmed correction is individual",()=>{const d=input();d.corrections=[{key:"t1",date:dates[1],absence:1,evidence:"specific dated correction"}];const r=verified(d);return r.totals.absences===4&&r.comparison.difference===-1;});
+  check("unsupported correction blocked",()=>{const d=input();d.corrections=[{key:"t1",date:dates[1],absence:1,evidence:""}];return rejects(()=>audit(d,"plan"));});
+  check("direct meal fact overrides attendance",()=>{const d=input();d.mealFacts=[{key:"t1",date:dates[0],meal:1,evidence:"meal receipt"}];const r=verified(d);return r.totals.absences===3&&r.totals.meals===4&&r.totals.directMeals===1&&r.comparison.difference===1;});
+  check("without agreed scheme meal count remains unknown",()=>{const d=input();d.attendanceDrivesMeal=false;const r=verified(d);return r.totals.mealUnknown===6&&r.comparison.difference===null;});
+  check("forecast is separate and cannot close factual register",()=>{const d=input();d.sources[0].days.pop();d.forecasts=[{date:dates[2],from:dates[0],evidence:"user forecast"}];const p=audit(d,"plan");const r=verified(d,p);return r.resultStatus==="partial"&&r.forecast.cells.length===1&&r.forecast.totals.absences===3&&r.comparison.difference===null&&r.comparison.scenarioDifference===0&&p.expected[1].days[2].value===null;});
+  check("scope mismatch not compared",()=>{const d=input();d.control.scope.category="different";const r=verified(d);return r.comparison.status==="different-scope"&&r.comparison.difference===null;});
+  check("control mismatch does not generate new absences",()=>{const d=input();d.control.value=1;const p=audit(d,"plan");const r=verified(d,p);return p.updates.length===3&&r.comparison.difference===2&&r.resultStatus==="difference";});
+  check("rerun does not add marks",()=>{const d=readback(input());for(const row of d.target.rows)row.cells=clone(d.readback.rows.find(x=>x.key===row.key).cells);delete d.readback;return audit(d,"plan").updates.length===0;});
+  check("dates and sources may reorder",()=>{const d=input();d.sources.reverse();for(const s of d.sources)s.days.reverse();for(const r of d.target.rows){r.cells.reverse();r.dates.reverse();}const a=verified(d);return a.totals.absences===3&&a.totals.meals===3&&a.resultStatus==="reconciled";});
+  check("no invented plan accepted as total",()=>{const d=input();d.plan=1488;d.total=953;d.control.value=953;const r=verified(d);return r.totals.meals===3&&r.comparison.difference===-950;});
+  check("target lesson code needs explicit confirmation",()=>{const d=input();d.target.rows[1].cells[0].value=2;const r=verified(d);return r.totals.attendanceConflicts===1&&r.totals.unrecognizedGridCells===1;});
+  check("confirmed target 2 becomes 1 without concealing conflict",()=>{const d=input();d.targetLessonCounts=true;d.targetLessonEvidence="user said lessons";d.target.rows[1].cells[1].value=2;const p=audit(d,"plan");const r=verified(d,p);return p.updates.some(u=>u.before===2&&u.after===1)&&r.totals.attendanceConflicts===1&&r.totals.marksInGrid===4;});
+  check("formula protected from overwrite",()=>{const d=input();d.target.rows[1].cells[0].formula="=0";d.target.rows[1].cells[0].value=0;const r=verified(d);return r.totals.attendanceConflicts===1;});
+  check("readback formula change rejected",()=>{const d=readback(input());d.readback.rows[0].cells[0].formula="=1";return rejects(()=>audit(d));});
+  check("verify alone is not final",()=>{const d=readback(input());return audit(d).status==="totals-readback-required"&&rejects(()=>audit(d,"finalize"));});
+  check("incorrect persisted total rejected",()=>{const d=readback(input());const v=audit(d);d.reportReadback={readId:"report",ref:"saved",value:clone(v.report)};d.reportReadback.value.totals.meals=953;return rejects(()=>audit(d,"finalize"));});
+  check("missing persisted student rejected",()=>{const d=readback(input());const v=audit(d);d.reportReadback={readId:"report",ref:"saved",value:clone(v.report)};d.reportReadback.value.byStudent.pop();return rejects(()=>audit(d,"finalize"));});
+  check("incomplete full total is null",()=>{const d=input();d.sources[0].days.pop();const r=verified(d);return r.totals.fullVisits===null&&r.totals.fullMeals===null&&r.byStudent.find(x=>x.key==="t1").fullMeals===null;});
+  check("control zero valid",()=>{const d=input();d.control.value=0;return verified(d).comparison.difference===3;});
+  check("correction on excluded date rejected",()=>{const d=input();d.target.rows[1].dates[0].eligible=false;d.corrections=[{key:"t1",date:dates[0],absence:1,evidence:"dated"}];return rejects(()=>audit(d,"plan"));});
+  return assertions;
+}
+const results = runCases(auditMealJournal);
+for (const result of results) console.log((result.pass ? "PASS " : "FAIL ") + result.name + (result.error ? ": " + result.error : ""));
+console.log(results.filter(result => result.pass).length + "/" + results.length + " passed");
+if (results.some(result => !result.pass)) process.exitCode = 1;
