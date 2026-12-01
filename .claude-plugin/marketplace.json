@@ -108,6 +108,11 @@
       "name": "svelte-deep-review",
       "source": "./plugins/svelte-deep-review",
       "description": "Svelte Deep Review — глубокое доказательное ревью Svelte 4/5 и SvelteKit: реактивность, SSR, архитектура, безопасность, конкурентность, TypeScript, производительность и тесты."
+    },
+    {
+      "name": "svelte-design-review",
+      "source": "./plugins/svelte-design-review",
+      "description": "Svelte Design Review — глубокая оценка и исправление вёрстки Svelte/SvelteKit: layout, spacing, alignment, typography, responsive, design system, browser evidence and visual regression."
     }
   ]
 }

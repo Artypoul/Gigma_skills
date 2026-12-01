@@ -1,0 +1,492 @@
+{
+  "repository": "pbakaus/impeccable",
+  "commit": "d0a9235405a0e7878f6dc674679806d580fd5d8e",
+  "tree": "f956e22ff215690d99c664da6adace0628447bb6",
+  "license": "Apache-2.0",
+  "scope": "complete skill/ tree, root LICENSE, NOTICE and READMEs; reference snapshot, not an installed engine",
+  "files": [
+    {
+      "path": "LICENSE",
+      "destination": "LICENSE",
+      "blob_sha": "bb3f6d23b1f8025514a62a12b51b47d73e3c9aa9",
+      "mode": "100644",
+      "bytes": 10766
+    },
+    {
+      "path": "NOTICE.md",
+      "destination": "NOTICE.md",
+      "blob_sha": "03538a22d990f52223c976eba9d80dc1ff9e422f",
+      "mode": "100644",
+      "bytes": 1731
+    },
+    {
+      "path": "README.md",
+      "destination": "README.md",
+      "blob_sha": "3760be12392bfcd2d161d0f6635da62f25fce1a7",
+      "mode": "100644",
+      "bytes": 19954
+    },
+    {
+      "path": "README.npm.md",
+      "destination": "README.npm.md",
+      "blob_sha": "10b665824e79a09720afd17151362ee99a57e5c4",
+      "mode": "100644",
+      "bytes": 5446
+    },
+    {
+      "path": "skill/SKILL.src.md",
+      "destination": "skill/SKILL.src.md",
+      "blob_sha": "d05e013e7d57cd60bd99921f3b5814adfa1a301b",
+      "mode": "100644",
+      "bytes": 13745
+    },
+    {
+      "path": "skill/agents/impeccable-asset-producer.md",
+      "destination": "skill/agents/impeccable-asset-producer.md",
+      "blob_sha": "068707e85f8e15752933286d1f40e6fe4b2d2dda",
+      "mode": "100644",
+      "bytes": 8403
+    },
+    {
+      "path": "skill/agents/impeccable-documenter.md",
+      "destination": "skill/agents/impeccable-documenter.md",
+      "blob_sha": "2a15d08e7a870da76aad558919e4c98ecef5aebf",
+      "mode": "100644",
+      "bytes": 3678
+    },
+    {
+      "path": "skill/agents/impeccable-finish-reviewer.md",
+      "destination": "skill/agents/impeccable-finish-reviewer.md",
+      "blob_sha": "298a00e664b8bb980f5c846bbf6d6aa500ea05bf",
+      "mode": "100644",
+      "bytes": 16666
+    },
+    {
+      "path": "skill/agents/impeccable-manual-edit-applier.md",
+      "destination": "skill/agents/impeccable-manual-edit-applier.md",
+      "blob_sha": "0ae2cf0dc2a0d2db21dc6cdfb21f6c277941e23b",
+      "mode": "100644",
+      "bytes": 7496
+    },
+    {
+      "path": "skill/agents/impeccable-motion-reviewer.md",
+      "destination": "skill/agents/impeccable-motion-reviewer.md",
+      "blob_sha": "31fd54252794cea4c9c528f5305ba348d80dd86a",
+      "mode": "100644",
+      "bytes": 6533
+    },
+    {
+      "path": "skill/hermes-plugin/__init__.py",
+      "destination": "skill/hermes-plugin/__init__.py",
+      "blob_sha": "5bd168e06739cda9b7e70dcf7896aa7083a5fb7c",
+      "mode": "100644",
+      "bytes": 8252
+    },
+    {
+      "path": "skill/hermes-plugin/plugin.yaml",
+      "destination": "skill/hermes-plugin/plugin.yaml",
+      "blob_sha": "edd3e013b850d9c86ac77b1f3cfc0041e1701b35",
+      "mode": "100644",
+      "bytes": 624
+    },
+    {
+      "path": "skill/reference/adapt.md",
+      "destination": "skill/reference/adapt.md",
+      "blob_sha": "7704ebb5cdfa02205d2c869eda0d5491f5e5c6bc",
+      "mode": "100644",
+      "bytes": 11392
+    },
+    {
+      "path": "skill/reference/adapt.native.md",
+      "destination": "skill/reference/adapt.native.md",
+      "blob_sha": "f601c33dc26a28712a504ada0d3a786a260c877e",
+      "mode": "100644",
+      "bytes": 3927
+    },
+    {
+      "path": "skill/reference/android.md",
+      "destination": "skill/reference/android.md",
+      "blob_sha": "e0f1c175a9e3bc5eb5fa1568e6939d1b903a7bab",
+      "mode": "100644",
+      "bytes": 5005
+    },
+    {
+      "path": "skill/reference/animate.md",
+      "destination": "skill/reference/animate.md",
+      "blob_sha": "50a1a9e5d3035b5da9142be686a408a44d681fd9",
+      "mode": "100644",
+      "bytes": 8736
+    },
+    {
+      "path": "skill/reference/audit.md",
+      "destination": "skill/reference/audit.md",
+      "blob_sha": "e7e41c04b1c79f8e036fa6784ea2c3e358ed0968",
+      "mode": "100644",
+      "bytes": 11899
+    },
+    {
+      "path": "skill/reference/audit.native.md",
+      "destination": "skill/reference/audit.native.md",
+      "blob_sha": "c809050171542b7ef4eae7a4897d44bc3abebb50",
+      "mode": "100644",
+      "bytes": 8544
+    },
+    {
+      "path": "skill/reference/bolder.md",
+      "destination": "skill/reference/bolder.md",
+      "blob_sha": "e06aa32121b7de5b21c7bd83f3be1ec851ffa7a5",
+      "mode": "100644",
+      "bytes": 3457
+    },
+    {
+      "path": "skill/reference/clarify.md",
+      "destination": "skill/reference/clarify.md",
+      "blob_sha": "309a056793ff912ff7b412f797a5ecc643d36cc9",
+      "mode": "100644",
+      "bytes": 4607
+    },
+    {
+      "path": "skill/reference/colorize.md",
+      "destination": "skill/reference/colorize.md",
+      "blob_sha": "ba536574aa86bfb08cd47dc0a80313692800a53d",
+      "mode": "100644",
+      "bytes": 4554
+    },
+    {
+      "path": "skill/reference/component-review.md",
+      "destination": "skill/reference/component-review.md",
+      "blob_sha": "44962913269431a96fa9d2b5871c72193959ad3e",
+      "mode": "100644",
+      "bytes": 7864
+    },
+    {
+      "path": "skill/reference/craft-floor.md",
+      "destination": "skill/reference/craft-floor.md",
+      "blob_sha": "8bd6904894bf28a2ed8a8706f0827e0e67a2bd3a",
+      "mode": "100644",
+      "bytes": 7365
+    },
+    {
+      "path": "skill/reference/craft.md",
+      "destination": "skill/reference/craft.md",
+      "blob_sha": "dbbc9402c07cdab21f2b6eb69279b8435fecfd7f",
+      "mode": "100644",
+      "bytes": 555
+    },
+    {
+      "path": "skill/reference/critique-rubric.md",
+      "destination": "skill/reference/critique-rubric.md",
+      "blob_sha": "525c60a3ba8b3edbcbcf1fb0de1104eb8168d2cf",
+      "mode": "100644",
+      "bytes": 19937
+    },
+    {
+      "path": "skill/reference/critique.md",
+      "destination": "skill/reference/critique.md",
+      "blob_sha": "b98ff1d636c7ec5103b42ca84cde221f2a1b06cd",
+      "mode": "100644",
+      "bytes": 30495
+    },
+    {
+      "path": "skill/reference/delight.md",
+      "destination": "skill/reference/delight.md",
+      "blob_sha": "952af09711345b28fb54aa1d335eed6cf38f86a5",
+      "mode": "100644",
+      "bytes": 3733
+    },
+    {
+      "path": "skill/reference/distill.md",
+      "destination": "skill/reference/distill.md",
+      "blob_sha": "eebf326e7e8caec6d4c67712e5948fa5afbfb6fe",
+      "mode": "100644",
+      "bytes": 5586
+    },
+    {
+      "path": "skill/reference/doctor.md",
+      "destination": "skill/reference/doctor.md",
+      "blob_sha": "d01da454bb3f1166f51beb24d74496558202c63a",
+      "mode": "100644",
+      "bytes": 5983
+    },
+    {
+      "path": "skill/reference/document.md",
+      "destination": "skill/reference/document.md",
+      "blob_sha": "67d4ea889234ddf9b0a5db81a827fa8a17400316",
+      "mode": "100644",
+      "bytes": 28271
+    },
+    {
+      "path": "skill/reference/extract.md",
+      "destination": "skill/reference/extract.md",
+      "blob_sha": "c4d5a402f6291095b6a99082f3680bc11f72f318",
+      "mode": "100644",
+      "bytes": 3280
+    },
+    {
+      "path": "skill/reference/foundations.md",
+      "destination": "skill/reference/foundations.md",
+      "blob_sha": "a354b0f2107f5dd5abc105506904d8ccee6e37b2",
+      "mode": "100644",
+      "bytes": 7985
+    },
+    {
+      "path": "skill/reference/generate.md",
+      "destination": "skill/reference/generate.md",
+      "blob_sha": "514e86bcce6b3dd3ff1fa2448024a5516dbf8a4e",
+      "mode": "100644",
+      "bytes": 13259
+    },
+    {
+      "path": "skill/reference/harden.md",
+      "destination": "skill/reference/harden.md",
+      "blob_sha": "8447329bcfd37566f09385136a373a97d54b6e45",
+      "mode": "100644",
+      "bytes": 10765
+    },
+    {
+      "path": "skill/reference/hooks.md",
+      "destination": "skill/reference/hooks.md",
+      "blob_sha": "64143a8d62faf247d3b7679ae1413d207e5563f9",
+      "mode": "100644",
+      "bytes": 17606
+    },
+    {
+      "path": "skill/reference/init.md",
+      "destination": "skill/reference/init.md",
+      "blob_sha": "6ba7a265f2e2001da352dc1229a387689cf59575",
+      "mode": "100644",
+      "bytes": 12526
+    },
+    {
+      "path": "skill/reference/ios.md",
+      "destination": "skill/reference/ios.md",
+      "blob_sha": "bff06b2a3ccd029930be7df19794bb20aa02be26",
+      "mode": "100644",
+      "bytes": 4644
+    },
+    {
+      "path": "skill/reference/layout.md",
+      "destination": "skill/reference/layout.md",
+      "blob_sha": "4b9eadcb10bbcf3e4d8de84ebd0d86d90e804d4b",
+      "mode": "100644",
+      "bytes": 5161
+    },
+    {
+      "path": "skill/reference/live-setup.md",
+      "destination": "skill/reference/live-setup.md",
+      "blob_sha": "fdddc48c89872a2230dcfcafb891fd93e0ec0e99",
+      "mode": "100644",
+      "bytes": 8430
+    },
+    {
+      "path": "skill/reference/live.md",
+      "destination": "skill/reference/live.md",
+      "blob_sha": "d9d8fb06ea9bc6ce8c9218ad93d9d9722cc02d58",
+      "mode": "100644",
+      "bytes": 42340
+    },
+    {
+      "path": "skill/reference/mode-operate.md",
+      "destination": "skill/reference/mode-operate.md",
+      "blob_sha": "833775ba85f03bf65a4c1b23e39192f7653414e6",
+      "mode": "100644",
+      "bytes": 4716
+    },
+    {
+      "path": "skill/reference/mode-persuade.md",
+      "destination": "skill/reference/mode-persuade.md",
+      "blob_sha": "1d4299e507b666221ed569aaf10b5bbdf68c2985",
+      "mode": "100644",
+      "bytes": 3686
+    },
+    {
+      "path": "skill/reference/mode-read.md",
+      "destination": "skill/reference/mode-read.md",
+      "blob_sha": "b30c4c9139e3094bd35c60738decb6109326153f",
+      "mode": "100644",
+      "bytes": 4396
+    },
+    {
+      "path": "skill/reference/new-work-comp.md",
+      "destination": "skill/reference/new-work-comp.md",
+      "blob_sha": "ce1cc524233b013fee4a3e5bcc60ce0c328a5589",
+      "mode": "100644",
+      "bytes": 14640
+    },
+    {
+      "path": "skill/reference/new-work-world.md",
+      "destination": "skill/reference/new-work-world.md",
+      "blob_sha": "cff8b99e7ceb6a1fef8e0e2e6fbf85e835b1d96b",
+      "mode": "100644",
+      "bytes": 20356
+    },
+    {
+      "path": "skill/reference/new-work.md",
+      "destination": "skill/reference/new-work.md",
+      "blob_sha": "564b6d513320e3c46cf1747d82b602e17c1a15a9",
+      "mode": "100644",
+      "bytes": 35896
+    },
+    {
+      "path": "skill/reference/onboard.md",
+      "destination": "skill/reference/onboard.md",
+      "blob_sha": "bbf3444809d303917660e8642b65540b92eda03d",
+      "mode": "100644",
+      "bytes": 7983
+    },
+    {
+      "path": "skill/reference/operate.md",
+      "destination": "skill/reference/operate.md",
+      "blob_sha": "5e4666de08f63f55c832c7bb2511cc9ad8068744",
+      "mode": "100644",
+      "bytes": 5200
+    },
+    {
+      "path": "skill/reference/optimize.md",
+      "destination": "skill/reference/optimize.md",
+      "blob_sha": "4943b6a7ba12742b98fd1b35e221aa0d35820782",
+      "mode": "100644",
+      "bytes": 7594
+    },
+    {
+      "path": "skill/reference/overdrive.md",
+      "destination": "skill/reference/overdrive.md",
+      "blob_sha": "426fc8f2ab0216e30c46a56a59f68742e89b8fe1",
+      "mode": "100644",
+      "bytes": 9135
+    },
+    {
+      "path": "skill/reference/polish.md",
+      "destination": "skill/reference/polish.md",
+      "blob_sha": "74e8460aa521542bbfc2ee32398567d6dfbdc775",
+      "mode": "100644",
+      "bytes": 6677
+    },
+    {
+      "path": "skill/reference/quieter.md",
+      "destination": "skill/reference/quieter.md",
+      "blob_sha": "fa94e1c5cce2cde401065ea76a38e05932031712",
+      "mode": "100644",
+      "bytes": 4956
+    },
+    {
+      "path": "skill/reference/region-map.md",
+      "destination": "skill/reference/region-map.md",
+      "blob_sha": "de8c5c1f8d6c24593af38980deb4c3032571bd64",
+      "mode": "100644",
+      "bytes": 3310
+    },
+    {
+      "path": "skill/reference/routing.md",
+      "destination": "skill/reference/routing.md",
+      "blob_sha": "fb35adc46a200ce09f3efbfdc9ae87b3a5be123f",
+      "mode": "100644",
+      "bytes": 3319
+    },
+    {
+      "path": "skill/reference/shape.md",
+      "destination": "skill/reference/shape.md",
+      "blob_sha": "90a74ae813331cbce8fff6beb498ced77970fadf",
+      "mode": "100644",
+      "bytes": 3547
+    },
+    {
+      "path": "skill/reference/typeset.md",
+      "destination": "skill/reference/typeset.md",
+      "blob_sha": "ddd7d6d08f316008b7065e164b0da42bd32862c7",
+      "mode": "100644",
+      "bytes": 7035
+    },
+    {
+      "path": "skill/reference/visualize.md",
+      "destination": "skill/reference/visualize.md",
+      "blob_sha": "17f3466219d6ad2790fa6a4e33a0d095ac177388",
+      "mode": "100644",
+      "bytes": 14036
+    },
+    {
+      "path": "skill/scripts/VERSION",
+      "destination": "skill/scripts/VERSION",
+      "blob_sha": "50140e35363027a0d8ebad45bce7f8d4f3074582",
+      "mode": "100644",
+      "bytes": 7
+    },
+    {
+      "path": "skill/scripts/command-metadata.json",
+      "destination": "skill/scripts/command-metadata.json",
+      "blob_sha": "4686bb6deea643493198bff1369bc2958b3909a7",
+      "mode": "100644",
+      "bytes": 8318
+    },
+    {
+      "path": "skill/scripts/data/font-index-failures.json",
+      "destination": "skill/scripts/data/font-index-failures.json",
+      "blob_sha": "1aca67220413ef163570c75405b444d7a27a32be",
+      "mode": "100644",
+      "bytes": 2437
+    },
+    {
+      "path": "skill/scripts/data/font-index.json",
+      "destination": "skill/scripts/data/font-index.json",
+      "blob_sha": "9d2029971df232a72ff6584d264c104490521742",
+      "mode": "100644",
+      "bytes": 1100013
+    },
+    {
+      "path": "skill/scripts/engine-checksums.txt",
+      "destination": "skill/scripts/engine-checksums.txt",
+      "blob_sha": "c5b76fef67dcea367e04505357b93ef6255b6afa",
+      "mode": "100644",
+      "bytes": 787
+    },
+    {
+      "path": "skill/scripts/impeccable",
+      "destination": "skill/scripts/impeccable",
+      "blob_sha": "16086b9047568fba26d45f02c123494b4c9a845e",
+      "mode": "100755",
+      "bytes": 14821
+    },
+    {
+      "path": "skill/scripts/impeccable.cmd",
+      "destination": "skill/scripts/impeccable.cmd",
+      "blob_sha": "622a52217e32f42d5ac79fb39ee15d054b1a357a",
+      "mode": "100644",
+      "bytes": 15701
+    },
+    {
+      "path": "skill/scripts/live-browser-dom.js",
+      "destination": "skill/scripts/live-browser-dom.js",
+      "blob_sha": "ef1ca8928111080ddb923da14c7827b7396a9e62",
+      "mode": "100644",
+      "bytes": 12283
+    },
+    {
+      "path": "skill/scripts/live-browser-ignores.js",
+      "destination": "skill/scripts/live-browser-ignores.js",
+      "blob_sha": "1a2912e57a3b2b10a0d961b5dfe568253133fe53",
+      "mode": "100644",
+      "bytes": 10423
+    },
+    {
+      "path": "skill/scripts/live-browser-session.js",
+      "destination": "skill/scripts/live-browser-session.js",
+      "blob_sha": "6871770720d3dd7a284c545e20b97b613635f36f",
+      "mode": "100644",
+      "bytes": 5838
+    },
+    {
+      "path": "skill/scripts/live-browser.js",
+      "destination": "skill/scripts/live-browser.js",
+      "blob_sha": "49e3b94b72a7e6ae4f13eef246eb25c8d62764c5",
+      "mode": "100644",
+      "bytes": 566850
+    },
+    {
+      "path": "skill/scripts/modern-screenshot.umd.js",
+      "destination": "skill/scripts/modern-screenshot.umd.js",
+      "blob_sha": "a9c5208f6b141d3bafdb8eb843d6fcbdcf23e370",
+      "mode": "100644",
+      "bytes": 29290
+    }
+  ]
+}

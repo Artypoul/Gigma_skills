@@ -1,0 +1,35 @@
+{
+  "name": "svelte-design-review",
+  "version": "1.0.0",
+  "description": "Svelte Design Review — глубокая оценка и исправление вёрстки Svelte/SvelteKit: layout, spacing, alignment, typography, responsive, design system, browser evidence and visual regression.",
+  "author": {
+    "name": "Gigma Skills contributors"
+  },
+  "license": "MIT AND Apache-2.0",
+  "repository": "https://github.com/Artypoul/Gigma_skills",
+  "skills": "./skills/",
+  "keywords": [
+    "svelte",
+    "sveltekit",
+    "design-review",
+    "layout",
+    "css",
+    "responsive",
+    "playwright",
+    "visual-regression"
+  ],
+  "interface": {
+    "displayName": "Svelte Design Review — глубокое визуальное ревью",
+    "shortDescription": "Доказательное ревью дизайна и вёрстки Svelte",
+    "longDescription": "Оценка интерфейса по 100-балльной шкале, измерение layout/отступов/выравнивания, системные исправления и повторная проверка в браузере. В режиме GitHub-only явно отделяет статическое ревью от динамической проверки. Включает сохранённые upstream-методики и локальные диагностические скрипты.",
+    "developerName": "Gigma Skills contributors",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read"
+    ],
+    "defaultPrompt": [
+      "Use $svelte-design-review for evidence-based visual review of Svelte/SvelteKit layout, spacing, alignment, design, responsive behavior and component consistency. Apply fixes only when requested, then verify the same routes and states."
+    ]
+  }
+}

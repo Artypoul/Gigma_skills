@@ -1,0 +1,44 @@
+{
+  "repository": "ItsAnhReal/ui-audit",
+  "commit": "5af3a8af33ea4f91f76433665932a2fdd72317df",
+  "tree": "fb484e2022dd49bc4e593dbc4b097887dc337bcf",
+  "license": "MIT",
+  "scope": "complete upstream skill directory and package docs/metadata; CLI runtime and tests remain upstream at pinned commit",
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "destination": "CHANGELOG.md",
+      "blob_sha": "8eb79726b10fc619e63984ecef4c5b2b05361bab",
+      "mode": "100644",
+      "bytes": 8197
+    },
+    {
+      "path": "LICENSE",
+      "destination": "LICENSE",
+      "blob_sha": "a12e22656d87b6cb8c4db989215a6b2cf26e90fa",
+      "mode": "100644",
+      "bytes": 1067
+    },
+    {
+      "path": "README.md",
+      "destination": "README.md",
+      "blob_sha": "8ffae5ec110bf311ec94b8f2fe3d452d13c7b500",
+      "mode": "100644",
+      "bytes": 29054
+    },
+    {
+      "path": "pyproject.toml",
+      "destination": "pyproject.toml",
+      "blob_sha": "5123b85f0a0b65255d7c35d1f598fcd66b4ef94e",
+      "mode": "100644",
+      "bytes": 2557
+    },
+    {
+      "path": "src/ui_audit/skill/SKILL.md",
+      "destination": "src/ui_audit/skill/UPSTREAM-SKILL.md",
+      "blob_sha": "be5b6fa47cd5880a0ef12ec13ded1fe74e0bfcc0",
+      "mode": "100644",
+      "bytes": 5817
+    }
+  ]
+}

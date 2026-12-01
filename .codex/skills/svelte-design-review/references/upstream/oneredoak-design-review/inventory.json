@@ -1,0 +1,51 @@
+{
+  "repository": "OneRedOak/claude-code-workflows",
+  "commit": "29a34c725313c7621f426f838ed31cf482473fb4",
+  "tree": "7eaabb09a46554da3dc18a50b705353978a7c1dc",
+  "license": "MIT",
+  "scope": "complete selected skill/workflow and license; original SKILL.md renamed only to avoid activation",
+  "files": [
+    {
+      "path": "LICENSE",
+      "destination": "LICENSE",
+      "blob_sha": "e654154eef4c50f8bb6dc67880d2a3f048d56a3a",
+      "mode": "100644",
+      "bytes": 1070
+    },
+    {
+      "path": "design-review/README.md",
+      "destination": "design-review/README.md",
+      "blob_sha": "f8fca963d7624bf6f4a7db387b2b9b0aedd5ef6b",
+      "mode": "100644",
+      "bytes": 2751
+    },
+    {
+      "path": "design-review/design-principles-example.md",
+      "destination": "design-review/design-principles-example.md",
+      "blob_sha": "c97bb8ae9e7f35d52604b1ae5e1ad64346a38028",
+      "mode": "100644",
+      "bytes": 9361
+    },
+    {
+      "path": "design-review/design-review-agent.md",
+      "destination": "design-review/design-review-agent.md",
+      "blob_sha": "0275c07a60f6d5d7f6800f5cd5fc283365349f2d",
+      "mode": "100644",
+      "bytes": 6019
+    },
+    {
+      "path": "design-review/design-review-claude-md-snippet.md",
+      "destination": "design-review/design-review-claude-md-snippet.md",
+      "blob_sha": "de43d9e73e6031bdda81e8c70c622180f00c4be8",
+      "mode": "100644",
+      "bytes": 1311
+    },
+    {
+      "path": "design-review/design-review-slash-command.md",
+      "destination": "design-review/design-review-slash-command.md",
+      "blob_sha": "55c304ffb54e463324d5ca460aafee48b3ef1295",
+      "mode": "100644",
+      "bytes": 2156
+    }
+  ]
+}

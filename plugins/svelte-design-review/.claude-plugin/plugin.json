@@ -1,0 +1,10 @@
+{
+  "name": "svelte-design-review",
+  "version": "1.0.0",
+  "description": "Svelte Design Review — глубокая оценка и исправление вёрстки Svelte/SvelteKit: layout, spacing, alignment, typography, responsive, design system, browser evidence and visual regression.",
+  "author": {
+    "name": "Gigma Skills contributors"
+  },
+  "license": "MIT AND Apache-2.0",
+  "repository": "https://github.com/Artypoul/Gigma_skills"
+}

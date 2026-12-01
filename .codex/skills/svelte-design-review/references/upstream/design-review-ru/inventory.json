@@ -1,0 +1,44 @@
+{
+  "repository": "AslanMazhidov/design-review-skill",
+  "commit": "2d94565243e91ce70ed906f52c452bb4667584f5",
+  "tree": "8edc690705d438c42e1471201ea885104aa6c15d",
+  "license": "MIT",
+  "scope": "complete skill directory and associated docs; original SKILL.md renamed only to avoid activation",
+  "files": [
+    {
+      "path": "LICENSE",
+      "destination": "LICENSE",
+      "blob_sha": "26852294ec351bd5c51848aef18753870396aa8e",
+      "mode": "100644",
+      "bytes": 1071
+    },
+    {
+      "path": "README.md",
+      "destination": "README.md",
+      "blob_sha": "c370051daff3b14826d4fb1a584a44b7db1b03e1",
+      "mode": "100644",
+      "bytes": 3888
+    },
+    {
+      "path": "README.ru.md",
+      "destination": "README.ru.md",
+      "blob_sha": "fd26f1a8be181d60dc8b5df2dc9f4d97e6e531b7",
+      "mode": "100644",
+      "bytes": 5599
+    },
+    {
+      "path": "SKILL.md",
+      "destination": "UPSTREAM-SKILL.md",
+      "blob_sha": "68af9ed08f4c1acd1ab98c653ce3ed7a9253de83",
+      "mode": "100644",
+      "bytes": 4961
+    },
+    {
+      "path": "SKILL.ru.md",
+      "destination": "SKILL.ru.md",
+      "blob_sha": "a21ba90d522331f1756b889e88c5cdce54a4526b",
+      "mode": "100644",
+      "bytes": 7798
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "repository": "mblode/agent-skills",
+  "commit": "d548dde71e28e06857f555d3d4bbb6c1d0322869",
+  "tree": "3da2fa38ad176470a37d23cf0b165ffd5b40a85a",
+  "license": "MIT",
+  "scope": "complete selected skill/workflow and license; original SKILL.md renamed only to avoid activation",
+  "files": [
+    {
+      "path": "LICENSE.md",
+      "destination": "LICENSE.md",
+      "blob_sha": "c5a1d56c6d623c72d077f8aab56b31d7dc371cbb",
+      "mode": "100644",
+      "bytes": 1070
+    },
+    {
+      "path": "README.md",
+      "destination": "README.md",
+      "blob_sha": "c02ccbd07528df0df8f4ff9f45df7ad6695e9057",
+      "mode": "100644",
+      "bytes": 6648
+    },
+    {
+      "path": "skills/ui-verification/SKILL.md",
+      "destination": "skills/ui-verification/UPSTREAM-SKILL.md",
+      "blob_sha": "c92a7e86dd68c17b0c0366137535e1185a557e9c",
+      "mode": "100644",
+      "bytes": 15047
+    },
+    {
+      "path": "skills/ui-verification/evals/evals.json",
+      "destination": "skills/ui-verification/evals/evals.json",
+      "blob_sha": "55337f16a3c168d2413c5bb79c4c4e2facc2b35a",
+      "mode": "100644",
+      "bytes": 8221
+    },
+    {
+      "path": "skills/ui-verification/evals/files/billing.html",
+      "destination": "skills/ui-verification/evals/files/billing.html",
+      "blob_sha": "c7d3441503d05d696c763c2140bd7f4a418f27e2",
+      "mode": "100644",
+      "bytes": 363
+    },
+    {
+      "path": "skills/ui-verification/evals/files/onboarding.html",
+      "destination": "skills/ui-verification/evals/files/onboarding.html",
+      "blob_sha": "d9ba99aeb7cb18e1faa434a9b1e575d3ea398fcc",
+      "mode": "100644",
+      "bytes": 726
+    },
+    {
+      "path": "skills/ui-verification/probes/axe-scan.md",
+      "destination": "skills/ui-verification/probes/axe-scan.md",
+      "blob_sha": "fab82fe9674963c8b74b46b5a04e2bb67835f5b5",
+      "mode": "100644",
+      "bytes": 4372
+    },
+    {
+      "path": "skills/ui-verification/probes/console-network.md",
+      "destination": "skills/ui-verification/probes/console-network.md",
+      "blob_sha": "3b49cf28c2e74243efd1854c7ca43368f5688da2",
+      "mode": "100644",
+      "bytes": 4064
+    },
+    {
+      "path": "skills/ui-verification/probes/failure-injection.md",
+      "destination": "skills/ui-verification/probes/failure-injection.md",
+      "blob_sha": "0e91dd36cd322a18de44d90365920238d907783d",
+      "mode": "100644",
+      "bytes": 6407
+    },
+    {
+      "path": "skills/ui-verification/probes/focus-walk.md",
+      "destination": "skills/ui-verification/probes/focus-walk.md",
+      "blob_sha": "a54fb556828f960926c671d496d5af6b6bfa23a5",
+      "mode": "100644",
+      "bytes": 5566
+    },
+    {
+      "path": "skills/ui-verification/probes/layout-shift.md",
+      "destination": "skills/ui-verification/probes/layout-shift.md",
+      "blob_sha": "e6cf69c1bd0cd3acc4c5dc610189c5f15bfe30dc",
+      "mode": "100644",
+      "bytes": 5035
+    },
+    {
+      "path": "skills/ui-verification/probes/target-size.md",
+      "destination": "skills/ui-verification/probes/target-size.md",
+      "blob_sha": "d4900c622bf13fa2eeafde228bd60b80edf6a6c1",
+      "mode": "100644",
+      "bytes": 5933
+    },
+    {
+      "path": "skills/ui-verification/probes/theme-locale-matrix.md",
+      "destination": "skills/ui-verification/probes/theme-locale-matrix.md",
+      "blob_sha": "6fc6537d9e59ff1b6dbae59ad00951615d17e17b",
+      "mode": "100644",
+      "bytes": 4875
+    },
+    {
+      "path": "skills/ui-verification/probes/viewport-stress.md",
+      "destination": "skills/ui-verification/probes/viewport-stress.md",
+      "blob_sha": "20c43f1b64055a175ae50704eeac74bf83f5442e",
+      "mode": "100644",
+      "bytes": 5412
+    },
+    {
+      "path": "skills/ui-verification/probes/web-vitals.md",
+      "destination": "skills/ui-verification/probes/web-vitals.md",
+      "blob_sha": "f44a0cc46be66c08dad41568ede375702b8c50f5",
+      "mode": "100644",
+      "bytes": 3972
+    },
+    {
+      "path": "skills/ui-verification/references/evidence-output.md",
+      "destination": "skills/ui-verification/references/evidence-output.md",
+      "blob_sha": "da080d4b5f3cfef761dbc2b71c37542602677991",
+      "mode": "100644",
+      "bytes": 8194
+    },
+    {
+      "path": "skills/ui-verification/references/exploratory-test.md",
+      "destination": "skills/ui-verification/references/exploratory-test.md",
+      "blob_sha": "dac663678cf351215186bfa3fec68d51c9dbf008",
+      "mode": "100644",
+      "bytes": 4093
+    },
+    {
+      "path": "skills/ui-verification/references/rule-coverage.md",
+      "destination": "skills/ui-verification/references/rule-coverage.md",
+      "blob_sha": "9be10a139e4cf58b636bcce339482478622cf625",
+      "mode": "100644",
+      "bytes": 8171
+    },
+    {
+      "path": "skills/ui-verification/references/session-setup.md",
+      "destination": "skills/ui-verification/references/session-setup.md",
+      "blob_sha": "321f7ce1474747e495f921cb60817268f796b2b9",
+      "mode": "100644",
+      "bytes": 6737
+    },
+    {
+      "path": "skills/ui-verification/references/visual-review.md",
+      "destination": "skills/ui-verification/references/visual-review.md",
+      "blob_sha": "f50f5a6962e8496a8cd87ad87159b23d6a769954",
+      "mode": "100644",
+      "bytes": 3286
+    }
+  ]
+}

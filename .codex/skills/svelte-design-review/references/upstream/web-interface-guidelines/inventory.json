@@ -1,0 +1,44 @@
+{
+  "repository": "vercel-labs/web-interface-guidelines",
+  "commit": "434b7f91364665f2f733b310ec54809bf8f37937",
+  "tree": "1cab4068f5f0dc6d8182b7f256b0bc8659a56cd3",
+  "license": "MIT",
+  "scope": "complete selected skill/workflow and license; original SKILL.md renamed only to avoid activation",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "destination": "AGENTS.md",
+      "blob_sha": "2785de041ab86453abcdbedd999084e6c207d6df",
+      "mode": "100644",
+      "bytes": 7995
+    },
+    {
+      "path": "LICENSE",
+      "destination": "LICENSE",
+      "blob_sha": "b3575a3c1358eac4b9ee36a4c851872d81417760",
+      "mode": "100644",
+      "bytes": 1068
+    },
+    {
+      "path": "README.md",
+      "destination": "README.md",
+      "blob_sha": "50a75237d11f9ea6d6ed576d4e494759e67b48f4",
+      "mode": "100644",
+      "bytes": 19239
+    },
+    {
+      "path": "command.md",
+      "destination": "command.md",
+      "blob_sha": "3eb3a212b7b89493922ea418489d4c6f67ae8bd5",
+      "mode": "100644",
+      "bytes": 8055
+    },
+    {
+      "path": "install.sh",
+      "destination": "install.sh",
+      "blob_sha": "e7361b5dcc4800eeeb6d5466dc7808d422443f25",
+      "mode": "100755",
+      "bytes": 4680
+    }
+  ]
+}

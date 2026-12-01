@@ -1,0 +1,21 @@
+# Provenance и сохранность
+
+Этот скилл — оригинальная композиция Gigma Skills, а не переименованный чужой плагин. Оригинальные файлы доноров хранятся как справочный архив в references/upstream/. В каждом каталоге inventory.json содержит точный upstream commit, blob SHA, режим, размер, исходный путь и путь копии. Для неактивных entrypoints исходное имя SKILL.md изменено на UPSTREAM-SKILL.md, байты не изменены; ссылки внутри оригинального архива могут использовать старое имя. Не запускайте эти копии как отдельные плагины. Авторские notices и лицензии не удалять. Не редактируйте копии: расширение — в собственных references; обновление доноров — только новым закреплённым SHA и пересверкой всего выбранного дерева.
+
+| Источник | Что сохранено / как использовать | Лицензия |
+|---|---|---|
+| [Impeccable](https://github.com/pbakaus/impeccable/tree/d0a9235405a0e7878f6dc674679806d580fd5d8e/skill) | Полное исходное дерево skill/ (включая все references, agents, scripts, data, hermes-plugin), LICENSE, NOTICE, README; design critique, layout, adapt, polish, audit. Это исходники, не собранный плагин/движок. | Apache-2.0 |
+| [UXUI audit](https://github.com/GuidanceStudio/uxui-audit-skill/tree/997ce6e1b288b4d556ed67b6cf9bb34f78f37087/uxui-audit) | Полное дерево скилла, capture, dimensions, regression guards, report, скрипты, README и dev plans. | MIT |
+| [UI Verification](https://github.com/mblode/agent-skills/tree/d548dde71e28e06857f555d3d4bbb6c1d0322869/skills/ui-verification) | Полное дерево скилла: probes, references, evals и fixtures, лицензия и README. | MIT |
+| [UI Audit](https://github.com/ItsAnhReal/ui-audit/tree/5af3a8af33ea4f91f76433665932a2fdd72317df) | Полное дерево src/ui_audit/skill, README, pyproject, changelog, license. CLI/MCP runtime, его исходники, тесты и графические assets остаются в закреплённом upstream, не включаются в локальный plugin. | MIT |
+| [Official Svelte](https://github.com/sveltejs/ai-tools/tree/5c3ad9bac30f332e3e539d0a36a2c7822c44def2/tools/skills) | Полные canonical tools/skills/svelte-code-writer и svelte-core-bestpractices вместе с references; дубликаты других editor packages не нужны. MCP/autofixer остаётся upstream. | MIT |
+| [Vercel Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines/tree/434b7f91364665f2f733b310ec54809bf8f37937) | Полное дерево пяти файлов: правила, команда, README, license, install script (не исполнять автоматически). | MIT |
+| [OneRedOak Design Review](https://github.com/OneRedOak/claude-code-workflows/tree/29a34c725313c7621f426f838ed31cf482473fb4/design-review) | Полное дерево design-review и лицензия: agent, principles, command, workflow, README. | MIT |
+| [Design Review RU/EN](https://github.com/AslanMazhidov/design-review-skill/tree/2d94565243e91ce70ed906f52c452bb4667584f5) | Оба SKILL, оба README и лицензия. | MIT |
+| [vltansky Design Review](https://github.com/vltansky/skills/blob/cdc6d7f85e1f330795ba7f4cd8d0321a98ceefaf/skills/design-review/SKILL.md) | Ссылка на точную ревизию; в дереве не найдена явная лицензия, поэтому текст не перепубликуется. Методика локального скилла разработана самостоятельно. | Не установлена |
+
+## Использование
+
+Для critique/layout/spacing/типографики открыть Impeccable skill/reference/critique.md, critique-rubric.md, layout.md, foundations.md, typeset.md, component-review.md, polish.md, adapt.md, audit.md. Для измерений — UI Verification probes/viewport-stress.md, target-size.md, layout-shift.md, focus-walk.md, theme-locale-matrix.md и references/evidence-output.md, visual-review.md, session-setup.md. Для аудита сценариев — UXUI audit dimensions.md, workflow.md, capture.md, regression-guards.md. Для Svelte — official-svelte/tools/skills/ и актуальная документация нужной версии. Для процесса ревью — OneRedOak design-review/, Vercel AGENTS.md, RU/EN. Эти материалы не заменяют проверки текущего проекта.
+
+Снимки upstream не являются лицензией на сторонние зависимости, не устанавливают внешние инструменты и не добавляют внешние hooks/MCP. Не копируются целые посторонние репозитории и build artifacts за границами указанного scope. 134 оригинальных файла восьми лицензированных источников, 8 inventory.json; проверять целостность через tests/test_svelte_design_review.py.

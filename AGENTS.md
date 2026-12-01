@@ -95,6 +95,12 @@
 - Вход: `svelte-deep-review` — проверка Svelte 4/5 и SvelteKit с учетом фактических версий, SSR/hydration, реактивности, авторизации, гонок и тестов. По умолчанию только ревью; исправления по явному запросу.
 - Канон: `plugins/svelte-deep-review/skills/svelte-deep-review/`; зеркало: `.codex/skills/svelte-deep-review/`. Оригинальные профильные материалы трех MIT upstream закреплены по SHA в `sources.json` с лицензиями. Поддерживает GitHub-only без CLI; не подменяет Perun, Compound Engineering или Fable.
 
+### Svelte Design Review — глубокое визуальное ревью и исправление вёрстки
+
+- Вход: `svelte-design-review` — оценка композиции, layout, spacing, alignment, типографики, адаптивности, дизайн-системы и интерактивных состояний Svelte/SvelteKit. По умолчанию read-only; если пользователь просит исправить — цикл root cause → правки → повторная проверка по той же матрице.
+- Канон: `plugins/svelte-design-review/skills/svelte-design-review/`; зеркало: `.codex/skills/svelte-design-review/`. 134 исходных файла восьми лицензированных доноров в справочном архиве; точные SHA, размеры, режимы, лицензии и границы переноса в sources.json и inventory.json. Архивные команды не запускаются автоматически, внешний runtime не устанавливается.
+- Проверка: 100-балльная шкала с coverage и NOT_RUN, Playwright/DOM/computed styles, отдельные read-only layout/spacing/responsive probes, отчёт с evidence и before/after. GitHub-only не подменяет реальную браузерную проверку. Не заменяет `svelte-deep-review`, Perun и Compound Engineering.
+
 ### Frontend workflow
 Generic frontend engineering skills for reusable project work, not tied to Gigma-only business logic.
 - Вход: **`frontend-plan`** — планирует frontend-задачу до кода: читает правила репо, текущий контекст и живой код, затем возвращает scope, контракты, риски и verification.
