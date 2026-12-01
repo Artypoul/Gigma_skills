@@ -1,0 +1,33 @@
+{
+  "name": "ddd-highload-refactoring",
+  "version": "1.0.0",
+  "description": "DDD Highload Refactoring — evidence-based brownfield refactoring of backend and distributed services: domain boundaries, FastAPI, data integrity, concurrency, capacity, resilience and safe migration.",
+  "author": {
+    "name": "Gigma Skills contributors"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/Artypoul/Gigma_skills",
+  "skills": "./skills/",
+  "keywords": [
+    "ddd",
+    "refactoring",
+    "fastapi",
+    "highload",
+    "architecture",
+    "reliability"
+  ],
+  "interface": {
+    "displayName": "DDD Highload Refactoring",
+    "shortDescription": "DDD, highload and safe refactoring",
+    "longDescription": "Architecture refactoring lifecycle for existing services with domain and data ownership, performance evidence, concurrency, streaming, safe migration, and recovery verification.",
+    "developerName": "Gigma Skills contributors",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read"
+    ],
+    "defaultPrompt": [
+      "Use $ddd-highload-refactoring to audit and plan a DDD/high-load refactor; preserve domain behavior and data, measure performance, and only implement when authorized."
+    ]
+  }
+}

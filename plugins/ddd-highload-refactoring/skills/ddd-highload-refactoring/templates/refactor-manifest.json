@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "repository": null,
+  "baseline_sha": null,
+  "current_sha": null,
+  "mode": "plan",
+  "decision_locks": [],
+  "tasks": [],
+  "evidence": [],
+  "gates": [
+    {
+      "id": "G0",
+      "status": "unverified",
+      "evidence_ids": []
+    },
+    {
+      "id": "G1",
+      "status": "unverified",
+      "evidence_ids": []
+    },
+    {
+      "id": "G2",
+      "status": "unverified",
+      "evidence_ids": []
+    },
+    {
+      "id": "G3",
+      "status": "unverified",
+      "evidence_ids": []
+    },
+    {
+      "id": "G4",
+      "status": "unverified",
+      "evidence_ids": []
+    },
+    {
+      "id": "G5",
+      "status": "unverified",
+      "evidence_ids": []
+    },
+    {
+      "id": "G6",
+      "status": "unverified",
+      "evidence_ids": []
+    },
+    {
+      "id": "G7",
+      "status": "unverified",
+      "evidence_ids": []
+    }
+  ]
+}

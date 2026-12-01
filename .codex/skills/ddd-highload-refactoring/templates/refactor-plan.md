@@ -1,0 +1,14 @@
+# Refactor plan — <system>
+- Mode / target repo / baseline SHA / scope / authorization:
+- Decisions to preserve / non-goals:
+- Tool and environment capabilities / gaps:
+- Workload and approved SLO/capacity targets (observed vs estimated):
+- Existing call chains, domain context map, write ownership and invariants:
+- Baseline tests and measurements (ledger IDs):
+- Findings (ID, evidence, impact, severity, hypothesis):
+- Options and ADR (why least-cost solution; rejected alternatives):
+- Target architecture / dependency rules / data compatibility:
+- Functional slices (ID, prerequisites, owner, files, behavior, tests, rollback, status, evidence):
+- Migration matrix / reconciliation / cutover stop conditions:
+- Verification matrix / review gate / current revision:
+- Blocked branches / independent ready work / next safe action:

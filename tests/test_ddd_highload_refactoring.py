@@ -1,0 +1,51 @@
+"""Catalogue, mirror and reference regression checks for DDD/highload refactoring."""
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+NAME = "ddd-highload-refactoring"
+PLUGIN = ROOT / "plugins" / NAME
+SKILL = PLUGIN / "skills" / NAME
+MIRROR = ROOT / ".codex" / "skills" / NAME
+
+class DddHighloadRefactoringTest(unittest.TestCase):
+    def test_registration(self):
+        for path in (".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json"):
+            matches = [p for p in json.loads((ROOT / path).read_text(encoding="utf-8"))["plugins"] if p["name"] == NAME]
+            self.assertEqual(len(matches), 1)
+            source = matches[0]["source"]
+            self.assertEqual(source if isinstance(source, str) else source["path"], f"./plugins/{NAME}")
+        codex, claude = (json.loads((PLUGIN / p / "plugin.json").read_text(encoding="utf-8")) for p in (".codex-plugin", ".claude-plugin"))
+        self.assertEqual(codex["name"], claude["name"])
+        self.assertEqual(codex["version"], claude["version"])
+
+    def test_exact_mirror_and_single_entrypoint(self):
+        canonical = {p.relative_to(SKILL) for p in SKILL.rglob("*") if p.is_file()}
+        mirrored = {p.relative_to(MIRROR) for p in MIRROR.rglob("*") if p.is_file()}
+        self.assertEqual(canonical, mirrored)
+        for path in canonical:
+            self.assertEqual((SKILL / path).read_bytes(), (MIRROR / path).read_bytes(), str(path))
+        self.assertEqual(list(SKILL.rglob("SKILL.md")), [SKILL / "SKILL.md"])
+
+    def test_entrypoint_links_and_gates(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for link in re.findall(r"\]\(([^)]+)\)", text):
+            path = SKILL / link
+            self.assertTrue(path.resolve().is_relative_to(SKILL.resolve()), link)
+            self.assertTrue(path.is_file(), link)
+        manifest = json.loads((SKILL / "templates/refactor-manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual([g["id"] for g in manifest["gates"]], [f"G{i}" for i in range(8)])
+        self.assertTrue(all(g["status"] == "unverified" for g in manifest["gates"]))
+        self.assertEqual(manifest["tasks"], [])
+        self.assertEqual(manifest["evidence"], [])
+        self.assertIn("ddd-api-standard", text)
+        self.assertIn("GitHub-only", text)
+        for gate in range(8):
+            self.assertIn(f"| G{gate} |", text)
+        router = ROOT / "plugins/development-workflow/skills/project-workflow-router/SKILL.md"
+        self.assertIn(NAME, router.read_text(encoding="utf-8"))
+
+if __name__ == "__main__":
+    unittest.main()
