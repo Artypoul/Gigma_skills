@@ -135,3 +135,90 @@ jobs:
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           WINDOWS_MARKETPLACE_ACCEPTANCE: "1"
         run: python -B scripts/windows-marketplace-acceptance.py
+
+  svelte-design-contract:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+      - name: Contract and parser regression tests
+        working-directory: plugins/svelte-design-review/skills/svelte-design-review
+        run: node --test scripts/tests/review-contract.test.mjs scripts/tests/probe.test.mjs
+
+  svelte-design-chromium:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+      - name: Install isolated pinned browser fixture
+        working-directory: plugins/svelte-design-review/tests/fixtures/browser
+        run: |
+          npm ci --registry=https://registry.npmjs.org
+          npx --no-install playwright install --with-deps chromium
+      - name: Real browser diagnostics (no skip)
+        working-directory: plugins/svelte-design-review/tests/fixtures/browser
+        env:
+          RUN_BROWSER_TESTS: "1"
+        run: |
+          set -o pipefail
+          node --test ../../../skills/svelte-design-review/scripts/tests/probe.test.mjs | tee "${RUNNER_TEMP}/sdr-browser.tap"
+          grep -q '^# skipped 0$' "${RUNNER_TEMP}/sdr-browser.tap"
+
+  svelte-design-framework:
+    strategy:
+      fail-fast: false
+      matrix:
+        svelte: [4, 5]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+      - name: Install pinned Svelte fixture
+        working-directory: plugins/svelte-design-review/tests/fixtures/svelte${{ matrix.svelte }}
+        run: npm ci --registry=https://registry.npmjs.org
+      - name: Svelte typecheck and static SSR build
+        working-directory: plugins/svelte-design-review/tests/fixtures/svelte${{ matrix.svelte }}
+        run: |
+          npm run check
+          npm run build
+      - name: Install pinned Chromium fixture
+        working-directory: plugins/svelte-design-review/tests/fixtures/browser
+        run: |
+          npm ci --registry=https://registry.npmjs.org
+          npx --no-install playwright install --with-deps chromium
+      - name: Real SvelteKit hydration, responsive and interaction checks
+        working-directory: plugins/svelte-design-review/tests/fixtures/browser
+        env:
+          SDR_SVELTE_MAJOR: ${{ matrix.svelte }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -o pipefail
+          node --test ../../svelte-fixture.test.mjs | tee "${RUNNER_TEMP}/sdr-framework.tap"
+          grep -q '^# skipped 0$' "${RUNNER_TEMP}/sdr-framework.tap"

@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "snapshot_files": 375,
+  "sources": [
+    {
+      "id": "impeccable",
+      "repository": "pbakaus/impeccable",
+      "commit": "d0a9235405a0e7878f6dc674679806d580fd5d8e",
+      "license": "Apache-2.0",
+      "file_count": 69,
+      "inventory": "references/upstream/impeccable/inventory.json"
+    },
+    {
+      "id": "uxui-audit",
+      "repository": "GuidanceStudio/uxui-audit-skill",
+      "commit": "997ce6e1b288b4d556ed67b6cf9bb34f78f37087",
+      "license": "MIT",
+      "file_count": 12,
+      "inventory": "references/upstream/uxui-audit/inventory.json"
+    },
+    {
+      "id": "ui-verification",
+      "repository": "mblode/agent-skills",
+      "commit": "d548dde71e28e06857f555d3d4bbb6c1d0322869",
+      "license": "MIT",
+      "file_count": 154,
+      "inventory": "references/upstream/ui-verification/inventory.json"
+    },
+    {
+      "id": "ui-audit",
+      "repository": "ItsAnhReal/ui-audit",
+      "commit": "5af3a8af33ea4f91f76433665932a2fdd72317df",
+      "license": "MIT",
+      "file_count": 112,
+      "inventory": "references/upstream/ui-audit/inventory.json"
+    },
+    {
+      "id": "official-svelte",
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "license": "MIT",
+      "file_count": 12,
+      "inventory": "references/upstream/official-svelte/inventory.json"
+    },
+    {
+      "id": "web-interface-guidelines",
+      "repository": "vercel-labs/web-interface-guidelines",
+      "commit": "434b7f91364665f2f733b310ec54809bf8f37937",
+      "license": "MIT",
+      "file_count": 5,
+      "inventory": "references/upstream/web-interface-guidelines/inventory.json"
+    },
+    {
+      "id": "oneredoak-design-review",
+      "repository": "OneRedOak/claude-code-workflows",
+      "commit": "29a34c725313c7621f426f838ed31cf482473fb4",
+      "license": "MIT",
+      "file_count": 6,
+      "inventory": "references/upstream/oneredoak-design-review/inventory.json"
+    },
+    {
+      "id": "design-review-ru",
+      "repository": "AslanMazhidov/design-review-skill",
+      "commit": "2d94565243e91ce70ed906f52c452bb4667584f5",
+      "license": "MIT",
+      "file_count": 5,
+      "inventory": "references/upstream/design-review-ru/inventory.json"
+    }
+  ],
+  "link_only": [
+    {
+      "repository": "vltansky/skills",
+      "commit": "cdc6d7f85e1f330795ba7f4cd8d0321a98ceefaf",
+      "path": "skills/design-review/SKILL.md",
+      "reason": "No explicit redistribution license found in the pinned repository tree; link only."
+    }
+  ]
+}

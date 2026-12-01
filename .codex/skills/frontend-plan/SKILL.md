@@ -65,3 +65,7 @@ Use a compact block like:
 - If an API or runtime contract is unclear, name the exact thing that needs confirmation.
 - Mention responsive checks whenever UI layout changes.
 - Mention follow-up review skills when state, forms, accessibility, or RTK Query are involved.
+
+## Svelte review handoff
+
+Visual work: installed `svelte-design-review`; technical reactivity/SSR/data/security: `svelte-deep-review`. When both apply reuse scope, intake and matrix; Design coordinates visual work, Deep returns technical observations without a second fix loop. H2D keeps its reference transfer gates. Report missing plugins.

@@ -1,0 +1,93 @@
+{
+  "repository": "GuidanceStudio/uxui-audit-skill",
+  "commit": "997ce6e1b288b4d556ed67b6cf9bb34f78f37087",
+  "tree": "b8e93c282742e4a4a0c822703d57650c26318f7b",
+  "license": "MIT",
+  "scope": "complete skill directory and associated docs; original SKILL.md renamed only to avoid activation",
+  "files": [
+    {
+      "path": "DEVPLAN-ARCHIVE.md",
+      "destination": "DEVPLAN-ARCHIVE.md",
+      "blob_sha": "1ff6d94b86f9d4dda4d8d2775ffbc39b4ae2da29",
+      "mode": "100644",
+      "bytes": 1530
+    },
+    {
+      "path": "DEVPLAN.md",
+      "destination": "DEVPLAN.md",
+      "blob_sha": "36bde8e26a20ef85bf7e26360b0a28a14e1f3b20",
+      "mode": "100644",
+      "bytes": 18538
+    },
+    {
+      "path": "LICENSE",
+      "destination": "LICENSE",
+      "blob_sha": "a3432493f33924597df3471d78ab62d911749328",
+      "mode": "100644",
+      "bytes": 1072
+    },
+    {
+      "path": "README.md",
+      "destination": "README.md",
+      "blob_sha": "e6097fb143c628a4f14b581443a022b5d64ae8c3",
+      "mode": "100644",
+      "bytes": 6072
+    },
+    {
+      "path": "uxui-audit/SKILL.md",
+      "destination": "uxui-audit/UPSTREAM-SKILL.md",
+      "blob_sha": "a35fe8dbe674ca36dfddf3859e0e9f4169a0523d",
+      "mode": "100644",
+      "bytes": 3684
+    },
+    {
+      "path": "uxui-audit/capture.md",
+      "destination": "uxui-audit/capture.md",
+      "blob_sha": "9a538c5baf5023373a43b69ff346388145c2a95c",
+      "mode": "100644",
+      "bytes": 3073
+    },
+    {
+      "path": "uxui-audit/dimensions.md",
+      "destination": "uxui-audit/dimensions.md",
+      "blob_sha": "7307669c150fc824216495f893ecca541e747af6",
+      "mode": "100644",
+      "bytes": 18733
+    },
+    {
+      "path": "uxui-audit/regression-guards.md",
+      "destination": "uxui-audit/regression-guards.md",
+      "blob_sha": "c2a8e9a353b0f1c7e370f627a0cfb90686c8fdfa",
+      "mode": "100644",
+      "bytes": 3114
+    },
+    {
+      "path": "uxui-audit/report-template.md",
+      "destination": "uxui-audit/report-template.md",
+      "blob_sha": "a2748cedfd4a2e938831571c6d503c69eeabceea",
+      "mode": "100644",
+      "bytes": 3842
+    },
+    {
+      "path": "uxui-audit/scripts/capture.config.example.json",
+      "destination": "uxui-audit/scripts/capture.config.example.json",
+      "blob_sha": "f75c04eeec484f4fa991b6a34ab363f082daede1",
+      "mode": "100644",
+      "bytes": 523
+    },
+    {
+      "path": "uxui-audit/scripts/capture.mjs",
+      "destination": "uxui-audit/scripts/capture.mjs",
+      "blob_sha": "ccd948a379ee733598861294596c1213d5599c05",
+      "mode": "100644",
+      "bytes": 5820
+    },
+    {
+      "path": "uxui-audit/workflow.md",
+      "destination": "uxui-audit/workflow.md",
+      "blob_sha": "1b567d0c8ab194bd358816031818024c53d6393a",
+      "mode": "100644",
+      "bytes": 8965
+    }
+  ]
+}

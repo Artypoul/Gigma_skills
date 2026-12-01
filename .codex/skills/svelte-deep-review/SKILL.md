@@ -56,3 +56,7 @@ Severity: P0 catastrophic/security/data-loss blocker; P1 substantial correctness
 Report findings in priority order with file:line (head SHA), trigger, impact, evidence, minimal safe correction and regression test. Include coverage/versions, checks actually run with status, missing capabilities, open questions and review verdict: BLOCKED, CHANGES REQUESTED, or NO MATERIAL FINDINGS WITHIN REVIEWED SCOPE. A verdict is not a merge approval; CI/review policy still applies. Read [acceptance scenarios](references/acceptance-scenarios.md) for calibration.
 
 For explicitly requested fixes, preserve API/UX contracts; add or adjust tests, run available real checks, and re-read the resulting diff and affected paths. Continue unrelated work if a check is blocked. Do not weaken assertions, disable CI or broaden privileges. Report exact final commit and remaining blockers. If independent review is unavailable, perform a second evidence pass and label it self-review.
+
+## Shared visual-review handoff
+
+Technical-only review remains standalone. In combined Design Review reuse locked scope, framework versions, route graph, matrix, revision and registry; return technical observations, raw severity and evidence IDs. One owner per cause; no recursive Design→Deep→Design or second lifecycle. Technical gate independent of visual score. Official references stay autonomous and pinned.
