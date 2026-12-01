@@ -21,7 +21,7 @@ Always read [workflow](references/workflow.md) and [evidence contract](reference
 - Storage and messaging: [data and consistency](references/data-consistency.md).
 - Capacity and resource constraints: [highload engineering](references/highload.md).
 - Failures and production operation: [resilience](references/resilience.md).
-- Change execution: [migration playbook](references/migration.md).
+- Change execution: [migration playbook](references/migration.md). For any change to durable data, ownership, schema, serialization, queues or replay, complete the [data preservation record](templates/data-preservation-record.md) before changing writers; missing or unexplained differences block cutover and contract.
 - Regression/benchmark gates: [verification](references/verification.md).
 - Consult [source index](references/source-index.md) for pinned specialist upstreams, as reference material only.
 - Persist the working state using [plan template](templates/refactor-plan.md), [task manifest](templates/refactor-manifest.json) and [evidence ledger](templates/evidence-ledger.md), or extend the project's existing tracker rather than create competing state.

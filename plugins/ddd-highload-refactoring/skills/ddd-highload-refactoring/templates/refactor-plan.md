@@ -10,5 +10,6 @@
 - Target architecture / dependency rules / data compatibility:
 - Functional slices (ID, prerequisites, owner, files, behavior, tests, rollback, status, evidence):
 - Migration matrix / reconciliation / cutover stop conditions:
+- [Data preservation record](data-preservation-record.md) for affected authoritative datasets, durable operations, checkpoint and restore evidence (or evidence-backed not applicable):
 - Verification matrix / review gate / current revision:
 - Blocked branches / independent ready work / next safe action:

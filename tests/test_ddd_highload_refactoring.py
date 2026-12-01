@@ -10,6 +10,13 @@ NAME = "ddd-highload-refactoring"
 PLUGIN = ROOT / "plugins" / NAME
 SKILL = PLUGIN / "skills" / NAME
 MIRROR = ROOT / ".codex" / "skills" / NAME
+# Reviewed inventory at PR #99 head acfc6a3ed50b65fd4a9d034f5da1cf0e7ddd45b3.
+# Update only with an explicit, reviewed source-inventory change, not to silence failures.
+REVIEWED_SOURCE_MANIFEST_BLOB = "e4a788ce84656a249b5d6e804e6ebf2614b2923f"
+
+
+def git_blob_sha(content):
+    return hashlib.sha1(f"blob {len(content)}".encode() + bytes([0]) + content).hexdigest()
 
 class DddHighloadRefactoringTest(unittest.TestCase):
     def test_registration(self):
@@ -54,6 +61,49 @@ class DddHighloadRefactoringTest(unittest.TestCase):
         paths = [p.relative_to(ROOT).as_posix() for p in SKILL.rglob("*") if p.is_file()]
         self.assertLessEqual(max(map(len, paths)), 150)
 
+    def test_reviewed_source_inventory_is_preserved(self):
+        # A mirror comparison and current-manifest membership alone both pass if
+        # a file and its manifest entry disappear from both copies. Pin the
+        # independently checked original inventory as a separate regression gate.
+        data = (SKILL / "sources.json").read_bytes()
+        self.assertIn(REVIEWED_SOURCE_MANIFEST_BLOB, {
+            git_blob_sha(data), git_blob_sha(data.replace(b"\r\n", b"\n")),
+        }, "Reviewed source inventory changed; verify every original document and obtain an explicit inventory decision.")
+        entries = json.loads(data)["sources"]
+        self.assertEqual(len(entries), 92)
+        counts = {}
+        origins = set()
+        for e in entries:
+            counts[e["repository"]] = counts.get(e["repository"], 0) + 1
+            origin = (e["repository"], e["commit"], e["path"])
+            self.assertNotIn(origin, origins)
+            origins.add(origin)
+        self.assertEqual(counts, {
+            "aristorinjuang/ddd-agent-skill": 22,
+            "magnus919/agent-skills": 46,
+            "SkillMedev/skills": 2,
+            "wshobson/agents": 22,
+        })
+
+    def test_local_reference_links_and_router_mirror(self):
+        # Only Gigma-authored local links are in scope. Upstream originals
+        # deliberately retain their original external/reference-only links.
+        for rel in ("references/source-index.md", "references/migration.md",
+                    "references/verification.md", "references/workflow.md",
+                    "templates/refactor-plan.md"):
+            doc = SKILL / rel
+            for link in re.findall(r"\]\(([^)]+)\)", doc.read_text(encoding="utf-8")):
+                if link.startswith(("https://", "http://", "#")):
+                    continue
+                target = doc.parent / link.split("#", 1)[0]
+                self.assertTrue(target.resolve().is_relative_to(SKILL.resolve()), (rel, link))
+                self.assertTrue(target.is_file(), (rel, link))
+        router = ROOT / "plugins/development-workflow/skills/project-workflow-router"
+        router_mirror = ROOT / ".codex/skills/project-workflow-router"
+        for rel in ("SKILL.md", "references/bundles.md"):
+            self.assertEqual((router / rel).read_bytes(), (router_mirror / rel).read_bytes(), rel)
+            self.assertIn(NAME, (router / rel).read_text(encoding="utf-8"))
+
     def test_upstream_blob_provenance(self):
         manifest = json.loads((SKILL / "sources.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["schema_version"], 1)
@@ -72,9 +122,7 @@ class DddHighloadRefactoringTest(unittest.TestCase):
             self.assertNotIn(e["destination"], destinations)
             destinations.add(e["destination"])
             data = path.read_bytes()
-            def blob_sha(content):
-                return hashlib.sha1(f"blob {len(content)}".encode() + bytes([0]) + content).hexdigest()
-            self.assertIn(e["blob_sha"], {blob_sha(data), blob_sha(data.replace(b"\r\n", b"\n"))}, e["destination"])
+            self.assertIn(e["blob_sha"], {git_blob_sha(data), git_blob_sha(data.replace(b"\r\n", b"\n"))}, e["destination"])
         actual = {p.relative_to(SKILL).as_posix() for p in (SKILL / "references/upstream").rglob("*") if p.is_file()}
         self.assertEqual(destinations, actual)
         for directory in ("ddd", "patterns", "load", "eng"):

@@ -5,7 +5,7 @@
 | Public behavior unchanged | Characterization/contract tests on actual code; OpenAPI diff for HTTP; event/stream tests, negative paths |
 | Domain invariant holds | Domain tests and target DB integration with concurrent connections where persistence matters |
 | Architecture boundary enforced | Import/dependency tests, ownership audit, call chain and actual consumers |
-| Data preserved | Same-snapshot/key reconciliation, business invariant checks, migration compatibility and recovery exercise |
+| Data preserved | [Data preservation record](../templates/data-preservation-record.md): same-checkpoint key/payload/relationship and tenant reconciliation, business invariants, pending work and external outcomes, migration compatibility and observed recovery; no unexplained discrepancy |
 | Higher capacity/lower latency | Comparable baseline/candidate measurements on representative workload, approved thresholds, generator and server metrics |
 | Recovery works | Recorded failure/restore drill with observed RTO/RPO and integrity |
 | PR ready | Latest head checks and actual review evidence; resolve findings, recheck after edits |
