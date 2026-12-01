@@ -1,4 +1,5 @@
 """Catalogue, mirror and reference regression checks for DDD/highload refactoring."""
+import hashlib
 import json
 import re
 import unittest
@@ -46,6 +47,34 @@ class DddHighloadRefactoringTest(unittest.TestCase):
             self.assertIn(f"| G{gate} |", text)
         router = ROOT / "plugins/development-workflow/skills/project-workflow-router/SKILL.md"
         self.assertIn(NAME, router.read_text(encoding="utf-8"))
+
+    def test_upstream_blob_provenance(self):
+        manifest = json.loads((SKILL / "sources.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["schema_version"], 1)
+        entries = manifest["sources"]
+        self.assertEqual({e["repository"] for e in entries}, {
+            "aristorinjuang/ddd-agent-skill", "wshobson/agents", "SkillMedev/skills",
+            "magnus919/agent-skills",
+        })
+        destinations = set()
+        for e in entries:
+            self.assertRegex(e["commit"], r"^[0-9a-f]{40}$")
+            self.assertRegex(e["blob_sha"], r"^[0-9a-f]{40}$")
+            self.assertEqual(e["license"], "MIT")
+            path = SKILL / e["destination"]
+            self.assertTrue(path.resolve().is_relative_to((SKILL / "references/upstream").resolve()))
+            self.assertNotIn(e["destination"], destinations)
+            destinations.add(e["destination"])
+            data = path.read_bytes()
+            def blob_sha(content):
+                return hashlib.sha1(f"blob {len(content)}".encode() + bytes([0]) + content).hexdigest()
+            self.assertIn(e["blob_sha"], {blob_sha(data), blob_sha(data.replace(b"\r\n", b"\n"))}, e["destination"])
+        actual = {p.relative_to(SKILL).as_posix() for p in (SKILL / "references/upstream").rglob("*") if p.is_file()}
+        self.assertEqual(destinations, actual)
+        for directory in ("ddd", "patterns", "load", "engineering"):
+            licenses = list((SKILL / "references/upstream" / directory).glob("LICENSE*"))
+            self.assertEqual(len(licenses), 1)
+            self.assertIn("MIT License", licenses[0].read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     unittest.main()
