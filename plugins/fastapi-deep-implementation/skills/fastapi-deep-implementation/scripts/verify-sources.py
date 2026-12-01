@@ -117,6 +117,8 @@ def validate_archive(skill_root: Path) -> list[str]:
         return ["sources.json must be a schema_version 1 object"]
     if manifest.get("archive_root") != ARCHIVE_ROOT:
         errors.append(f"archive_root must be {ARCHIVE_ROOT!r}")
+    if manifest.get("archive_layout") != "scope-roots-v1":
+        errors.append("archive_layout must be 'scope-roots-v1'")
     sources = manifest.get("sources")
     if not isinstance(sources, list) or not all(isinstance(item, dict) for item in sources):
         return errors + ["sources must be an array of source objects"]
@@ -156,6 +158,23 @@ def validate_archive(skill_root: Path) -> list[str]:
             continue
         if len(set(scopes)) != len(scopes) or sorted(scopes) != sorted(str(row.get("path")) for row in inventory):
             errors.append(f"{label}: scope inventory does not match selected scopes")
+        scope_locations: list[dict] = []
+        seen_scope_destinations: set[str] = set()
+        source_prefix = f"{ARCHIVE_ROOT}/{label}/"
+        for scope in inventory:
+            prefix, kind, destination = scope.get("path"), scope.get("kind"), scope.get("destination")
+            if not relative_name(prefix) or not isinstance(kind, str) or kind not in {"tree", "blob"}:
+                continue  # The scope inventory check below reports malformed source entries.
+            if not relative_name(destination) or not destination.startswith(source_prefix):
+                errors.append(f"{label}: invalid scope destination: {destination!r}")
+                continue
+            alias = destination[len(source_prefix):]
+            alias_ok = re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", alias) if kind == "tree" else alias == PurePosixPath(prefix).name
+            if not alias_ok or destination in seen_scope_destinations:
+                errors.append(f"{label}: invalid or duplicate scope destination: {destination!r}")
+                continue
+            seen_scope_destinations.add(destination)
+            scope_locations.append(scope)
         paths: dict[str, dict] = {}
         valid_records: list[dict] = []
         for row in records:
@@ -167,12 +186,22 @@ def validate_archive(skill_root: Path) -> list[str]:
             if original in paths:
                 errors.append(f"{label}: duplicate original path {original}")
             paths[original] = row
-            source_path = PurePosixPath(original)
-            if source_path.name == "SKILL.md":
-                source_path = source_path.with_name("UPSTREAM-SKILL.md")
-            expected_dest = f"{ARCHIVE_ROOT}/{label}/{source_path.as_posix()}"
+            owners = [scope for scope in scope_locations if
+                      (scope["kind"] == "blob" and original == scope["path"]) or
+                      (scope["kind"] == "tree" and original.startswith(scope["path"] + "/"))]
+            expected_dest = None
+            if len(owners) != 1:
+                errors.append(f"{label}: file requires exactly one valid scope destination: {original}")
+            else:
+                owner = owners[0]
+                expected_dest = owner["destination"]
+                if owner["kind"] == "tree":
+                    source_path = PurePosixPath(original[len(owner["path"]) + 1:])
+                    if source_path.name == "SKILL.md":
+                        source_path = source_path.with_name("UPSTREAM-SKILL.md")
+                    expected_dest += "/" + source_path.as_posix()
             if dest != expected_dest:
-                errors.append(f"{label}: destination does not preserve original path: {dest!r}")
+                errors.append(f"{label}: destination does not match scope mapping: {dest!r}")
             if isinstance(dest, str):
                 if dest in destinations:
                     errors.append(f"duplicate destination: {dest}")

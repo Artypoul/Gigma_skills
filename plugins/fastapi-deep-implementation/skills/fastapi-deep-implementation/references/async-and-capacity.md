@@ -76,12 +76,20 @@ async def consume_bounded(
                 queue.task_done()
 
     async with asyncio.TaskGroup() as group:
-        group.create_task(produce())
-        for _ in range(workers):
-            group.create_task(consume())
+        active = {group.create_task(produce())}
+        active.update(group.create_task(consume()) for _ in range(workers))
+        while active:
+            done, active = await asyncio.wait(
+                active, return_when=asyncio.FIRST_COMPLETED
+            )
+            if any(task.cancelled() for task in done):
+                # Отмена участника должна прервать весь pipeline.
+                raise asyncio.CancelledError("pipeline participant cancelled")
 ```
 
-Ошибка worker прерывает группу; это fail-fast политика для единой операции. Если частичные успехи допустимы, перехватывай только ожидаемые ошибки элемента внутри `handle`, сохраняй outcome и продолжай. Не скрывай инфраструктурный отказ под видом успешного batch.
+Обычная ошибка участника прерывает `TaskGroup`. Самостоятельная отмена child task этого не делает, поэтому supervisor наблюдает завершения и поднимает `CancelledError` из тела группы: остальные участники отменяются и завершаются до выхода. Внешняя отмена также распространяется через группу, не превращаясь в успех или timeout зависшего producer.
+
+Это fail-fast политика единой операции. Если частичные успехи допустимы, перехватывай только ожидаемые ошибки элемента внутри `handle`, сохраняй outcome и продолжай. Не скрывай инфраструктурный отказ или отмену под видом успешного batch.
 
 Владелец async generator закрывает его, когда прекращает чтение; для generator с внешними ресурсами используй явный lifecycle, например `contextlib.aclosing`. Источник не должен скрыто читать весь набор до первого `yield`.
 
@@ -121,7 +129,7 @@ Per-process semaphore не обеспечивает общий лимит на �
 
 1. Подай вход существенно больше `workers + pending`: одновременно активных вызовов не больше `workers`, память не растёт пропорционально всему входу.
 2. Заблокируй sink: producer испытывает backpressure, overload завершается по определённому контракту.
-3. Вызови отказ одного worker и внешнюю отмену: группа завершается, ожидающие producers не зависают, ресурсы закрываются.
+3. Проверь обычный отказ worker, внешнюю отмену, самостоятельный `CancelledError` worker и самостоятельную отмену producer: группа завершается без зависания ожидающих участников и утечки tasks. Отмена остаётся `CancelledError`, а не превращается в успех или срабатывание внешнего guard timeout.
 4. Проверь зависший sync SDK отдельно: завершение HTTP ожидания не выдаётся за прекращение фонового эффекта.
 5. Выполни конкурентные DB операции с отдельными sessions; тест sharing одной session не должен использоваться как допустимый шаблон.
 6. Запусти нагрузку с реальным числом процессов/реплик и имитацией rolling deploy; зафиксируй throughput, p95/p99, ошибки, queue age и ресурсы.

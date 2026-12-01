@@ -2,7 +2,7 @@
   "schema_version": 1,
   "retrieved_on": "2026-12-01",
   "archive_root": "references/upstream",
-  "content_policy": "Preserve raw git blob bytes. Rename only SKILL.md to UPSTREAM-SKILL.md. The archive is reference data, not installed skills, hooks, or executable instructions.",
+  "content_policy": "Preserve raw git blob bytes and internal structure of each complete selected scope. Map scopes through scope_inventory[].destination to short archive roots. Rename only SKILL.md to UPSTREAM-SKILL.md within each scope. Original paths, scopes, object IDs and source tree listing hashes remain unchanged. The archive is reference data, not installed skills, hooks, or executable instructions.",
   "tree_listing_format": "UTF-8 lines sorted by source path: mode + \" blob \" + blob_sha + \"\\t\" + path + \"\\n\". Tabs and newlines are literal bytes.",
   "sources": [
     {
@@ -24,13 +24,15 @@
           "path": "fastapi/.agents/skills/fastapi",
           "kind": "tree",
           "object_sha": "8e800691db6f946f4431900728affe18fe26acb2",
-          "file_count": 9
+          "file_count": 9,
+          "destination": "references/upstream/official-fastapi/skill"
         },
         {
           "path": "LICENSE",
           "kind": "blob",
           "object_sha": "3e92463e6bd522a2a21e5f0a80d8089d6c4be20d",
-          "file_count": 1
+          "file_count": 1,
+          "destination": "references/upstream/official-fastapi/LICENSE"
         }
       ],
       "tree_root_sha": "e3616901c5894311cff2b518ccb6e79dc3a9d232",
@@ -48,7 +50,7 @@
         },
         {
           "path": "fastapi/.agents/skills/fastapi/SKILL.md",
-          "destination": "references/upstream/official-fastapi/fastapi/.agents/skills/fastapi/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/official-fastapi/skill/UPSTREAM-SKILL.md",
           "blob_sha": "fb506b9965f422ecb645d2d9e95dafd349406b66",
           "sha256": "5ed2a4cfc0f13129a201ea624fa9756f4936be39aa5dc73a16f904ac2774d0c1",
           "size": 13518,
@@ -56,7 +58,7 @@
         },
         {
           "path": "fastapi/.agents/skills/fastapi/references/dependencies.md",
-          "destination": "references/upstream/official-fastapi/fastapi/.agents/skills/fastapi/references/dependencies.md",
+          "destination": "references/upstream/official-fastapi/skill/references/dependencies.md",
           "blob_sha": "84c7da26785b5f7e745074c56d7ed8cd771aace1",
           "sha256": "b0e8b239a5b715189280f5b374e63edc56e98cbf13765b2bf76053f9ec48adf5",
           "size": 4724,
@@ -64,7 +66,7 @@
         },
         {
           "path": "fastapi/.agents/skills/fastapi/references/fastapi-cloud.md",
-          "destination": "references/upstream/official-fastapi/fastapi/.agents/skills/fastapi/references/fastapi-cloud.md",
+          "destination": "references/upstream/official-fastapi/skill/references/fastapi-cloud.md",
           "blob_sha": "7332665c939c308fd47db728a1050bdebad339a3",
           "sha256": "3f579d755c71129d40fb6dc296e13884281677ec48c16cdd597d267315970f6d",
           "size": 986,
@@ -72,7 +74,7 @@
         },
         {
           "path": "fastapi/.agents/skills/fastapi/references/other-tools.md",
-          "destination": "references/upstream/official-fastapi/fastapi/.agents/skills/fastapi/references/other-tools.md",
+          "destination": "references/upstream/official-fastapi/skill/references/other-tools.md",
           "blob_sha": "f8889a687e7e38af2862a63facc31001443a81d6",
           "sha256": "2daf0c09ec6f77d90d9c0dcfec448b4133b05302dc3a574dafce0216bf4d6339",
           "size": 1566,
@@ -80,7 +82,7 @@
         },
         {
           "path": "fastapi/.agents/skills/fastapi/references/parameter-models.md",
-          "destination": "references/upstream/official-fastapi/fastapi/.agents/skills/fastapi/references/parameter-models.md",
+          "destination": "references/upstream/official-fastapi/skill/references/parameter-models.md",
           "blob_sha": "94c9266211fdbaaddb7eac6a87680b1048a48374",
           "sha256": "195eadd8a57ac6a00d7b886c23c210f97fa6da0626b11a6b4103b0f4a42bd17e",
           "size": 2985,
@@ -88,7 +90,7 @@
         },
         {
           "path": "fastapi/.agents/skills/fastapi/references/path-operations.md",
-          "destination": "references/upstream/official-fastapi/fastapi/.agents/skills/fastapi/references/path-operations.md",
+          "destination": "references/upstream/official-fastapi/skill/references/path-operations.md",
           "blob_sha": "1292c17742536ea255813563d4757502bf209b2d",
           "sha256": "ed8d2a21123bcf63dd1e9aa61cc8e4e33a878cbbf1d09498a556a420302995ca",
           "size": 1583,
@@ -96,7 +98,7 @@
         },
         {
           "path": "fastapi/.agents/skills/fastapi/references/pydantic.md",
-          "destination": "references/upstream/official-fastapi/fastapi/.agents/skills/fastapi/references/pydantic.md",
+          "destination": "references/upstream/official-fastapi/skill/references/pydantic.md",
           "blob_sha": "fadf99c1a9d52110d2039cc03b0ab80a95875e82",
           "sha256": "840ab962739861aed2ea77805dc46979c9a96abd8fc0043f197b3bd5d638e84b",
           "size": 1844,
@@ -104,7 +106,7 @@
         },
         {
           "path": "fastapi/.agents/skills/fastapi/references/responses.md",
-          "destination": "references/upstream/official-fastapi/fastapi/.agents/skills/fastapi/references/responses.md",
+          "destination": "references/upstream/official-fastapi/skill/references/responses.md",
           "blob_sha": "09081236a0ac06a15cc08d1eb25b01e00f69e564",
           "sha256": "7c921508bbd093697301ca9612038976cfb5b65bdc2dc42a0c02e2809d3652a7",
           "size": 1856,
@@ -112,7 +114,7 @@
         },
         {
           "path": "fastapi/.agents/skills/fastapi/references/streaming.md",
-          "destination": "references/upstream/official-fastapi/fastapi/.agents/skills/fastapi/references/streaming.md",
+          "destination": "references/upstream/official-fastapi/skill/references/streaming.md",
           "blob_sha": "dc01ec9fbe9d3544bcd579e0f0f7f54e3cdade0b",
           "sha256": "3ff148c6d153affa960f421d13d27eb8225b70e579ed833c61c6b1a9ff17fa87",
           "size": 2582,
@@ -139,13 +141,15 @@
           "path": ".claude/skills/fastapi-senior-dev",
           "kind": "tree",
           "object_sha": "94f64129a0ddda3fad91ffa6a16b98bf1185177b",
-          "file_count": 14
+          "file_count": 14,
+          "destination": "references/upstream/fastapi-senior/skill"
         },
         {
           "path": "LICENSE",
           "kind": "blob",
           "object_sha": "254cab2d85ba3e3831ba7464ae05d1c9233285e8",
-          "file_count": 1
+          "file_count": 1,
+          "destination": "references/upstream/fastapi-senior/LICENSE"
         }
       ],
       "tree_root_sha": "fb40dde3ee7d16db10d811275dba0d1045693bd8",
@@ -155,7 +159,7 @@
       "files": [
         {
           "path": ".claude/skills/fastapi-senior-dev/SKILL.md",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/fastapi-senior/skill/UPSTREAM-SKILL.md",
           "blob_sha": "74f77d8ecd59d039ce5b5f6be79782b65a5d31b4",
           "sha256": "d80806080323214c0902cf4f102fac169bd3e627587199de3275b86104653b1d",
           "size": 13113,
@@ -163,7 +167,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/assets/Dockerfile",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/assets/Dockerfile",
+          "destination": "references/upstream/fastapi-senior/skill/assets/Dockerfile",
           "blob_sha": "96e3691c815d5747a9267fbf65261856ae81f38e",
           "sha256": "098c0c3d1a0ad2c7568be7be03a880fef31be0d42c9485edcaf2fcd8d93f56bf",
           "size": 1835,
@@ -171,7 +175,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/assets/docker-compose.yml",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/assets/docker-compose.yml",
+          "destination": "references/upstream/fastapi-senior/skill/assets/docker-compose.yml",
           "blob_sha": "9cbf799bf2bbe3ff189b11cc1fc80027a46dd6b1",
           "sha256": "28c4899f0c95a51fa95ecc6022d0fb4ea7c6445874a5e258221c0c83366a73c5",
           "size": 2170,
@@ -179,7 +183,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/references/api-lifecycle.md",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/references/api-lifecycle.md",
+          "destination": "references/upstream/fastapi-senior/skill/references/api-lifecycle.md",
           "blob_sha": "f92ad4bda781a9ca6d547bfe1e766de041503e61",
           "sha256": "a34fced848960036e33d92d7a3016e662ce8944fc68140a65cc99eb770534621",
           "size": 10494,
@@ -187,7 +191,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/references/caching-redis.md",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/references/caching-redis.md",
+          "destination": "references/upstream/fastapi-senior/skill/references/caching-redis.md",
           "blob_sha": "7840c4c5127e28992bf60f641bb3d37a554a171d",
           "sha256": "061ae18fdde2f0a2563816dcacf2dbad8501a0808bd81f3bedd2af6ecdb606b8",
           "size": 9392,
@@ -195,7 +199,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/references/database-mongodb.md",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/references/database-mongodb.md",
+          "destination": "references/upstream/fastapi-senior/skill/references/database-mongodb.md",
           "blob_sha": "c99a1f56f1a1b9b5c5cf134e25fa43ae81c25b88",
           "sha256": "0590304db38e126d221eae767b4b606b933ca7d2c9abc3fa884522c235241f61",
           "size": 7928,
@@ -203,7 +207,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/references/database-sqlalchemy.md",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/references/database-sqlalchemy.md",
+          "destination": "references/upstream/fastapi-senior/skill/references/database-sqlalchemy.md",
           "blob_sha": "c012da2e0288e3f3978f82c588020a23e05ba9e0",
           "sha256": "95e1855ec6b511a8da82d4d553692e5a8534f49671c8c9da99211c7ce94ee4e0",
           "size": 12174,
@@ -211,7 +215,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/references/microservices.md",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/references/microservices.md",
+          "destination": "references/upstream/fastapi-senior/skill/references/microservices.md",
           "blob_sha": "a77f92fc33457dbfa783282bbc325ee9bc698f5d",
           "sha256": "369e747bd59e8b4edefcdfde734899807653e9b7ac171471aa8ead78882a5e2a",
           "size": 14692,
@@ -219,7 +223,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/references/observability.md",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/references/observability.md",
+          "destination": "references/upstream/fastapi-senior/skill/references/observability.md",
           "blob_sha": "fc4938bce86f701511bc30f30a2eb7040afabae3",
           "sha256": "734b435c64677dabf103d63ccac59df8cb23821cf2de748046b823e940d64b85",
           "size": 13283,
@@ -227,7 +231,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/references/production-ops.md",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/references/production-ops.md",
+          "destination": "references/upstream/fastapi-senior/skill/references/production-ops.md",
           "blob_sha": "cde7c183526082b30c4880264ff1cfe9e44499fd",
           "sha256": "362d660e3e1d6d051f12b65964ebe8fb3e1dc6ac22d314192542f776d105eed3",
           "size": 12946,
@@ -235,7 +239,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/references/security-auth.md",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/references/security-auth.md",
+          "destination": "references/upstream/fastapi-senior/skill/references/security-auth.md",
           "blob_sha": "d6fcabac3ce3b9a9978f4dc0a7147d5b0ae8cf3e",
           "sha256": "2a359ae6d309f2981b05380237cba552a45c909f58ced5fb2876811de33fe2e1",
           "size": 14057,
@@ -243,7 +247,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/references/security-owasp.md",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/references/security-owasp.md",
+          "destination": "references/upstream/fastapi-senior/skill/references/security-owasp.md",
           "blob_sha": "b0d1fc211a29df41e06f770767fac8aae5928acc",
           "sha256": "554bca4f7181d1ff5e7f9c5451b09013898971d6e75c5787c541851205b353e4",
           "size": 12437,
@@ -251,7 +255,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/scripts/generate_migration.py",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/scripts/generate_migration.py",
+          "destination": "references/upstream/fastapi-senior/skill/scripts/generate_migration.py",
           "blob_sha": "97f74d5bdf5fd5136d6e9464837b395cc5c7a5ca",
           "sha256": "018e0ef1f8d89169afcc2e4ea46cedcefd28aa2ed5f2ef982134c5ebc16a26f1",
           "size": 6201,
@@ -259,7 +263,7 @@
         },
         {
           "path": ".claude/skills/fastapi-senior-dev/scripts/scaffold_structure.py",
-          "destination": "references/upstream/fastapi-senior/.claude/skills/fastapi-senior-dev/scripts/scaffold_structure.py",
+          "destination": "references/upstream/fastapi-senior/skill/scripts/scaffold_structure.py",
           "blob_sha": "8a16a40f19427243170dd28fc65fa3dd827d4bf5",
           "sha256": "94000c16ebc6941882c71531dac1071c3d0365bb9becc1f4db4b7e21d17cd4ed",
           "size": 15586,
@@ -294,13 +298,15 @@
           "path": "plugin/skills/fastapi-expert",
           "kind": "tree",
           "object_sha": "b1011dff4061cd106ce46d8ca53f83bc36b8df3d",
-          "file_count": 7
+          "file_count": 7,
+          "destination": "references/upstream/fastapi-expert/skill"
         },
         {
           "path": "LICENSE",
           "kind": "blob",
           "object_sha": "b77bf2ab726c6e7cb5a81a9d3b7dc38266ebfd3d",
-          "file_count": 1
+          "file_count": 1,
+          "destination": "references/upstream/fastapi-expert/LICENSE"
         }
       ],
       "tree_root_sha": "f55c3db5912577183c064d503b937837bb829fc2",
@@ -318,7 +324,7 @@
         },
         {
           "path": "plugin/skills/fastapi-expert/SKILL.md",
-          "destination": "references/upstream/fastapi-expert/plugin/skills/fastapi-expert/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/fastapi-expert/skill/UPSTREAM-SKILL.md",
           "blob_sha": "0e91d4265eb9e59a571f99119978d531018797f7",
           "sha256": "618a9e159ffe5bc737af031f4fbd74caf27637b74eb9cd96ee40e56ee63153f1",
           "size": 7087,
@@ -326,7 +332,7 @@
         },
         {
           "path": "plugin/skills/fastapi-expert/references/async-sqlalchemy.md",
-          "destination": "references/upstream/fastapi-expert/plugin/skills/fastapi-expert/references/async-sqlalchemy.md",
+          "destination": "references/upstream/fastapi-expert/skill/references/async-sqlalchemy.md",
           "blob_sha": "d6afac154730d3219981a957be8571132a3c6ed8",
           "sha256": "0369ed1d6306806afd7789efcdc48f4c50291a297940581b349dd71d07307cd7",
           "size": 4081,
@@ -334,7 +340,7 @@
         },
         {
           "path": "plugin/skills/fastapi-expert/references/authentication.md",
-          "destination": "references/upstream/fastapi-expert/plugin/skills/fastapi-expert/references/authentication.md",
+          "destination": "references/upstream/fastapi-expert/skill/references/authentication.md",
           "blob_sha": "14539fea55e357588cd86c0a950967f8be077d78",
           "sha256": "43f13991ebd71da80f2b8b95d49fa8fbe0f8d2b030769527a828de24ef7fbbac",
           "size": 4404,
@@ -342,7 +348,7 @@
         },
         {
           "path": "plugin/skills/fastapi-expert/references/endpoints-routing.md",
-          "destination": "references/upstream/fastapi-expert/plugin/skills/fastapi-expert/references/endpoints-routing.md",
+          "destination": "references/upstream/fastapi-expert/skill/references/endpoints-routing.md",
           "blob_sha": "45b5d87c551d5e18bd703379553ffde278e120da",
           "sha256": "352d08a0e5880708c94d291f286b01630a070c7e7c68c76cc2a472b562b12adb",
           "size": 4097,
@@ -350,7 +356,7 @@
         },
         {
           "path": "plugin/skills/fastapi-expert/references/migration-from-django.md",
-          "destination": "references/upstream/fastapi-expert/plugin/skills/fastapi-expert/references/migration-from-django.md",
+          "destination": "references/upstream/fastapi-expert/skill/references/migration-from-django.md",
           "blob_sha": "57ae1f9dab2ce399f42a72ef777b5bcb7a1472ce",
           "sha256": "fcbebd8ae96781dfb67c3752be2c4ea237aa8cadf5dc367de20bc0b62c3cb191",
           "size": 27647,
@@ -358,7 +364,7 @@
         },
         {
           "path": "plugin/skills/fastapi-expert/references/pydantic-v2.md",
-          "destination": "references/upstream/fastapi-expert/plugin/skills/fastapi-expert/references/pydantic-v2.md",
+          "destination": "references/upstream/fastapi-expert/skill/references/pydantic-v2.md",
           "blob_sha": "19b61915f0c835701b0cd9217c42e149359cf77d",
           "sha256": "c0ab387018765b49238389445e8b0cd19b5ba512b8a8cc0f2b64dff41ed3783e",
           "size": 3351,
@@ -366,7 +372,7 @@
         },
         {
           "path": "plugin/skills/fastapi-expert/references/testing-async.md",
-          "destination": "references/upstream/fastapi-expert/plugin/skills/fastapi-expert/references/testing-async.md",
+          "destination": "references/upstream/fastapi-expert/skill/references/testing-async.md",
           "blob_sha": "9fd4afeb252188b7928d72d4b01c2d86704d0cc4",
           "sha256": "7e748b65822431226bc0cd647a0a7b69224d0d5769c5fd88ae367067bb70811c",
           "size": 4627,
@@ -398,31 +404,36 @@
           "path": "skills/python-fastapi-ddd-skill",
           "kind": "tree",
           "object_sha": "3be4038b866e41e7d631dae3a564417914051baf",
-          "file_count": 7
+          "file_count": 7,
+          "destination": "references/upstream/fastapi-ddd/core"
         },
         {
           "path": "skills/python-fastapi-ddd-presentation-skill",
           "kind": "tree",
           "object_sha": "fc667dedacc3aaca632595fa85a570369292cb19",
-          "file_count": 3
+          "file_count": 3,
+          "destination": "references/upstream/fastapi-ddd/presentation"
         },
         {
           "path": "skills/python-fastapi-ddd-testing-skill",
           "kind": "tree",
           "object_sha": "d71af5323b0e2b48879def2a3661c93b49768ad5",
-          "file_count": 3
+          "file_count": 3,
+          "destination": "references/upstream/fastapi-ddd/testing"
         },
         {
           "path": "skills/python-fastapi-ddd-tooling-skill",
           "kind": "tree",
           "object_sha": "1090d66214da557a015d9aca16f70b0e1cccc251",
-          "file_count": 3
+          "file_count": 3,
+          "destination": "references/upstream/fastapi-ddd/tooling"
         },
         {
           "path": "README.md",
           "kind": "blob",
           "object_sha": "9b8a4d3faf729de1c9c1e11e4951bc3e8be07a31",
-          "file_count": 1
+          "file_count": 1,
+          "destination": "references/upstream/fastapi-ddd/README.md"
         }
       ],
       "tree_root_sha": "82485b4ac4dede446ef466610fd79b9a1741c159",
@@ -440,7 +451,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-presentation-skill/SKILL.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-presentation-skill/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/fastapi-ddd/presentation/UPSTREAM-SKILL.md",
           "blob_sha": "e05481493980095fb54c41d71c382e8852ea404e",
           "sha256": "b623fe47a4a1cb5e4dd82d829cdd7e501e1e57b00f6400b709dc9a376f80383e",
           "size": 3037,
@@ -448,7 +459,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-presentation-skill/agents/openai.yaml",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-presentation-skill/agents/openai.yaml",
+          "destination": "references/upstream/fastapi-ddd/presentation/agents/openai.yaml",
           "blob_sha": "d2cd4b748901cd4344e90b0164ece39221ecde0f",
           "sha256": "d72f337358e023e6d408ac20e2287cf82252075d657698007a9a3066c2af8509",
           "size": 290,
@@ -456,7 +467,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-presentation-skill/references/PRESENTATION.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-presentation-skill/references/PRESENTATION.md",
+          "destination": "references/upstream/fastapi-ddd/presentation/references/PRESENTATION.md",
           "blob_sha": "10a685fa21bd707b6e255d4c1c32146bd15878be",
           "sha256": "14ab4ebd19a17c5cf06531bd5d0b4a1e9a64ad5a6209529b0440ba429bfb2746",
           "size": 4944,
@@ -464,7 +475,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-skill/SKILL.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-skill/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/fastapi-ddd/core/UPSTREAM-SKILL.md",
           "blob_sha": "7aa5a85cc946223775b28e30146b3c9290d18d69",
           "sha256": "e34e11b700eb34d478b7fbaf6f3cb0f4b6b7d34744f2b31dcefc81a724886c73",
           "size": 5783,
@@ -472,7 +483,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-skill/agents/openai.yaml",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-skill/agents/openai.yaml",
+          "destination": "references/upstream/fastapi-ddd/core/agents/openai.yaml",
           "blob_sha": "9f14eaae3c6a889e02179d8b50bdc85fd3865c49",
           "sha256": "aa3a525bc9da70b60ec1177e0c2d4f26f34cfd90bde779a287e3b4a14e384552",
           "size": 237,
@@ -480,7 +491,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-skill/references/ARCHITECTURE.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-skill/references/ARCHITECTURE.md",
+          "destination": "references/upstream/fastapi-ddd/core/references/ARCHITECTURE.md",
           "blob_sha": "9e5e62cc35e03356ecfed375067012a2db204de8",
           "sha256": "80a43717d0e393590a92cdac01fb2d87b02d9ed6102d012c61c2493c54e3dcbb",
           "size": 5284,
@@ -488,7 +499,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-skill/references/ENTITIES.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-skill/references/ENTITIES.md",
+          "destination": "references/upstream/fastapi-ddd/core/references/ENTITIES.md",
           "blob_sha": "b3c9167a975a286b31b13211ae350e5f00e512d5",
           "sha256": "fffbbf7defc4ec547003b3c99d258256cfd3d1ce560e9639d290ed9c86d014ad",
           "size": 3199,
@@ -496,7 +507,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-skill/references/REPOSITORIES.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-skill/references/REPOSITORIES.md",
+          "destination": "references/upstream/fastapi-ddd/core/references/REPOSITORIES.md",
           "blob_sha": "0621e3d7899275a799747ab1067bbb5ad0bdc558",
           "sha256": "ab9f5545aa9d53099270d3bae5e2fca4cb649c517b6b982c49fc5288a64d8030",
           "size": 5143,
@@ -504,7 +515,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-skill/references/USECASES.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-skill/references/USECASES.md",
+          "destination": "references/upstream/fastapi-ddd/core/references/USECASES.md",
           "blob_sha": "68df188b36292ce30311e090bb5f52ac3cae1e50",
           "sha256": "c5dcdcc318e7aa6bbcbd2e80834f3abcf031c5900f82955ecece50d8edcf192f",
           "size": 4678,
@@ -512,7 +523,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-skill/references/VALUE_OBJECTS.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-skill/references/VALUE_OBJECTS.md",
+          "destination": "references/upstream/fastapi-ddd/core/references/VALUE_OBJECTS.md",
           "blob_sha": "457fe7224b67ae7eea7213b1d7fd7c1ebb8df70b",
           "sha256": "1863c8750b63a970eaf2e36943e8269b2e3458309180efdaac50fa3ad041f59f",
           "size": 3075,
@@ -520,7 +531,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-testing-skill/SKILL.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-testing-skill/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/fastapi-ddd/testing/UPSTREAM-SKILL.md",
           "blob_sha": "0248d4367d7a78d87e385190d70a7afb954c4fda",
           "sha256": "576b2e11cd15b66175ede8f630623507507b79a69d72f8f61b52e0262ec55200",
           "size": 1946,
@@ -528,7 +539,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-testing-skill/agents/openai.yaml",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-testing-skill/agents/openai.yaml",
+          "destination": "references/upstream/fastapi-ddd/testing/agents/openai.yaml",
           "blob_sha": "5448abb3928838c9d47b2ae1256b888d553ad1b1",
           "sha256": "a8ce8d2d64dcf76b1f194132de75e9892a977de7631a6f1b27405c1cf1877b92",
           "size": 280,
@@ -536,7 +547,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-testing-skill/references/TESTING.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-testing-skill/references/TESTING.md",
+          "destination": "references/upstream/fastapi-ddd/testing/references/TESTING.md",
           "blob_sha": "04a050a47e86961f14aaa6e04622a0285651b91d",
           "sha256": "e3ad34e15e41bc1e1ac77f79bc0b45c79517fade18c7f640813132a631c07857",
           "size": 2870,
@@ -544,7 +555,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-tooling-skill/SKILL.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-tooling-skill/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/fastapi-ddd/tooling/UPSTREAM-SKILL.md",
           "blob_sha": "96f4e2fd407ce763010bf37cdc508b7b9f14355b",
           "sha256": "0d92a0b15b138f5660e4017034cda60b07ae843bc6633572060a5ae6e504ed9a",
           "size": 1807,
@@ -552,7 +563,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-tooling-skill/agents/openai.yaml",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-tooling-skill/agents/openai.yaml",
+          "destination": "references/upstream/fastapi-ddd/tooling/agents/openai.yaml",
           "blob_sha": "03c83adb81a235d5255628e38cb6f9bf10138516",
           "sha256": "def62c400390f077fe502d47500f63cd710aef5cbfa71f6f2b6c6b7e2ca2fee1",
           "size": 257,
@@ -560,7 +571,7 @@
         },
         {
           "path": "skills/python-fastapi-ddd-tooling-skill/references/TOOLING.md",
-          "destination": "references/upstream/fastapi-ddd/skills/python-fastapi-ddd-tooling-skill/references/TOOLING.md",
+          "destination": "references/upstream/fastapi-ddd/tooling/references/TOOLING.md",
           "blob_sha": "678a4933b35c881ab44c0e52534dc7e991661246",
           "sha256": "dc2bd79f1d9a62af2d778fae06686380b133809f31ff8b4dd9860c68e4a9d18d",
           "size": 3077,
@@ -601,97 +612,113 @@
           "path": "plugins/api-scaffolding/skills/fastapi-templates",
           "kind": "tree",
           "object_sha": "b6d1e7779fadba05b078bfbb4d86ee6a3623b6ca",
-          "file_count": 2
+          "file_count": 2,
+          "destination": "references/upstream/wshobson/fastapi"
         },
         {
           "path": "plugins/python-development/skills/async-python-patterns",
           "kind": "tree",
           "object_sha": "0cad4d17610d162518c320c416fd7a3be794d54c",
-          "file_count": 2
+          "file_count": 2,
+          "destination": "references/upstream/wshobson/async"
         },
         {
           "path": "plugins/python-development/skills/python-design-patterns",
           "kind": "tree",
           "object_sha": "dabf99bc85ef98de1d4d130286f1a4c1087f65a3",
-          "file_count": 2
+          "file_count": 2,
+          "destination": "references/upstream/wshobson/design"
         },
         {
           "path": "plugins/python-development/skills/python-performance-optimization",
           "kind": "tree",
           "object_sha": "e1a8f5cc94595ef2ff185c69e6e3d39f5a01f966",
-          "file_count": 3
+          "file_count": 3,
+          "destination": "references/upstream/wshobson/perf"
         },
         {
           "path": "plugins/python-development/skills/python-resilience",
           "kind": "tree",
           "object_sha": "91401f53f6b9aceaabebb96ac3592e2c609b9d06",
-          "file_count": 2
+          "file_count": 2,
+          "destination": "references/upstream/wshobson/resilience"
         },
         {
           "path": "plugins/python-development/skills/python-resource-management",
           "kind": "tree",
           "object_sha": "3d5185b6d422c09ee9d8da27fa37f7020472e45f",
-          "file_count": 2
+          "file_count": 2,
+          "destination": "references/upstream/wshobson/resources"
         },
         {
           "path": "plugins/python-development/skills/python-background-jobs",
           "kind": "tree",
           "object_sha": "3e52aa544e0102bf300af680cc4a10dda692d7e4",
-          "file_count": 2
+          "file_count": 2,
+          "destination": "references/upstream/wshobson/jobs"
         },
         {
           "path": "plugins/python-development/skills/python-error-handling",
           "kind": "tree",
           "object_sha": "480ff9e8e8f8ec7b839b8303e1372e2fec6a78eb",
-          "file_count": 2
+          "file_count": 2,
+          "destination": "references/upstream/wshobson/errors"
         },
         {
           "path": "plugins/python-development/skills/python-type-safety",
           "kind": "tree",
           "object_sha": "bf3b765e5f348c6a0bcf786241a348f680b56d75",
-          "file_count": 2
+          "file_count": 2,
+          "destination": "references/upstream/wshobson/types"
         },
         {
           "path": "plugins/python-development/skills/python-testing-patterns",
           "kind": "tree",
           "object_sha": "9bfe15c2253de7c8b6f95ed20bf02d116d8ddcd6",
-          "file_count": 3
+          "file_count": 3,
+          "destination": "references/upstream/wshobson/tests"
         },
         {
           "path": "plugins/backend-development/skills/architecture-patterns",
           "kind": "tree",
           "object_sha": "fbfa8a9928a0281821fe3fd088ed5ee002accc7c",
-          "file_count": 3
+          "file_count": 3,
+          "destination": "references/upstream/wshobson/arch"
         },
         {
           "path": "plugins/developer-essentials/skills/sql-optimization-patterns",
           "kind": "tree",
           "object_sha": "9131bd6996f7f77d904ef3b1066bd29481f97ef4",
-          "file_count": 2
+          "file_count": 2,
+          "destination": "references/upstream/wshobson/sql"
         },
         {
           "path": "plugins/backend-development/skills/saga-orchestration",
           "kind": "tree",
           "object_sha": "fcb46194f292900fc4b1ada012be222ab49ee759",
-          "file_count": 3
+          "file_count": 3,
+          "destination": "references/upstream/wshobson/saga"
         },
         {
           "path": "plugins/python-development/skills/python-observability",
           "kind": "tree",
           "object_sha": "8a10b86bbe0beb325117bddf57e2d3e497a7596a",
-          "file_count": 2
+          "file_count": 2,
+          "destination": "references/upstream/wshobson/observability"
         },
         {
           "path": "plugins/python-development/skills/python-anti-patterns",
           "kind": "tree",
           "object_sha": "58eb4fb554c116976c2f223ae10c47a51817d143",
-          "file_count": 1
+          "file_count": 1,
+          "destination": "references/upstream/wshobson/antipatterns"
         },
         {
           "path": "LICENSE",
           "kind": "blob",
           "object_sha": "326f0a55c96e672fedf9d807ca043c00df05ba0e",
-          "file_count": 1
+          "file_count": 1,
+          "destination": "references/upstream/wshobson/LICENSE"
         }
       ],
       "tree_root_sha": "4d6bf9ae40f616e96b0f6048a4acde1520a5ef25",
@@ -709,7 +736,7 @@
         },
         {
           "path": "plugins/api-scaffolding/skills/fastapi-templates/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/api-scaffolding/skills/fastapi-templates/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/fastapi/UPSTREAM-SKILL.md",
           "blob_sha": "1ffd432713bc74c535792bce7ba5d5b27b4da95e",
           "sha256": "dba8e1287ae03591198ea0ea638bb9862ec3c7b5cbdeb1163368f3ebc9487cb6",
           "size": 4483,
@@ -717,7 +744,7 @@
         },
         {
           "path": "plugins/api-scaffolding/skills/fastapi-templates/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/api-scaffolding/skills/fastapi-templates/references/details.md",
+          "destination": "references/upstream/wshobson/fastapi/references/details.md",
           "blob_sha": "e4f4b79f199e6d7560f99469d8276b9e91636fe1",
           "sha256": "5c390fb29a98af4742c489495a76505c5da6bdcf2f336c652186855d1a0bab1a",
           "size": 13033,
@@ -725,7 +752,7 @@
         },
         {
           "path": "plugins/backend-development/skills/architecture-patterns/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/backend-development/skills/architecture-patterns/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/arch/UPSTREAM-SKILL.md",
           "blob_sha": "d893cabeab6a84c17bd0dd4ea9f56b3c4d02c0f5",
           "sha256": "350caf22b856b7d2908a10a69a8cc13e743c757ba9838716051b4e29fc1d7595",
           "size": 7942,
@@ -733,7 +760,7 @@
         },
         {
           "path": "plugins/backend-development/skills/architecture-patterns/references/advanced-patterns.md",
-          "destination": "references/upstream/wshobson/plugins/backend-development/skills/architecture-patterns/references/advanced-patterns.md",
+          "destination": "references/upstream/wshobson/arch/references/advanced-patterns.md",
           "blob_sha": "158b062807afbc0bd1778655ba412f24121d7872",
           "sha256": "a3513435c141f177ae6603697e1fbbaeec404943ea89dab14c6b76a0b51b03e3",
           "size": 15592,
@@ -741,7 +768,7 @@
         },
         {
           "path": "plugins/backend-development/skills/architecture-patterns/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/backend-development/skills/architecture-patterns/references/details.md",
+          "destination": "references/upstream/wshobson/arch/references/details.md",
           "blob_sha": "7b98690c602ac710938c4f99f6c5fc612b3911ad",
           "sha256": "a53411600b253b343247db9d86140f3136ee7bd26a67aa8411962bcc1f5ff981",
           "size": 10993,
@@ -749,7 +776,7 @@
         },
         {
           "path": "plugins/backend-development/skills/saga-orchestration/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/backend-development/skills/saga-orchestration/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/saga/UPSTREAM-SKILL.md",
           "blob_sha": "831ae993509bda63e0b720f2d464b7db29dbb398",
           "sha256": "95372f5b8235053557c135d9d8a6d785d2feb9af1187230a72c8285aa38793f5",
           "size": 6045,
@@ -757,7 +784,7 @@
         },
         {
           "path": "plugins/backend-development/skills/saga-orchestration/references/advanced-patterns.md",
-          "destination": "references/upstream/wshobson/plugins/backend-development/skills/saga-orchestration/references/advanced-patterns.md",
+          "destination": "references/upstream/wshobson/saga/references/advanced-patterns.md",
           "blob_sha": "bfd2a47d29e98170d7c70d9e7a0e16e83b2e10cd",
           "sha256": "0134efa44616be80b4eff1576847a05a1e6742df69eb31446a4e2b5135375b34",
           "size": 15201,
@@ -765,7 +792,7 @@
         },
         {
           "path": "plugins/backend-development/skills/saga-orchestration/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/backend-development/skills/saga-orchestration/references/details.md",
+          "destination": "references/upstream/wshobson/saga/references/details.md",
           "blob_sha": "e709f7bde37b09fc3a5c28a93c224445b1f742e5",
           "sha256": "cbf86878798e444c22a8669bbd74d0d5344cf7d129dec9ce5bd21688b29a61ed",
           "size": 10076,
@@ -773,7 +800,7 @@
         },
         {
           "path": "plugins/developer-essentials/skills/sql-optimization-patterns/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/developer-essentials/skills/sql-optimization-patterns/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/sql/UPSTREAM-SKILL.md",
           "blob_sha": "c3aff4f18a5ec34fba65b8ba869b2eeabbfb58e1",
           "sha256": "cfe8234323daaeb47577261c96933f519004fad2f45f1460f340b883af5d7354",
           "size": 5961,
@@ -781,7 +808,7 @@
         },
         {
           "path": "plugins/developer-essentials/skills/sql-optimization-patterns/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/developer-essentials/skills/sql-optimization-patterns/references/details.md",
+          "destination": "references/upstream/wshobson/sql/references/details.md",
           "blob_sha": "1a175706e6152864b6207796e92c77f58bd1ebb3",
           "sha256": "27034cb3c3bdddf8f5b9593c882e0be95c7e48289b2507c95d0df88850cf1c37",
           "size": 6950,
@@ -789,7 +816,7 @@
         },
         {
           "path": "plugins/python-development/skills/async-python-patterns/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/async-python-patterns/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/async/UPSTREAM-SKILL.md",
           "blob_sha": "15905ae02e745a00cd235dfb18665344ca76d7d0",
           "sha256": "c2da0b41953cda62a960d37126c0a5cb387b8f8b0093e3f71cc1c78455cb815a",
           "size": 7535,
@@ -797,7 +824,7 @@
         },
         {
           "path": "plugins/python-development/skills/async-python-patterns/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/async-python-patterns/references/details.md",
+          "destination": "references/upstream/wshobson/async/references/details.md",
           "blob_sha": "18de19d2e2457a4d310a64c945fe881baf2a5a01",
           "sha256": "c5a97988fb96562bdcf436ba4e022e8e67df46e69f373fe3a93315bcd2a8474c",
           "size": 12402,
@@ -805,7 +832,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-anti-patterns/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-anti-patterns/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/antipatterns/UPSTREAM-SKILL.md",
           "blob_sha": "ee62f8c14f15fbcb5b83d9d0417ef72b53416d72",
           "sha256": "5d8074ae2408afca827b384e26d151630901a6e6f876dad6acad299e497e8be3",
           "size": 8161,
@@ -813,7 +840,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-background-jobs/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-background-jobs/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/jobs/UPSTREAM-SKILL.md",
           "blob_sha": "0ada2d32cd386e5369199486fd9ad8533d92e998",
           "sha256": "ea99e3f1d4df0e0c7260e3d6436003ea980c55d8b1ad6950ba63048491eb531e",
           "size": 7312,
@@ -821,7 +848,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-background-jobs/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-background-jobs/references/details.md",
+          "destination": "references/upstream/wshobson/jobs/references/details.md",
           "blob_sha": "c290669f81b39e809db623b7258067d09a9e38f3",
           "sha256": "96268f59787cba8297e5d0a811fcc3c1fe70ec2ea1a4f1fcb939f67c6ca45ba2",
           "size": 3429,
@@ -829,7 +856,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-design-patterns/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-design-patterns/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/design/UPSTREAM-SKILL.md",
           "blob_sha": "93e8a7daf8187c11d0a798fde87d86b1fc7c6449",
           "sha256": "42c99b3bc55a56a65cd3f16aa24ea50672ce0fa4893eb0f34bba0cdb8a0e3319",
           "size": 4729,
@@ -837,7 +864,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-design-patterns/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-design-patterns/references/details.md",
+          "destination": "references/upstream/wshobson/design/references/details.md",
           "blob_sha": "707d9c42f09bbf2b1347562218a8a04de4a6f67d",
           "sha256": "5d85b7a1745446432060bb31ee1fa686d5a41d86cfaf3687dd2710b47b72e5ea",
           "size": 10996,
@@ -845,7 +872,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-error-handling/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-error-handling/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/errors/UPSTREAM-SKILL.md",
           "blob_sha": "41214dab84b84df78724236a0da61e7a6209aa8a",
           "sha256": "796346a50615010c4fea52ecb93784ebf232c5d4c9f0691bfc668529d9592543",
           "size": 6164,
@@ -853,7 +880,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-error-handling/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-error-handling/references/details.md",
+          "destination": "references/upstream/wshobson/errors/references/details.md",
           "blob_sha": "64f6611d90648362561b7c7e90c6516415594e57",
           "sha256": "022c6c6bfb362d861258763712a05f62ccac09120866355582f874db14735c82",
           "size": 4791,
@@ -861,7 +888,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-observability/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-observability/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/observability/UPSTREAM-SKILL.md",
           "blob_sha": "5d3b9c844469926164d349be4f91fa80d6e3d927",
           "sha256": "bf547d6ee0284ce20bbe521af3e40d53ca9481634dfeaaf16f25c88de6828f56",
           "size": 7098,
@@ -869,7 +896,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-observability/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-observability/references/details.md",
+          "destination": "references/upstream/wshobson/observability/references/details.md",
           "blob_sha": "3cc3a05c93c72a1e5bba98ef0078229b710a337e",
           "sha256": "71e2fc7263c1ec20227b9f074cebf66f60e4e5cddd2f341ac18d3291aee4b649",
           "size": 5563,
@@ -877,7 +904,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-performance-optimization/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-performance-optimization/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/perf/UPSTREAM-SKILL.md",
           "blob_sha": "32d8363f3d69f19f77368724690269e79b604f88",
           "sha256": "807aa725cc2b46b4d68a11a52e5b345be0449e80b7f4b60c32bfd2c35345afb5",
           "size": 3253,
@@ -885,7 +912,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-performance-optimization/references/advanced-patterns.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-performance-optimization/references/advanced-patterns.md",
+          "destination": "references/upstream/wshobson/perf/references/advanced-patterns.md",
           "blob_sha": "528a6ff8beaf057a41fa680cd624173d78fdc526",
           "sha256": "3109ef651c7591017505aeed1d171fbf9000ee522c1b4dac35f90192974b20f0",
           "size": 10454,
@@ -893,7 +920,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-performance-optimization/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-performance-optimization/references/details.md",
+          "destination": "references/upstream/wshobson/perf/references/details.md",
           "blob_sha": "255ebff62e8b3c85aef29668b153aecda532337b",
           "sha256": "8643031fabcbaf555ae1b4e702f1b5159689a31a4b286280d4df2822c9731281",
           "size": 7421,
@@ -901,7 +928,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-resilience/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-resilience/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/resilience/UPSTREAM-SKILL.md",
           "blob_sha": "89c1e9d9ba0134709f9b1ac876d0b401362afd4d",
           "sha256": "ddf3a7dc5bd59dd228a65a3ee7ae60fe740e9dc6e98bfac0ce0be5330fcc5332",
           "size": 6031,
@@ -909,7 +936,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-resilience/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-resilience/references/details.md",
+          "destination": "references/upstream/wshobson/resilience/references/details.md",
           "blob_sha": "491f93480fed2f54856da04b581e5c6fdae87cbc",
           "sha256": "bacdee07c89f21324069904107b99224afd9b65415f56da8974b20aa03e4aff4",
           "size": 5376,
@@ -917,7 +944,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-resource-management/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-resource-management/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/resources/UPSTREAM-SKILL.md",
           "blob_sha": "6f9d63b942bbe416253aedee5a03d955f7b57671",
           "sha256": "7d79953ee92ef07795ed0929f110c0683e5f416cdf0f33d7cdf8b0a606759c25",
           "size": 7060,
@@ -925,7 +952,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-resource-management/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-resource-management/references/details.md",
+          "destination": "references/upstream/wshobson/resources/references/details.md",
           "blob_sha": "a1f1775a20bd150d9e227df8540cf346e2fd8be8",
           "sha256": "b9cf1a36f6172812c3509e8a88e2d19de76d9e1fe2c4598df10558b372e88022",
           "size": 4721,
@@ -933,7 +960,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-testing-patterns/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-testing-patterns/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/tests/UPSTREAM-SKILL.md",
           "blob_sha": "4fe8a4245c55e9e79e70b5f75ab387e2349f91dc",
           "sha256": "a1020718f31629c2a5b20731cad1804dbb81b18800495c5cebdf16e6cac9c175",
           "size": 7282,
@@ -941,7 +968,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-testing-patterns/references/advanced-patterns.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-testing-patterns/references/advanced-patterns.md",
+          "destination": "references/upstream/wshobson/tests/references/advanced-patterns.md",
           "blob_sha": "da186a91e60c44339a28ddb3b6ce478b7d23af64",
           "sha256": "f560ee8b3cffc0fe971e78269bed21dc74f541c2056eae58d34259d9e537176a",
           "size": 9454,
@@ -949,7 +976,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-testing-patterns/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-testing-patterns/references/details.md",
+          "destination": "references/upstream/wshobson/tests/references/details.md",
           "blob_sha": "bf296f1634742776817e8cfbb5800927b72855d2",
           "sha256": "39411069cafe265c7000e9a605aa3c17448981756799f3981137ed2d9cc24c20",
           "size": 9329,
@@ -957,7 +984,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-type-safety/SKILL.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-type-safety/UPSTREAM-SKILL.md",
+          "destination": "references/upstream/wshobson/types/UPSTREAM-SKILL.md",
           "blob_sha": "cce23771e21618d659eba1f7e8b1cd4e75926b0f",
           "sha256": "7798dd109350b73c80bb4642f6e5a0ebaa2ae392484a213d4b44b35e9b4dad66",
           "size": 5763,
@@ -965,7 +992,7 @@
         },
         {
           "path": "plugins/python-development/skills/python-type-safety/references/details.md",
-          "destination": "references/upstream/wshobson/plugins/python-development/skills/python-type-safety/references/details.md",
+          "destination": "references/upstream/wshobson/types/references/details.md",
           "blob_sha": "9bcaab64b55ae9a17822e447355391f0fcf71c74",
           "sha256": "c31ae289ec8de07220ddac57434fb0b764216af8a435dcc078c446d82e6862b5",
           "size": 5862,
@@ -992,5 +1019,6 @@
     "archive_files": 84,
     "archive_bytes": 542413,
     "supplemental_license_files": 1
-  }
+  },
+  "archive_layout": "scope-roots-v1"
 }

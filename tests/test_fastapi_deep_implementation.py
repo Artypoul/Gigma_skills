@@ -74,6 +74,19 @@ class FastAPIPackageIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(files_below(SKILL), before)
 
+    def test_paths_fit_windows_marketplace_staging(self):
+        # CI reproduced checkout failure with a 96-character staging root and
+        # core.longpaths=false. Reserve 100 characters and include Git's
+        # per-directory .gitattributes probes, not just tracked file paths.
+        for package in (SKILL, MIRROR):
+            for path in package.rglob("*"):
+                relative = path.relative_to(ROOT).as_posix()
+                if path.is_dir():
+                    relative += "/.gitattributes"
+                units = len(relative.encode("utf-16-le")) // 2
+                self.assertLess(100 + 1 + units, 260,
+                                f"Windows marketplace path budget exceeded: {relative}")
+
 
 class FastAPIArchiveMutationTests(unittest.TestCase):
     def setUp(self):
@@ -124,6 +137,24 @@ class FastAPIArchiveMutationTests(unittest.TestCase):
         self.first_record()["path"] = "../outside.txt"
         self.save_manifest()
         self.assert_rejected("invalid original path")
+
+    def test_scope_mapping_cannot_cross_source_boundaries(self):
+        scope = self.manifest["sources"][0]["scope_inventory"][0]
+        scope["destination"] = "references/upstream/another-source/skill"
+        self.save_manifest()
+        self.assert_rejected("invalid scope destination")
+
+    def test_scope_mapping_cannot_restore_a_deep_directory_prefix(self):
+        scope = next(item for item in self.manifest["sources"][0]["scope_inventory"]
+                     if item["kind"] == "tree")
+        scope["destination"] += "/nested/skill"
+        self.save_manifest()
+        self.assert_rejected("invalid or duplicate scope destination")
+
+    def test_file_cannot_escape_its_scope_mapping(self):
+        self.first_record()["destination"] = "references/upstream/official-fastapi/elsewhere.txt"
+        self.save_manifest()
+        self.assert_rejected("destination does not match scope mapping")
 
     def test_missing_license_evidence_is_rejected(self):
         del self.manifest["sources"][0]["license_basis"]
