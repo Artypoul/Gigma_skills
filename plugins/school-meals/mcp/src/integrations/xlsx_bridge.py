@@ -246,7 +246,8 @@ def write_copy(path, request):
             read_book(temp)
             with open(path, "rb") as f:
                 require(hashlib.sha256(f.read(MAX_FILE+1)).hexdigest() == snapshot["version"])
-            with open(temp, "rb") as f:
+            with open(temp, "r+b") as f:
+                f.flush()
                 os.fsync(f.fileno())
             os.replace(temp, path)
         finally:

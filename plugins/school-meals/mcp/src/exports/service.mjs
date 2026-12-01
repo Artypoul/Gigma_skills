@@ -29,10 +29,13 @@ function structure(w){
   // Exclude the provider's observation version but retain all workbook, sheet,
   // row, and column metadata, merge/protection definitions and part inventory.
   const {version,sheets,...rest}=w;
-  return {...rest,sheets:sheets.map(s=>{const {rows,...other}=s;return {...other,rows:rows.map(r=>{const {cells,...meta}=r;return meta;})};})};
+  return {...rest,sheets:sheets.map(s=>{const {rows,...other}=s;return {...other,rows:rows.map(r=>{const {cells,...meta}=r;
+    if(w.provider==='xlsx'&&meta.metadata){const {r:physicalRow,...attributes}=meta.metadata;meta.metadata=attributes;}
+    return meta;})};})};
 }
 function cellStructure(c){
   const {value,type,raw,rawType,...rest}=c;
+  if(rest.formulaAttributes===null)delete rest.formulaAttributes;
   if(raw&&typeof raw==='object'){
     const {userEnteredValue,effectiveValue,formattedValue,...preserved}=raw;
     if(Object.keys(preserved).length)rest.raw=preserved;
@@ -179,9 +182,10 @@ export class ExportService {
       return {p,target,op:this.#one('SELECT * FROM export_operations WHERE school_id=? AND id=?',id)};
     });
     if(reserved.old)return this.#result(reserved.old);
-    const {p,target,op}=reserved,payload=parse(p.payload),provider=this.#provider(target);
+    const {p,target,op}=reserved,payload=parse(p.payload);
     let intent=false;
     try{
+      const provider=this.#provider(target);
       const current=await provider.read(target.file_id);
       if(hash(current)!==hash(payload.before)){
         transaction(this.#db,()=>{this.#lock(op);this.#finish(op,'stale',{code:'STALE_TARGET'});});
