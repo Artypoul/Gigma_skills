@@ -106,10 +106,14 @@ export class ExportService {
     const store=actor===this.#actor?this.#store:new SchoolMealsStore(this.#db,{school:this.#school,actor});
     const result=store.readJournal(id);
     check(result.report,'JOURNAL_NOT_VERIFIED');
-    const period=this.#one('SELECT p.roster_id FROM journals j JOIN periods p ON p.school_id=j.school_id AND p.id=j.period_id WHERE j.school_id=? AND j.id=?',id);
+    const period=this.#one('SELECT p.roster_id,(SELECT max(latest.revision) FROM journals latest WHERE latest.school_id=j.school_id AND latest.period_id=j.period_id) AS head FROM journals j JOIN periods p ON p.school_id=j.school_id AND p.id=j.period_id WHERE j.school_id=? AND j.id=?',id);
     check(period,'JOURNAL_NOT_VERIFIED');
     const roster=store.readRoster(period.roster_id);
-    return {result,roster,grid:this.#all('SELECT * FROM journal_cells WHERE school_id=? AND journal_id=?',id)};
+    return {result,roster,head:period.head,grid:this.#all('SELECT * FROM journal_cells WHERE school_id=? AND journal_id=?',id)};
+  }
+  #freshJournal(payload,journal){
+    check(payload.contract===3,'EXPORT_PLAN_UPGRADE_REQUIRED');
+    check(Number.isSafeInteger(payload.journalHead)&&payload.journalHead===journal.head,'STALE_JOURNAL');
   }
   #plan(id){
     const p=this.#one('SELECT * FROM export_plans WHERE school_id=? AND id=?',id);check(p,'ACCESS_DENIED');return p;
@@ -127,7 +131,7 @@ export class ExportService {
       if(!['student-name','student-class','student-id','date-header'].includes(m?.kind))continue;
       check(string(m.sheetId)&&Number.isSafeInteger(m.row)&&m.row>0&&Number.isSafeInteger(m.column)&&m.column>0,'INVALID_TEMPLATE');
       const c=source.get(coord(m.sheetId,m.row,m.column));
-      check(c&&c.formula===null&&c.type!=='error','EXPORT_ANCHOR_MISMATCH');
+      check(c&&c.formula===null&&!c.formulaRange&&!c.mergedRange&&c.type!=='error','EXPORT_ANCHOR_MISMATCH');
       if(m.kind==='date-header'){
         check(dates.has(m.date),'EXPORT_DATE_ANCHOR_MISMATCH');
         const sheet=sheetById.get(m.sheetId),h=c.value;
@@ -135,7 +139,7 @@ export class ExportService {
         let matched=matchesDateHeader(h,m.date,options);
         if(m.monthCell){
           const {row,column}=m.monthCell,k=coord(m.sheetId,row,column),mc=source.get(k);
-          check(Number.isSafeInteger(row)&&Number.isSafeInteger(column)&&mc&&mc.formula===null&&mc.value===m.date.slice(0,7),'EXPORT_DATE_ANCHOR_MISMATCH');
+          check(Number.isSafeInteger(row)&&Number.isSafeInteger(column)&&mc&&mc.formula===null&&!mc.formulaRange&&!mc.mergedRange&&mc.type!=='error'&&mc.value===m.date.slice(0,7),'EXPORT_DATE_ANCHOR_MISMATCH');
           monthCells.add(k);
           matched ||= matchesDateHeader(h,m.date,{...options,monthAnchor:mc.value});
         }
@@ -190,9 +194,9 @@ export class ExportService {
       check(m&&string(m.sheetId)&&Number.isSafeInteger(m.row)&&m.row>0&&Number.isSafeInteger(m.column)&&m.column>0,'INVALID_TEMPLATE');
       const k=coord(m.sheetId,m.row,m.column),c=source.get(k);
       check(c&&!seen.has(k),'INVALID_OR_DUPLICATE_TARGET_CELL');seen.add(k);
-      // Error cells and formulas without a cached observation are not blank
-      // cells, even when the provider exposes their scalar value as null.
-      check(c.type!=='error'&&(c.formula===null||c.value!==null),'EXPORT_UNVERIFIED_CELL');
+      // Error/cacheless cells and members of formula or merged ranges cannot
+      // act as independent mapped cells, even without a local formula element.
+      check(!c.formulaRange&&!c.mergedRange&&c.type!=='error'&&(c.formula===null||c.value!==null),'EXPORT_UNVERIFIED_CELL');
       let value;
       if(['student-name','student-class','student-id','date-header'].includes(m.kind)){
         value=c.value; // immutable anchors are verified but never written
@@ -231,10 +235,12 @@ export class ExportService {
   async prepare(journalId,targetId){
     this.#role(['operator']);const t=this.#target(targetId),j=this.#journal(journalId);
     const before=await this.#provider(t).read(t.file_id);check(before.fileId===t.file_id&&before.provider===t.provider,'TARGET_ID_MISMATCH');
-    const effects=this.#build(before,parse(t.template),j),payload={contract:2,before,effects,journalStatus:j.result.status};
+    // A selected historical journal remains exportable, but evidence arriving
+    // after preparation invalidates that plan and requires fresh approval.
+    const effects=this.#build(before,parse(t.template),j),payload={contract:3,journalHead:j.head,before,effects,journalStatus:j.result.status};
     check(Buffer.byteLength(json(payload))<=16*1024*1024,'EXPORT_PLAN_TOO_LARGE');
     return transaction(this.#db,()=>{
-      this.#role(['operator']);this.#target(targetId);this.#journal(journalId);
+      this.#role(['operator']);this.#target(targetId);this.#freshJournal(payload,this.#journal(journalId));
       const planId=randomUUID(),planHash=hash([targetId,journalId,payload]);
       this.#run('INSERT INTO export_plans VALUES(?,?,?,?,?,?,?)',planId,this.#actor,targetId,journalId,planHash,json(payload));
       return {planId,planHash,status:'staged',changes:effects.filter(e=>e.write).length,verifiedFields:effects.length,journalStatus:j.result.status};
@@ -242,9 +248,9 @@ export class ExportService {
   }
   approve(planId,planHash){
     return transaction(this.#db,()=>{
-      this.#role(['approver']);const p=this.#plan(planId);this.#target(p.target_id);this.#journal(p.journal_id);
+      this.#role(['approver']);const p=this.#plan(planId);this.#target(p.target_id);const journal=this.#journal(p.journal_id);
       check(p.actor_id!==this.#actor,'SEPARATE_APPROVER_REQUIRED');check(p.hash===planHash,'PLAN_HASH_MISMATCH');
-      check(parse(p.payload).contract===2,'EXPORT_PLAN_UPGRADE_REQUIRED');
+      this.#freshJournal(parse(p.payload),journal);
       const approvalId=randomUUID();this.#run('INSERT INTO export_approvals VALUES(?,?,?,?,?,?,NULL)',approvalId,planId,this.#actor,planHash,Date.now()+900000);
       return {approvalId};
     });
@@ -279,7 +285,7 @@ export class ExportService {
       const target=this.#target(p.target_id);this.#journal(p.journal_id);
       const old=this.#one('SELECT * FROM export_operations WHERE school_id=? AND actor_id=? AND retry_key=?',this.#actor,idempotencyKey);
       if(old){check(old.plan_id===planId&&old.hash===planHash&&old.approval_id===approvalId,'IDEMPOTENCY_CONFLICT');return {old};}
-      check(parse(p.payload).contract===2,'EXPORT_PLAN_UPGRADE_REQUIRED');
+      check(parse(p.payload).contract===3,'EXPORT_PLAN_UPGRADE_REQUIRED');
       this.#approval(p,approvalId,planHash);
       check(!this.#one('SELECT 1 FROM export_locks WHERE school_id=? AND target_id=?',p.target_id),'TARGET_LOCKED');
       const id=randomUUID();this.#run('INSERT INTO export_operations VALUES(?,?,?,?,?,?,?,?,?,NULL)',id,this.#actor,idempotencyKey,planId,approvalId,planHash,p.target_id,'preflight');
@@ -299,6 +305,7 @@ export class ExportService {
       transaction(this.#db,()=>{
         this.#role(['operator']);this.#lock(op);this.#target(target.id);
         const journal=this.#journal(p.journal_id);this.#approval(p,approvalId,planHash);
+        this.#freshJournal(payload,journal);
         check(hash(this.#build(current,parse(target.template),journal))===hash(payload.effects),'EXPORT_PLAN_CHANGED');
         check(this.#one('SELECT state FROM export_operations WHERE school_id=? AND id=?',op.id)?.state==='preflight','EXPORT_STATE_CHANGED');
         this.#db.prepare("UPDATE export_operations SET state='effect_unknown' WHERE school_id=? AND id=?").run(this.#school,op.id);
@@ -313,10 +320,11 @@ export class ExportService {
       const result={...verified,journalStatus:payload.journalStatus};
       transaction(this.#db,()=>{this.#role(['operator']);this.#lock(op);this.#target(target.id);this.#journal(p.journal_id);this.#finish(op,'verified',result);});
       return {operationId:op.id,status:'verified',...result};
-    }catch{
+    }catch(error){
       if(!intent){
-        transaction(this.#db,()=>{this.#lock(op);this.#finish(op,'blocked',{code:'PREFLIGHT_FAILED'});});
-        return {operationId:op.id,status:'blocked',code:'PREFLIGHT_FAILED'};
+        const stale=error?.message==='STALE_JOURNAL',status=stale?'stale':'blocked',code=stale?'STALE_JOURNAL':'PREFLIGHT_FAILED';
+        transaction(this.#db,()=>{this.#lock(op);this.#finish(op,status,{code});});
+        return {operationId:op.id,status,code};
       }
       return {operationId:op.id,status:'effect_unknown',code:'TRUSTED_RECOVERY_REQUIRED'};
     }

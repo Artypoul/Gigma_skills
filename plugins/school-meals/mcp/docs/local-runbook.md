@@ -207,3 +207,31 @@ class or date anchors. An XLSX export blocks an error cell or a formula with
 an absent or nonmatching cached result before writing; the writer does not
 recalculate Excel formulas. A conflicting stable-ID observation from another
 class blocks reconciliation even if a matching class observation exists.
+
+Array and data-table formulas protect their entire declared range, including
+cells that have a cached value or no physical cell element of their own. The
+reader records this relationship without inventing a formula expression.
+Merged daily cells do not provide independent observations for each student
+and date; all members remain incomplete. Merged or formula-derived identity
+and date anchors are rejected. Unmapped layout/service merges are retained.
+Phonetic annotations in shared or inline strings do not become part of the
+cell's identity or header text.
+
+### Import validation and export freshness
+
+The full cafeteria control scope is validated before staging. Missing scope,
+invalid dates or units are rejected without creating a monthly journal or
+consuming an approval. A structurally valid control for another scope remains
+visible as `different-scope`. Confirmed names from earlier registry versions
+remain identity evidence after a rename. A later source omitting the stable ID
+requires an explicit identity decision instead of creating a duplicate student;
+historical rows are never rewritten to achieve this.
+
+Export contract 3 binds the current period revision as well as the selected
+journal, target snapshot and exact effects. A new journal revision after
+preparation invalidates approval or produces `STALE_JOURNAL` before dispatch,
+with no external write. Prepare a new plan and obtain a new approval. Deliberate
+historical exports remain supported by selecting the historical journal when
+preparing that new plan. Old contract 2 plans must be re-staged; completed
+operation retries return the saved result, and already unsettled operations
+keep the existing trusted recovery path and target lock.

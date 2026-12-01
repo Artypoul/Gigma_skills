@@ -379,3 +379,130 @@ test('export readback refuses provider errors with a deceptively matching null v
   assert.equal(v.status,'effect_unknown');assert.equal(f.writes(),1);
   assert.equal(f.operator.status(v.operationId).status,'effect_unknown');
 });
+
+function reviseExportJournal(f){
+  const op=new SchoolMealsStore(f.db,{school:'school',actor:'operator'});
+  const reviewer=new SchoolMealsStore(f.db,{school:'school',actor:'reviewer'});
+  const payload=JSON.parse(f.db.prepare('SELECT s.payload FROM journals j JOIN sources s ON s.school_id=j.school_id AND s.id=j.source_id WHERE j.school_id=? AND j.id=?').get('school',f.j.versionId).payload);
+  payload.observations[0].raw=null;payload.control.value=4;
+  const source=registerSyntheticSource(f.db,{school:'school',sourceKey:'month',version:'2',kind:'month',payload,actors:['operator','reviewer','reader']});
+  const p=op.prepare(source),a=reviewer.approve(p.importId,p.planHash);
+  return op.commit({...p,...a,idempotencyKey:'superseding'});
+}
+test('superseding a journal invalidates an approved export without consuming approval',async t=>{
+  const f=exportFixture(t),req=await f.prepare(),next=reviseExportJournal(f);
+  assert.equal(next.report.totals.absences,2);
+  assert.equal(next.report.totals.meals,4);
+  const result=await f.operator.apply(req);
+  assert.equal(result.status,'stale');assert.equal(result.code,'STALE_JOURNAL');assert.equal(f.writes(),0);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM export_locks').get().n,0);
+  assert.equal(f.db.prepare('SELECT consumed FROM export_approvals WHERE id=?').get(req.approvalId).consumed,null);
+  assert.deepEqual(await f.operator.apply(req),result);
+});
+
+test('target lock and revoked approver stop dispatch after asynchronous preflight',async t=>{
+  const f=exportFixture(t),req=await f.prepare();
+  const provider=f.providers.get('synthetic'),originalRead=provider.read;
+  let release,entered;
+  const paused=new Promise(r=>release=r),ready=new Promise(r=>entered=r);
+  provider.read=async()=>{entered();await paused;return originalRead();};
+  const first=f.operator.apply(req);await ready;
+  await assert.rejects(f.operator.apply({...req,idempotencyKey:'parallel'}),/TARGET_LOCKED/);
+  f.db.prepare('DELETE FROM roles WHERE school_id=? AND actor_id=?').run('school','reviewer');
+  release();
+  assert.equal((await first).status,'blocked');assert.equal(f.writes(),0);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM export_locks').get().n,0);
+  assert.equal(f.db.prepare('SELECT consumed FROM export_approvals WHERE id=?').get(req.approvalId).consumed,null);
+});
+
+test('journal changes during export preparation and before approval cannot create a usable plan',async t=>{
+  const during=exportFixture(t),provider=during.providers.get('synthetic'),originalRead=provider.read;
+  provider.read=async()=>{reviseExportJournal(during);return originalRead();};
+  await assert.rejects(during.operator.prepare(during.j.versionId,during.targetId),/STALE_JOURNAL/);
+  assert.equal(during.db.prepare('SELECT count(*) n FROM export_plans').get().n,0);
+  const later=exportFixture(t),plan=await later.operator.prepare(later.j.versionId,later.targetId);
+  reviseExportJournal(later);
+  assert.throws(()=>later.reviewer.approve(plan.planId,plan.planHash),/STALE_JOURNAL/);
+  assert.equal(later.db.prepare('SELECT count(*) n FROM export_approvals').get().n,0);
+  assert.equal(during.writes()+later.writes(),0);
+});
+
+test('journal changes during asynchronous export preflight are stale and historical export can be freshly approved',async t=>{
+  const f=exportFixture(t),req=await f.prepare(),provider=f.providers.get('synthetic'),originalRead=provider.read;
+  provider.read=async()=>{provider.read=originalRead;reviseExportJournal(f);return originalRead();};
+  const stale=await f.operator.apply(req);
+  assert.equal(stale.status,'stale');assert.equal(stale.code,'STALE_JOURNAL');assert.equal(f.writes(),0);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM export_locks').get().n,0);
+  assert.equal(f.db.prepare('SELECT consumed FROM export_approvals WHERE id=?').get(req.approvalId).consumed,null);
+  provider.read=originalRead;
+  const fresh=await f.prepare(),payload=JSON.parse(f.db.prepare('SELECT payload FROM export_plans WHERE id=?').get(fresh.planId).payload);
+  assert.equal(payload.contract,3);assert.equal(payload.journalHead,2);
+  assert.equal((await f.operator.apply(fresh)).status,'verified');assert.equal(f.writes(),1);
+  assert.equal(f.book.sheets[0].rows[1].cells[0].value,1);
+  assert.equal(JSON.parse(f.book.sheets[0].rows[4].cells[0].value).totals.absences,3);
+});
+
+test('journal changes preserve completed retries and settlement recovery across restart',async t=>{
+  const complete=exportFixture(t),request=await complete.prepare(),verified=await complete.operator.apply(request);
+  reviseExportJournal(complete);
+  assert.deepEqual(await complete.operator.apply(request),verified);assert.equal(complete.writes(),1);
+  const pending=exportFixture(t),retry=await pending.prepare();pending.setMode('lost');
+  const unknown=await pending.operator.apply(retry);assert.equal(unknown.status,'effect_unknown');
+  reviseExportJournal(pending);
+  const db=openDatabase(pending.file);
+  try{
+    const operator=new ExportService(db,{school:'school',actor:'operator'},pending.providers);
+    const reviewer=new ExportService(db,{school:'school',actor:'reviewer'},pending.providers);
+    assert.deepEqual(await operator.apply(retry),{operationId:unknown.operationId,status:'effect_unknown'});assert.equal(pending.writes(),1);
+    const recovered=await reviewer.recover(unknown.operationId,{settled:true,receipt:'settled-old-journal'});
+    assert.equal(recovered.status,'verified');assert.deepEqual(await operator.apply(retry),recovered);
+    assert.equal(pending.writes(),1);
+  }finally{db.close();}
+});
+
+test('legacy export plans require restaging while their settled operations remain recoverable',async t=>{
+  const f=exportFixture(t),fresh=await f.prepare();
+  const stored=f.db.prepare('SELECT * FROM export_plans WHERE id=?').get(fresh.planId);
+  const payload=JSON.parse(stored.payload);payload.contract=2;delete payload.journalHead;
+  const planId='legacy-plan',approvalId='legacy-approval',planHash='c'.repeat(64);
+  // Migration fixture: these immutable rows represent a previously persisted v2 plan.
+  f.db.prepare('INSERT INTO export_plans VALUES(?,?,?,?,?,?,?)').run(stored.school_id,planId,stored.actor_id,stored.target_id,stored.journal_id,planHash,JSON.stringify(payload));
+  f.db.prepare('INSERT INTO export_approvals VALUES(?,?,?,?,?,?,NULL)').run('school',approvalId,planId,'reviewer',planHash,Date.now()+900000);
+  assert.throws(()=>f.reviewer.approve(planId,planHash),/EXPORT_PLAN_UPGRADE_REQUIRED/);
+  const request={planId,planHash,approvalId,idempotencyKey:'legacy-retry'};
+  await assert.rejects(f.operator.apply(request),/EXPORT_PLAN_UPGRADE_REQUIRED/);
+  assert.equal(f.writes(),0);assert.equal(f.db.prepare('SELECT count(*) n FROM export_operations').get().n,0);
+  const operationId='legacy-operation';
+  f.db.prepare('INSERT INTO export_operations VALUES(?,?,?,?,?,?,?,?,?,NULL)').run('school',operationId,'operator',request.idempotencyKey,planId,approvalId,planHash,stored.target_id,'effect_unknown');
+  f.db.prepare('INSERT INTO export_locks VALUES(?,?,?)').run('school',stored.target_id,operationId);
+  f.db.prepare('UPDATE export_approvals SET consumed=? WHERE id=?').run(Date.now(),approvalId);
+  const changes=payload.effects.filter(e=>e.write).map(({sheetId,row,column,value})=>({sheetId,row,column,value}));
+  await f.providers.get('synthetic').writeCells('copy',changes,payload.before.version);
+  reviseExportJournal(f);
+  assert.equal((await f.operator.apply(request)).status,'effect_unknown');assert.equal(f.writes(),1);
+  const recovered=await f.reviewer.recover(operationId,{settled:true,receipt:'legacy-provider-settled'});
+  assert.equal(recovered.status,'verified');assert.deepEqual(await f.operator.apply(request),recovered);assert.equal(f.writes(),1);
+});
+
+test('export rejects ranged formula and merged semantics before staging any write',async t=>{
+  const f=exportFixture(t);
+  for(const property of ['formulaRange','mergedRange']){
+    const metadata={anchor:'A1',ref:'A1:H5',...(property==='formulaRange'?{kind:'array'}:{})};
+    for(const [row,column,error] of [[1,1,'EXPORT_ANCHOR_MISMATCH'],[2,6,'EXPORT_ANCHOR_MISMATCH'],[2,1,'EXPORT_UNVERIFIED_CELL'],[2,4,'EXPORT_UNVERIFIED_CELL'],[5,1,'EXPORT_UNVERIFIED_CELL']]){
+      const cell=f.book.sheets[0].rows[row-1].cells[column-1];cell[property]=metadata;
+      await assert.rejects(f.operator.prepare(f.j.versionId,f.targetId),new RegExp(error));
+      delete cell[property];
+    }
+    const header=f.template.find(m=>m.kind==='date-header'),month=f.book.sheets[0].rows[4].cells[7];
+    header.monthCell={row:5,column:8};month.value='2026-11';month.type='string';month[property]=metadata;
+    // Targets freeze their own mapping, so register this distinct copy contract.
+    const fileId='month-anchor-'+property,targetId=registerSyntheticCopy(f.db,{school:'school',provider:'synthetic',fileId,template:f.template,actors:['operator','reviewer'],copyOnly:true});
+    const provider=f.providers.get('synthetic'),original=provider.read;
+    provider.read=async()=>({...await original(),fileId});
+    await assert.rejects(f.operator.prepare(f.j.versionId,targetId),/EXPORT_DATE_ANCHOR_MISMATCH/);
+    provider.read=original;delete header.monthCell;delete month[property];month.value=null;month.type='blank';
+  }
+  assert.equal(f.writes(),0);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM export_plans').get().n,0);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM export_operations').get().n,0);
+});

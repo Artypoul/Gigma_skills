@@ -17,8 +17,8 @@ export function matchesDateHeader(h,date,{serial=false,date1904=false,monthAncho
   const n=typeof h==='number'&&Number.isSafeInteger(h)?h:typeof h==='string'&&/^\d{1,2}$/.test(h.trim())?Number(h):null;
   return monthAnchor===date.slice(0,7)&&n===Number(date.slice(8));
 }
-const nonblank=c=>c.formula!==null||c.type==='error'||c.value!==null&&c.value!=='';
-const literal=c=>c.formula===null&&c.type!=='error';
+const nonblank=c=>c.formula!==null||c.formulaRange||c.mergedRange||c.type==='error'||c.value!==null&&c.value!=='';
+const literal=c=>c.formula===null&&!c.formulaRange&&!c.mergedRange&&c.type!=='error';
 const rowKey=(sheet,row)=>String(sheet.id)+':'+row.index;
 const cellRef=(sheet,row,col)=>rowKey(sheet,row)+':'+col;
 const cell=(row,col)=>row.cells[col-1];
@@ -91,7 +91,7 @@ function mapRows(workbook,config,kind){
       }
       if(kind==='month')raw.days=dates.map(d=>{
         const c=cell(r,d.column);
-        return {date:d.date,ref:cellRef(sheet,r,d.column),raw:typeof c.value==='number'||typeof c.value==='string'||c.value===null?c.value:String(c.value),complete:b.complete&&c.formula===null&&c.type!=='error',blankIsPresent:b.blankIsPresent,nIsAbsence:b.nIsAbsence};
+        return {date:d.date,ref:cellRef(sheet,r,d.column),raw:typeof c.value==='number'||typeof c.value==='string'||c.value===null?c.value:String(c.value),complete:b.complete&&literal(c),blankIsPresent:b.blankIsPresent,nIsAbsence:b.nIsAbsence};
       });
       rows.push(raw);
     }

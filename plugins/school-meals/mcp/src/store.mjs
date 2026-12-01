@@ -150,14 +150,39 @@ export class SchoolMealsStore {
       const distinctExternal=r.ext?count(namespaceCounts,key(r.name,r.ns))-count(nameExternalCounts,json([r.name,r.ns,r.ext])):0;
       return count(nameCounts,r.name)-1>distinctExternal;
     };
+    // A confirmed name change lives in immutable roster history. Scan that
+    // history once, retaining only names requested by this bounded import.
+    const pendingNames=new Map(),historicalNames=new Set(),namespaceCache=new Map();
+    for(const r of rows)if(r.name&&r.cls&&!r.known&&Boolean(r.ns)===Boolean(r.ext)&&!ambiguousName(r)&&(!r.ext||count(externalCounts,key(r.ns,r.ext))===1))pendingNames.set(r.name,r.ns);
+    // Rows of one name that are not already ambiguous share one namespace.
+    // Their unknown external IDs differ from every ID of an existing student.
+    const hasNamespace=this.#db.prepare('SELECT 1 FROM external_ids WHERE school_id=? AND namespace=? AND student_id=? LIMIT 1');
+    if(pendingNames.size)for(const alias of this.#db.prepare(`
+      SELECT id AS student_id,normalized AS name,1 AS normalized FROM students WHERE school_id=?
+      UNION ALL
+      SELECT student_id,name,0 AS normalized FROM roster_entries WHERE school_id=? AND student_id IS NOT NULL AND issue IS NULL
+    `).iterate(this.#school,this.#school)){
+      const name=alias.normalized?alias.name:norm(alias.name);
+      if(!pendingNames.has(name))continue;
+      const ns=pendingNames.get(name),cacheKey=key(alias.student_id,ns);
+      let distinct=false;
+      if(ns){
+        distinct=namespaceCache.get(cacheKey);
+        if(distinct===undefined){
+          distinct=!!hasNamespace.get(this.#school,ns,alias.student_id);
+          if(namespaceCache.size>=512)namespaceCache.delete(namespaceCache.keys().next().value);
+          namespaceCache.set(cacheKey,distinct);
+        }
+      }
+      if(!distinct){historicalNames.add(name);pendingNames.delete(name);}
+      if(!pendingNames.size)break;
+    }
     for(const r of rows){
       if(!r.name||!r.cls)r.issue='MISSING_NAME_OR_CLASS';
       else if(Boolean(r.ns)!==Boolean(r.ext))r.issue='INCOMPLETE_EXTERNAL_ID';
       else if(r.ext&&count(externalCounts,key(r.ns,r.ext))>1)r.issue='DUPLICATE_EXTERNAL_ID';
       else if(r.known&&count(knownCounts,r.known)>1)r.issue='DUPLICATE_STUDENT';
-      else if(!r.known&&(ambiguousName(r)||
-        this.#one(`SELECT 1 FROM students s WHERE s.school_id=? AND s.normalized=? AND (? IS NULL OR NOT EXISTS(
-          SELECT 1 FROM external_ids e WHERE e.school_id=s.school_id AND e.student_id=s.id AND e.namespace=? AND e.external_id<>?)) LIMIT 1`,r.name,r.ext,r.ns,r.ext)))r.issue='IDENTITY_REVIEW_REQUIRED';
+      else if(!r.known&&(ambiguousName(r)||historicalNames.has(r.name)))r.issue='IDENTITY_REVIEW_REQUIRED';
       else if(r.known){
         const m=this.#all('SELECT m.*,c.normalized,c.year_id FROM memberships m JOIN classes c ON c.school_id=m.school_id AND c.id=m.class_id WHERE m.school_id=? AND m.student_id=? AND m.start<=? AND m.end>=?',r.known,p.end,p.start);
         // A new confirmed interval may extend the same class/entitlement.
@@ -225,6 +250,8 @@ export class SchoolMealsStore {
     }
     if(p.control!==undefined){
       check(p.control&&Number.isSafeInteger(p.control.value)&&p.control.value>=0&&str(p.control.ref),'INVALID_CONTROL');
+      const scope=p.control.scope;
+      check(scope&&typeof scope==='object'&&!Array.isArray(scope)&&['roster','start','end','category','mealType','unit'].every(k=>typeof scope[k]==='string'&&scope[k].trim().length>0)&&day(scope.start)&&day(scope.end)&&scope.start<=scope.end&&scope.unit==='meal-per-student-date','INVALID_CONTROL');
       doc.control={scope:p.control.scope,value:p.control.value,evidence:source.id+'/'+p.control.ref};
     }
     if(p.forecasts!==undefined){

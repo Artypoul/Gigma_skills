@@ -206,3 +206,128 @@ test('literal date-time headers must contain a real time; serial and explicit mo
   assert.equal(matchesDateHeader(2,'2026-11-02',{monthAnchor:'2026-11'}),true);
   assert.equal(matchesDateHeader(0,'1904-01-01',{serial:true,date1904:true}),true);
 });
+
+function rangedXlsx(t,body,shared=null){
+  const python=realpathSync(process.env.SCHOOL_MEALS_TEST_PYTHON),dir=mkdtempSync(join(tmpdir(),'school-ranged-xlsx-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const path=join(dir,'source.xlsx');
+  const script=String.raw`import json,sys,zipfile
+data=json.load(sys.stdin)
+ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+with zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_STORED) as z:
+    z.writestr("[Content_Types].xml","<Types/>")
+    z.writestr("xl/workbook.xml",'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="Synthetic" sheetId="1" r:id="r1"/></sheets></workbook>')
+    z.writestr("xl/_rels/workbook.xml.rels",'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
+    z.writestr("xl/worksheets/sheet1.xml",'<worksheet xmlns="'+ns+'">'+data["body"]+'</worksheet>')
+    if data["shared"] is not None: z.writestr("xl/sharedStrings.xml",'<sst xmlns="'+ns+'">'+data["shared"]+'</sst>')
+`;
+  assert.equal(spawnSync(python,['-c',script,path],{input:JSON.stringify({body,shared})}).status,0);
+  const reader=new XlsxReader({syntheticOnly:true,allowedFiles:[{id:'source',path}],pythonExecutable:python});
+  const copy=join(dir,'copy.xlsx');copyFileSync(path,copy);
+  const writer=new XlsxCopyProvider({syntheticOnly:true,allowedCopies:[{id:'copy',path:copy}],forbiddenPaths:[path],pythonExecutable:python});
+  return {reader,writer,path,copy};
+}
+const inlineCell=(ref,text)=>`<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`;
+const dailyHeader='<row r="1">'+inlineCell('A1','ФИО')+inlineCell('B1','Класс')+inlineCell('C1','2026-11-02')+'</row>';
+const rangeRoster={versionId:'r',entries:['A','B','C'].map((name,i)=>({name:'Synthetic '+name,class:'7 A',studentId:String(i)}))};
+const rangeMapping={sheets:[{sheetId:'1',serviceRows:[5],blocks:[{header:1,first:2,last:4,classLabels:['Класс'],dateHeaders:[{column:3,date:'2026-11-02'}],complete:true,blankIsPresent:true,nIsAbsence:true}]}]};
+
+test('array and data-table ranges keep cached and omitted members uncertain and unwritable',t=>{
+  for(const kind of ['array','dataTable']){
+    const formula=kind==='array'?'<f t="array" ref="C2:C5">{8;8;8;8}</f>':'<f t="dataTable" ref="C2:C5" r1="D1"/>';
+    const rows=['A','B','C'].map((name,i)=>`<row r="${i+2}">`+inlineCell('A'+(i+2),'Synthetic '+name)+inlineCell('B'+(i+2),'7 A')+(i===0?`<c r="C2">${formula}<v>8</v></c>`:i===1?'<c r="C3"><v>8</v></c>':'')+'</row>').join('');
+    const f=rangedXlsx(t,'<sheetData>'+dailyHeader+rows+'</sheetData>'),original=readFileSync(f.path);
+    const w=f.reader.read('source'),range={kind,anchor:'C2',ref:'C2:C5'};
+    assert.equal(w.sheets[0].rowCount,5,'formula range extends beyond physical rows');
+    for(let i=1;i<=4;i++)assert.deepEqual(w.sheets[0].rows[i].cells[2].formulaRange,range);
+    assert.equal(w.sheets[0].rows[2].cells[2].formula,null,'no fabricated follower expression');
+    assert.equal(w.sheets[0].rows[3].cells[2].value,null,'omitted follower stays a cacheless formula result');
+    const result=attendanceFromWorkbook(w,rangeMapping,rangeRoster,{rosterId:'r'});
+    assert.equal(result.observations.length,3);assert.ok(result.observations.every(o=>o.complete===false));
+    const before=f.writer.read('copy'),bytes=readFileSync(f.copy);
+    for(const row of [2,3,4,5]){
+      assert.throws(()=>f.writer.writeCells('copy',[{sheetId:'1',row,column:3,value:1}],before.version),/XLSX_WRITE_FAILED/);
+      assert.deepEqual(readFileSync(f.copy),bytes);
+    }
+    assert.deepEqual(readFileSync(f.path),original);
+    f.writer.writeCells('copy',[{sheetId:'1',row:5,column:2,value:'layout'}],before.version);
+    const after=f.writer.read('copy');
+    assert.deepEqual(after.sheets[0].rows[1].cells[2],before.sheets[0].rows[1].cells[2]);
+    assert.deepEqual(after.sheets[0].rows[2].cells[2],before.sheets[0].rows[2].cells[2]);
+  }
+});
+
+test('shared formula rectangles retain explicit literal and formula overrides',t=>{
+  const f=rangedXlsx(t,'<sheetData><row r="1"><c r="A1"><f t="shared" si="0" ref="A1:A4">1+1</f><v>2</v></c></row><row r="2"><c r="A2"><v>8</v></c></row><row r="3"><c r="A3"><f>3+1</f><v>4</v></c></row><row r="4"><c r="A4"><f t="shared" si="0"/><v>2</v></c></row></sheetData>');
+  const before=f.writer.read('copy');
+  assert.equal(before.sheets[0].rows[1].cells[0].formula,null);
+  assert.equal(before.sheets[0].rows[1].cells[0].formulaRange,undefined);
+  assert.equal(before.sheets[0].rows[2].cells[0].formula,'=3+1');
+  assert.equal(before.sheets[0].rows[3].cells[0].formula,'=');
+  f.writer.writeCells('copy',[{sheetId:'1',row:2,column:1,value:1}],before.version);
+  const after=f.writer.read('copy');assert.equal(after.sheets[0].rows[1].cells[0].value,1);
+  for(const row of [1,3,4])assert.throws(()=>f.writer.writeCells('copy',[{sheetId:'1',row,column:1,value:1}],after.version),/XLSX_WRITE_FAILED/);
+});
+
+test('ranged XLSX cells cannot establish semantic headers or pupil identity',()=>{
+  for(const property of ['formulaRange','mergedRange']){
+    const w=book([['ФИО','Класс','2026-11-02'],['Synthetic A','7 A',8]]);
+    const cfg={sheets:[{sheetId:'7',blocks:[{header:1,first:2,last:2,classLabels:['Класс'],dateHeaders:[{column:3,date:'2026-11-02'}],complete:true,blankIsPresent:true,nIsAbsence:true}]}]};
+    const read=x=>attendanceFromWorkbook(x,cfg,rangeRoster,{rosterId:'r'});
+    for(const column of [0,1,2]){
+      const x=structuredClone(w);x.sheets[0].rows[0].cells[column][property]={anchor:'A1',ref:'A1:C1',...(property==='formulaRange'?{kind:'array'}:{})};
+      assert.throws(()=>read(x),/UNVERIFIED_HEADER/);
+    }
+    for(const column of [0,1]){
+      const x=structuredClone(w);x.sheets[0].rows[1].cells[column][property]={anchor:'A2',ref:'A2:B2',...(property==='formulaRange'?{kind:'array'}:{})};
+      assert.throws(()=>read(x),/UNVERIFIED_IDENTITY_CELL/);
+    }
+  }
+});
+
+test('merged daily ranges never supply individual presence, absence or blank evidence',t=>{
+  for(const ref of ['C2:D2','C2:C3']){
+    const header=dailyHeader.replace('</row>',inlineCell('D1','2026-11-03')+'</row>');
+    const rows='<row r="2">'+inlineCell('A2','Synthetic A')+inlineCell('B2','7 A')+'<c r="C2"><v>8</v></c></row><row r="3">'+inlineCell('A3','Synthetic B')+inlineCell('B3','7 A')+'</row>';
+    const f=rangedXlsx(t,'<sheetData>'+header+rows+'</sheetData><mergeCells count="1"><mergeCell ref="'+ref+'"/></mergeCells>');
+    const w=f.reader.read('source'),cfg={sheets:[{sheetId:'1',blocks:[{header:1,first:2,last:3,classLabels:['Класс'],dateHeaders:[{column:3,date:'2026-11-02'},{column:4,date:'2026-11-03'}],complete:true,blankIsPresent:true,nIsAbsence:true}]}]};
+    const members=ref==='C2:D2'?[[2,3],[2,4]]:[[2,3],[3,3]];
+    for(const [row,col] of members)assert.deepEqual(w.sheets[0].rows[row-1].cells[col-1].mergedRange,{anchor:'C2',ref});
+    const obs=attendanceFromWorkbook(w,cfg,rangeRoster,{rosterId:'r'}).observations;
+    for(const [row,col] of members)assert.equal(obs.find(o=>o.ref===`1:${row}:${col}`).complete,false);
+    assert.equal(obs.filter(o=>o.complete).length,2,'unmerged cells remain eligible literal observations');
+    const bytes=readFileSync(f.copy),before=f.writer.read('copy');
+    for(const [row,column] of members){
+      assert.throws(()=>f.writer.writeCells('copy',[{sheetId:'1',row,column,value:1}],before.version),/XLSX_WRITE_FAILED/);
+      assert.deepEqual(readFileSync(f.copy),bytes);
+    }
+  }
+  const layout=rangedXlsx(t,'<sheetData>'+dailyHeader+'<row r="2">'+inlineCell('A2','Synthetic A')+inlineCell('B2','7 A')+'<c r="C2"><v>8</v></c></row><row r="3">'+inlineCell('A3','Layout')+'</row></sheetData><mergeCells count="1"><mergeCell ref="A3:B3"/></mergeCells>');
+  const cfg={sheets:[{sheetId:'1',serviceRows:[3],blocks:[{header:1,first:2,last:2,classLabels:['Класс'],dateHeaders:[{column:3,date:'2026-11-02'}],complete:true,blankIsPresent:true,nIsAbsence:true}]}]};
+  assert.equal(attendanceFromWorkbook(layout.reader.read('source'),cfg,rangeRoster,{rosterId:'r'}).observations[0].complete,true);
+});
+
+test('range metadata is bounded and malformed or overlapping formula/merge ranges fail closed',t=>{
+  const formula=ref=>'<row r="1"><c r="A1"><f t="array"'+(ref===null?'':' ref="'+ref+'"')+'>1</f><v>1</v></c></row>';
+  const bodies=[...['A1:IV10000','B1:A1','A0:A1','A1:A10001','A1:XFD1','B1:B2',null].map(ref=>'<sheetData>'+formula(ref)+'</sheetData>'),
+    '<sheetData>'+formula('A1:A3')+'<row r="2"><c r="A2"><f t="dataTable" ref="A2:A4" r1="B1"/><v>1</v></c></row></sheetData>',
+    '<sheetData/><mergeCells><mergeCell ref="A1:IV10000"/></mergeCells>',
+    '<sheetData/><mergeCells><mergeCell ref="A1:B2"/><mergeCell ref="B2:C3"/></mergeCells>'];
+  for(const body of bodies){const f=rangedXlsx(t,body);assert.throws(()=>f.reader.read('source'),/XLSX_READ_FAILED/);}
+});
+
+test('phonetic annotations stay outside shared and inline cell values and identity matching',t=>{
+  const rich='<r><t>Synt</t></r><r><t>hetic</t></r><rPh sb="0" eb="9"><t> A</t></rPh><phoneticPr fontId="0"/>';
+  for(const mode of ['shared','inline']){
+    const name=mode==='shared'?'<c r="A2" t="s"><v>0</v></c>':'<c r="A2" t="inlineStr"><is>'+rich+'</is></c>';
+    const f=rangedXlsx(t,'<sheetData>'+dailyHeader+'<row r="2">'+name+inlineCell('B2','7 A')+'<c r="C2"><v>8</v></c></row></sheetData>',mode==='shared'?'<si>'+rich+'</si>':null);
+    const w=f.reader.read('source');assert.equal(w.sheets[0].rows[1].cells[0].value,'Synthetic');
+    const cfg={sheets:[{sheetId:'1',blocks:[{header:1,first:2,last:2,classLabels:['Класс'],dateHeaders:[{column:3,date:'2026-11-02'}],complete:true,blankIsPresent:true,nIsAbsence:true}]}]};
+    assert.equal(attendanceFromWorkbook(w,cfg,rangeRoster,{rosterId:'r'}).observations.length,0);
+    const actual={versionId:'r',entries:[{name:'Synthetic',class:'7 A',studentId:'actual'}]};
+    assert.equal(attendanceFromWorkbook(w,cfg,actual,{rosterId:'r'}).observations[0].studentId,'actual');
+    const before=f.writer.read('copy');f.writer.writeCells('copy',[{sheetId:'1',row:2,column:3,value:1}],before.version);
+    assert.deepEqual(f.writer.read('copy').sheets[0].rows[1].cells[0],before.sheets[0].rows[1].cells[0]);
+  }
+});

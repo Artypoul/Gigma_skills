@@ -5,7 +5,16 @@ The owner selected SQLite instead of PostgreSQL. Node.js 22.16+ uses its built-i
 FULL synchronous writes, bounded busy timeout and BEGIN IMMEDIATE transactions.
 There are no runtime npm dependencies or remote DB services.
 
-Run `npm ci --ignore-scripts && npm run check && npm test` in this directory.
+Tests require Python 3 for the real synthetic XLSX fixtures. Set the absolute
+interpreter path before running the checks from this directory:
+
+```bash
+export SCHOOL_MEALS_TEST_PYTHON="$(command -v python3)"
+npm ci --ignore-scripts && npm run check && npm test
+```
+
+On PowerShell, set `$env:SCHOOL_MEALS_TEST_PYTHON = (Get-Command python).Source`
+and run the same npm commands individually. No pip dependencies are required.
 The canonical attendance tests remain at ../skills/fill-meal-attendance/scripts/test-validator.cjs.
 
 The trusted local fixture provisioner registers school principals and immutable
@@ -103,3 +112,9 @@ Schema 5 binds canonical XLSX paths and file IDs to source/copy roles across
 host restarts. The legacy environment-only stdio startup now uses the same
 private database checks as the configured host. Large JSON reports can use
 ordered report parts, with capacity checked before external dispatch.
+
+Export plans also bind the period revision current when they are prepared.
+An intervening journal revision makes the plan stale before dispatch, including
+when it arrives during the provider read. A freshly prepared plan may still
+explicitly select a historical journal. Completed-operation retries retain their
+original receipt; unsettled operations retain their recovery path.

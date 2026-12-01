@@ -39,7 +39,10 @@ def xml(z, name):
 def text_runs(element):
     if element is None:
         return ""
-    return "".join(n.text or "" for n in element.iter(tag("t")))
+    # Phonetic rPh annotations contain t elements too, but are not cell text.
+    return "".join(n.text or "" for child in element
+                   for n in ([child] if child.tag == tag("t") else
+                             child.findall(tag("t")) if child.tag == tag("r") else []))
 
 def address(a):
     m = re.fullmatch(r"([A-Z]{1,3})([1-9]\d*)", a or "")
@@ -50,6 +53,25 @@ def address(a):
     row = int(m.group(2))
     require(row <= 10000 and column <= 256)
     return row, column
+
+def cell_range(reference):
+    require(isinstance(reference, str))
+    parts = reference.split(":")
+    require(len(parts) in (1, 2))
+    r1, c1 = address(parts[0])
+    r2, c2 = address(parts[-1])
+    require(r1 <= r2 and c1 <= c2 and (r2-r1+1)*(c2-c1+1) <= 100000)
+    return r1, c1, r2, c2
+
+def expand_ranges(ranges):
+    cells = {}
+    for (r1, c1, r2, c2), metadata in ranges:
+        require(len(cells) + (r2-r1+1)*(c2-c1+1) <= 100000)
+        for r in range(r1, r2+1):
+            for c in range(c1, c2+1):
+                require((r, c) not in cells)
+                cells[(r, c)] = metadata
+    return cells
 
 def parse_cell(c, shared):
     t = c.get("t", "n")
@@ -170,6 +192,7 @@ def read_book(path):
             tree = xml(z, file)
             require(tree.tag == tag("worksheet"))
             rows = {}
+            formula_ranges, merged_ranges = [], []
             row_count, col_count = 1, 1
             dimension = tree.find(tag("dimension"))
             if dimension is not None:
@@ -187,16 +210,34 @@ def read_book(path):
                     rr, cc = address(c.get("r"))
                     require(rr == n and cc not in vals)
                     vals[cc] = parse_cell(c, shared)
+                    f = c.find(tag("f"))
+                    if f is not None and f.get("t") in ("array", "dataTable"):
+                        ref = f.get("ref")
+                        bounds = cell_range(ref)
+                        require(bounds[:2] == (rr, cc))
+                        formula_ranges.append((bounds, {"kind": f.get("t"), "anchor": c.get("r"), "ref": ref}))
                     col_count = max(col_count, cc)
                 rows[n] = (rn.get("hidden") in ("1", "true"), rn.attrib, vals)
                 row_count = max(row_count, n)
+            for merges in tree.findall(tag("mergeCells")):
+                for item in merges.findall(tag("mergeCell")):
+                    ref = item.get("ref")
+                    bounds = cell_range(ref)
+                    merged_ranges.append((bounds, {"anchor": ref.split(":")[0], "ref": ref}))
+            for bounds, _ in formula_ranges + merged_ranges:
+                row_count, col_count = max(row_count, bounds[2]), max(col_count, bounds[3])
             total += row_count * col_count
             require(total <= 100000)
+            # Only array/data-table ranges imply formula ownership for cells
+            # without a local f. Shared ranges permit explicit literal overrides.
+            formulas, merges = expand_ranges(formula_ranges), expand_ranges(merged_ranges)
             grid = []
             for n in range(1, row_count + 1):
                 hidden, attrs, vals = rows.get(n, (False, {}, {}))
                 grid.append({"index": n, "hidden": hidden, "metadata": attrs, "cells": [
-                    {"column": c, **vals.get(c, {"value": None, "type": "blank", "formula": None, "style": None})}
+                    {"column": c, **vals.get(c, {"value": None, "type": "blank", "formula": None, "style": None}),
+                     **({"formulaRange": formulas[(n, c)]} if (n, c) in formulas else {}),
+                     **({"mergedRange": merges[(n, c)]} if (n, c) in merges else {})}
                     for c in range(1, col_count + 1)]})
             structures = {}
             for name in ("mergeCells", "sheetProtection", "cols", "conditionalFormatting", "dataValidations", "autoFilter", "sheetFormatPr"):
@@ -229,7 +270,9 @@ def write_copy(path, request):
         require(s is not None and type(r) is int and type(c) is int
                 and 1 <= r <= s["rowCount"] and 1 <= c <= s["columnCount"])
         k = (s["id"], r, c)
-        require(k not in seen and s["rows"][r-1]["cells"][c-1]["formula"] is None)
+        cell = s["rows"][r-1]["cells"][c-1]
+        require(k not in seen and cell["formula"] is None
+                and "formulaRange" not in cell and "mergedRange" not in cell)
         seen.add(k)
         require(value is None or type(value) is str and len(value.encode("utf-16-le")) // 2 <= 32767
                 or type(value) in (int, float) and math.isfinite(value))
@@ -248,21 +291,10 @@ def write_copy(path, request):
                         all(not a.startswith("{") or a.startswith("{" + REL + "}") or
                             a.startswith("{http://www.w3.org/XML/1998/namespace}")
                             for a in n.attrib) for n in root.iter()))
-            merged = root.find(tag("mergeCells"))
-            ranges = []
-            if merged is not None:
-                for item in merged.findall(tag("mergeCell")):
-                    parts = item.get("ref", "").split(":")
-                    require(len(parts) == 2)
-                    r1, c1 = address(parts[0])
-                    r2, c2 = address(parts[1])
-                    require(r1 <= r2 and c1 <= c2)
-                    ranges.append((r1,c1,r2,c2))
             data = root.find(tag("sheetData"))
             require(data is not None)
             for e in edits:
                 r, c, v = e["row"], e["column"], e["value"]
-                require(not any(r1 <= r <= r2 and c1 <= c <= c2 for r1,c1,r2,c2 in ranges))
                 rn = next((x for x in data.findall(tag("row")) if int(x.get("r")) == r), None)
                 if rn is None:
                     rn = ET.Element(tag("row"), {"r": str(r)})
