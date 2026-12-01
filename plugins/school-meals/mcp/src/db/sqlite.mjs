@@ -33,7 +33,11 @@ export function openDatabase(path) {
       if(v<=5){
         db.exec(readFileSync(new URL('./migrations/006_folder_catalog.sql',import.meta.url),'utf8'));
         db.exec('PRAGMA user_version=6');
-      }else if(v!==6)throw new Error('UNSUPPORTED_DATABASE_VERSION');
+      }
+      if(v<=6){
+        db.exec(readFileSync(new URL('./migrations/007_source_registration_order.sql',import.meta.url),'utf8'));
+        db.exec('PRAGMA user_version=7');
+      }else if(v!==7)throw new Error('UNSUPPORTED_DATABASE_VERSION');
     });
     return db;
   }catch(e){db.close();throw e;}

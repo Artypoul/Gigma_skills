@@ -506,3 +506,20 @@ test('export rejects ranged formula and merged semantics before staging any writ
   assert.equal(f.db.prepare('SELECT count(*) n FROM export_plans').get().n,0);
   assert.equal(f.db.prepare('SELECT count(*) n FROM export_operations').get().n,0);
 });
+
+test('uncommitted source snapshots cannot supersede newer registered lineage or newer approved exact scope',t=>{
+  const {db,actor,reg,roster,stage}=setup(t),op=actor('operator');
+  const stale=reg('roster',roster(),'physical-roster','first'),staged=stage(stale);
+  const latest=reg('roster',roster(),'physical-roster','second');
+  assert.throws(()=>op.prepare(stale),/STALE_SOURCE/);
+  assert.throws(()=>op.commit(staged),/STALE_SOURCE/);
+  const r=op.commit(stage(latest));assert.equal(r.status,'approved');
+  assert.equal(db.prepare('SELECT count(*) n FROM rosters').get().n,1);
+  const m=month(r),older=reg('month',m,'old-batch','1');
+  const newer=reg('month',{...m,control:{...m.control,value:2}},'new-batch','1');
+  const receipt=op.commit(stage(newer));assert.equal(receipt.status,'difference');
+  assert.throws(()=>op.prepare(older),/STALE_SOURCE/);
+  assert.equal(db.prepare('SELECT count(*) n FROM journals').get().n,1);
+  assert.equal(op.prepare(newer).versionId,receipt.versionId);
+  assert.equal(op.health().status,'ready');
+});

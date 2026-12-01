@@ -154,3 +154,14 @@ Trusted register-folder-roster registers a reviewed roster-candidate directly
 from an immutable scan, without adding a per-file host registration. The
 folder batch accepts explicitly reviewed per-file legends as needed. Corrupt
 and unsupported Excel exclusions are tied to the exact bounded file digest.
+
+Schema 7 adds immutable source registration order. Uncommitted older captures
+of the same source key and scope cannot replace a newer capture, and an older
+capture from another key cannot supersede a newer approved exact-scope
+revision. Previously committed receipts remain replayable; evidence decisions
+keep their existing verified-head contract. Registration order is not a
+claim about the date of the underlying document. Journal pages reuse one
+complete verified readback rather than rereading the entire grid twice.
+get_service_health reports scoped DB readiness. Bounded queued requests can
+be cancelled with notifications/cancelled before dispatch. Running synchronous
+work and durable in-flight effects are not forcibly cancelled.

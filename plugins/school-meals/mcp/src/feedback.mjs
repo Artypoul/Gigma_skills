@@ -5,6 +5,7 @@ const rules={
   APPROVAL_REQUIRED:['action_required','none',false,'REQUEST_INDEPENDENT_APPROVAL'],
   SEPARATE_APPROVER_REQUIRED:['action_required','none',false,'REQUEST_INDEPENDENT_APPROVAL'],
   STALE_PLAN:['stale','none',false,'PREPARE_NEW_IMPORT'],
+  STALE_SOURCE:['stale','none',false,'LIST_CURRENT_SOURCES_AND_PREPARE_NEW_IMPORT'],
   STALE_EVIDENCE_BASE:['stale','none',false,'SELECT_CURRENT_JOURNAL'],
   STALE_TARGET:['stale','none',false,'PREPARE_NEW_EXPORT'],
   STALE_JOURNAL:['stale','none',false,'PREPARE_NEW_EXPORT'],

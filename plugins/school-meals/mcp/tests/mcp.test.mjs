@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { openDatabase } from '../src/db/sqlite.mjs';
 import { SchoolMealsStore, provisionSchool, registerSyntheticSource } from '../src/store.mjs';
 import { createDispatcher, toolsFor } from '../src/server.mjs';
-import { boundedLines } from '../src/transport.mjs';
+import { boundedLines, serveBoundedRequests } from '../src/transport.mjs';
 import { Readable } from 'node:stream';
 const request=(id,method,params)=>({jsonrpc:'2.0',id,method,params});
 const init=request(1,'initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'test',version:'1'}});
@@ -95,4 +95,19 @@ test('byte framing rejects oversized or truncated input before dispatch and pres
   assert.deepEqual(await collect([bytes.subarray(0,1),bytes.subarray(1,5),bytes.subarray(5)],32),['Привет','{}']);
   await assert.rejects(collect([Buffer.alloc(10),Buffer.alloc(10)],16),/MCP_FRAME_TOO_LARGE/);
   await assert.rejects(collect([Buffer.from('{}')],16),/MCP_TRUNCATED_FRAME/);
+});
+
+test('queued MCP cancellation never executes a cancelled write; in-flight effect settles',async()=>{
+  let release,started;
+  const gate=new Promise(r=>release=r),entered=new Promise(r=>started=r);
+  const invoked=[],responses=[];
+  const requestLine=(id)=>JSON.stringify({jsonrpc:'2.0',id,method:'tools/call',params:{name:'commit_import'}})+'\n';
+  async function* input(){
+    yield Buffer.from(requestLine(1));await entered;
+    yield Buffer.from(requestLine(2)+JSON.stringify({jsonrpc:'2.0',method:'notifications/cancelled',params:{requestId:2}})+'\n'+JSON.stringify({jsonrpc:'2.0',method:'notifications/cancelled',params:{requestId:1}})+'\n');
+    // Let the reader consume all three frames while request 1 is active.
+    await new Promise(resolve=>setImmediate(resolve));release();
+  }
+  await serveBoundedRequests(input(),async msg=>{invoked.push(msg.id);if(msg.id===1){started();await gate;}return {jsonrpc:'2.0',id:msg.id,result:{status:'settled'}};},async r=>responses.push(r));
+  assert.deepEqual(invoked,[1]);assert.deepEqual(responses.map(r=>r.id),[1]);
 });

@@ -296,3 +296,10 @@ approve using the original roster flow. For differing attendance legends,
 register-folder-selection optionally accepts fileLegends [{fileId,legend}].
 Unreadable or oversized Excel files make inventory incomplete; excluded
 readable unsupported/corrupt files are bound to their actual digest.
+
+Use get_service_health for scoped schema/WAL/FK readiness. STALE_SOURCE means
+an uncommitted earlier capture is superseded; discover and prepare a current
+source rather than replaying obsolete input. Legacy committed receipts and
+historical reads remain valid. Queued cancellation prevents dispatch; a
+running transaction or copy write must settle or go through trusted recovery.
+Never infer cancellation of a write from a lost client response.
