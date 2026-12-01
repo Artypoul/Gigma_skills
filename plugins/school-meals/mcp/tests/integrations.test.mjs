@@ -212,7 +212,7 @@ function rangedXlsx(t,body,shared=null){
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const path=join(dir,'source.xlsx');
   const script=String.raw`import json,sys,zipfile
-data=json.load(sys.stdin)
+data=json.loads(sys.stdin.buffer.read().decode("utf-8"))
 ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 with zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_STORED) as z:
@@ -222,7 +222,9 @@ with zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_STORED) as z:
     z.writestr("xl/worksheets/sheet1.xml",'<worksheet xmlns="'+ns+'">'+data["body"]+'</worksheet>')
     if data["shared"] is not None: z.writestr("xl/sharedStrings.xml",'<sst xmlns="'+ns+'">'+data["shared"]+'</sst>')
 `;
-  assert.equal(spawnSync(python,['-c',script,path],{input:JSON.stringify({body,shared})}).status,0);
+  // Exercise UTF-8 fixture intake under a legacy Windows stream encoding on every OS.
+  const created=spawnSync(python,['-c',script,path],{input:JSON.stringify({body,shared}),encoding:'utf8',env:{...process.env,PYTHONIOENCODING:'cp1252'}});
+  assert.equal(created.status,0,created.error?.message||created.stderr||'XLSX fixture creation failed');
   const reader=new XlsxReader({syntheticOnly:true,allowedFiles:[{id:'source',path}],pythonExecutable:python});
   const copy=join(dir,'copy.xlsx');copyFileSync(path,copy);
   const writer=new XlsxCopyProvider({syntheticOnly:true,allowedCopies:[{id:'copy',path:copy}],forbiddenPaths:[path],pythonExecutable:python});
