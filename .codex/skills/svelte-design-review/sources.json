@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "snapshot_files": 134,
+  "snapshot_files": 375,
   "sources": [
     {
       "id": "impeccable",
@@ -23,7 +23,7 @@
       "repository": "mblode/agent-skills",
       "commit": "d548dde71e28e06857f555d3d4bbb6c1d0322869",
       "license": "MIT",
-      "file_count": 20,
+      "file_count": 154,
       "inventory": "references/upstream/ui-verification/inventory.json"
     },
     {
@@ -31,7 +31,7 @@
       "repository": "ItsAnhReal/ui-audit",
       "commit": "5af3a8af33ea4f91f76433665932a2fdd72317df",
       "license": "MIT",
-      "file_count": 5,
+      "file_count": 112,
       "inventory": "references/upstream/ui-audit/inventory.json"
     },
     {

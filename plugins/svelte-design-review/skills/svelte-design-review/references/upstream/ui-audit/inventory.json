@@ -3,14 +3,126 @@
   "commit": "5af3a8af33ea4f91f76433665932a2fdd72317df",
   "tree": "fb484e2022dd49bc4e593dbc4b097887dc337bcf",
   "license": "MIT",
-  "scope": "complete upstream skill directory and package docs/metadata; CLI runtime and tests remain upstream at pinned commit",
+  "scope": "Complete pinned repository tracked blobs, including binary assets, modes, source, tests and config. Archive only; SKILL.md renamed to UPSTREAM-SKILL.md.",
   "files": [
+    {
+      "path": ".claude/settings.json",
+      "destination": ".claude/settings.json",
+      "blob_sha": "4adb1376a4cad99b2b3e939d15182c006a18c27e",
+      "mode": "100644",
+      "bytes": 223
+    },
+    {
+      "path": ".github/dependabot.yml",
+      "destination": ".github/dependabot.yml",
+      "blob_sha": "abd2e5876f0a80b7354e564b69ce6b34a4dc024e",
+      "mode": "100644",
+      "bytes": 193
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/bug_report.yml",
+      "destination": ".github/ISSUE_TEMPLATE/bug_report.yml",
+      "blob_sha": "aea9492fc81d26034167113a8ed0a79f9d27c64c",
+      "mode": "100644",
+      "bytes": 1041
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/config.yml",
+      "destination": ".github/ISSUE_TEMPLATE/config.yml",
+      "blob_sha": "8cd4eaf5160bc4e34dd09f0832e0abeec634467a",
+      "mode": "100644",
+      "bytes": 214
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/false_positive.yml",
+      "destination": ".github/ISSUE_TEMPLATE/false_positive.yml",
+      "blob_sha": "905c4047bb1a058b72383f83900743de04d2b9c8",
+      "mode": "100644",
+      "bytes": 1477
+    },
+    {
+      "path": ".github/pull_request_template.md",
+      "destination": ".github/pull_request_template.md",
+      "blob_sha": "2ca44926f653ec2c0720fac8e03cb9d6f3863de5",
+      "mode": "100644",
+      "bytes": 365
+    },
+    {
+      "path": ".github/workflows/action.yml",
+      "destination": ".github/workflows/action.yml",
+      "blob_sha": "4b022ac846d3786ddea6315416d1f6f295bf9dbe",
+      "mode": "100644",
+      "bytes": 2339
+    },
+    {
+      "path": ".github/workflows/release.yml",
+      "destination": ".github/workflows/release.yml",
+      "blob_sha": "e41db1e1277162b0c631fc446ce44688c9826282",
+      "mode": "100644",
+      "bytes": 3273
+    },
+    {
+      "path": ".github/workflows/tests.yml",
+      "destination": ".github/workflows/tests.yml",
+      "blob_sha": "d31a3d5ed89d67c10152489f9eeb4e272d99739e",
+      "mode": "100644",
+      "bytes": 3278
+    },
+    {
+      "path": ".gitignore",
+      "destination": ".gitignore",
+      "blob_sha": "3d09f4cdbe6555f784c3831040f68f3b400916a2",
+      "mode": "100644",
+      "bytes": 129
+    },
+    {
+      "path": "action.yml",
+      "destination": "action.yml",
+      "blob_sha": "a7470d523c4330ba705cbf9164336a4782a8c8c2",
+      "mode": "100644",
+      "bytes": 9012
+    },
+    {
+      "path": "AGENTS.md",
+      "destination": "AGENTS.md",
+      "blob_sha": "09f5b9915a871e7af0be37fa034b871488758807",
+      "mode": "100644",
+      "bytes": 136
+    },
     {
       "path": "CHANGELOG.md",
       "destination": "CHANGELOG.md",
       "blob_sha": "8eb79726b10fc619e63984ecef4c5b2b05361bab",
       "mode": "100644",
       "bytes": 8197
+    },
+    {
+      "path": "CLAUDE.md",
+      "destination": "CLAUDE.md",
+      "blob_sha": "9ecb821e067f509d9a591e84f1a4a1758c0a870c",
+      "mode": "100644",
+      "bytes": 5121
+    },
+    {
+      "path": "CODE_OF_CONDUCT.md",
+      "destination": "CODE_OF_CONDUCT.md",
+      "blob_sha": "9d817d99be04dd4724ff767a93f1498f16174d31",
+      "mode": "100644",
+      "bytes": 510
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "destination": "CONTRIBUTING.md",
+      "blob_sha": "9057c400d5e5f692cd0a351419dcfb2787c23594",
+      "mode": "100644",
+      "bytes": 3344
+    },
+    {
+      "path": "docs/report-viewer.png",
+      "destination": "docs/report-viewer.png",
+      "blob_sha": "4ea0b747c34fb99feb5db6b43716ef70eff1e8ba",
+      "mode": "100644",
+      "bytes": 164758
     },
     {
       "path": "LICENSE",
@@ -20,13 +132,6 @@
       "bytes": 1067
     },
     {
-      "path": "README.md",
-      "destination": "README.md",
-      "blob_sha": "8ffae5ec110bf311ec94b8f2fe3d452d13c7b500",
-      "mode": "100644",
-      "bytes": 29054
-    },
-    {
       "path": "pyproject.toml",
       "destination": "pyproject.toml",
       "blob_sha": "5123b85f0a0b65255d7c35d1f598fcd66b4ef94e",
@@ -34,11 +139,655 @@
       "bytes": 2557
     },
     {
+      "path": "README.md",
+      "destination": "README.md",
+      "blob_sha": "8ffae5ec110bf311ec94b8f2fe3d452d13c7b500",
+      "mode": "100644",
+      "bytes": 29054
+    },
+    {
+      "path": "scripts/session-start.sh",
+      "destination": "scripts/session-start.sh",
+      "blob_sha": "31100eb7e02a4543e565011310abf96a2e0bac30",
+      "mode": "100755",
+      "bytes": 261
+    },
+    {
+      "path": "SECURITY.md",
+      "destination": "SECURITY.md",
+      "blob_sha": "0c1351f849b13c893e430e318e7398a23abb2688",
+      "mode": "100644",
+      "bytes": 1284
+    },
+    {
+      "path": "src/ui_audit/__init__.py",
+      "destination": "src/ui_audit/__init__.py",
+      "blob_sha": "68fe8ac8af256470a74c1400ecd516adb01ebb1f",
+      "mode": "100644",
+      "bytes": 311
+    },
+    {
+      "path": "src/ui_audit/__main__.py",
+      "destination": "src/ui_audit/__main__.py",
+      "blob_sha": "eb53e2f31b2f703ad32ef64b8a41faa3e7d18e08",
+      "mode": "100644",
+      "bytes": 48
+    },
+    {
+      "path": "src/ui_audit/audit.py",
+      "destination": "src/ui_audit/audit.py",
+      "blob_sha": "a577349fcff401ea688b17545a1ed76c41852267",
+      "mode": "100644",
+      "bytes": 32779
+    },
+    {
+      "path": "src/ui_audit/browser.py",
+      "destination": "src/ui_audit/browser.py",
+      "blob_sha": "e42a7d73da8c4b5deafcd798eb6b61e5c4d84421",
+      "mode": "100644",
+      "bytes": 14968
+    },
+    {
+      "path": "src/ui_audit/ci.py",
+      "destination": "src/ui_audit/ci.py",
+      "blob_sha": "be7d745269aad701e03e631abb900fb6adb2a2a9",
+      "mode": "100644",
+      "bytes": 28677
+    },
+    {
+      "path": "src/ui_audit/cli.py",
+      "destination": "src/ui_audit/cli.py",
+      "blob_sha": "4ea5ee2fb70fe028e52b07f32e93ebfe8314edf0",
+      "mode": "100644",
+      "bytes": 35109
+    },
+    {
+      "path": "src/ui_audit/config.py",
+      "destination": "src/ui_audit/config.py",
+      "blob_sha": "47d06e58638ad5ae495bdf957a79dafd9d26b6d3",
+      "mode": "100644",
+      "bytes": 10699
+    },
+    {
+      "path": "src/ui_audit/demo/dashboard.html",
+      "destination": "src/ui_audit/demo/dashboard.html",
+      "blob_sha": "1265c34d9431cda36b7574ef6969afee89023370",
+      "mode": "100644",
+      "bytes": 1594
+    },
+    {
+      "path": "src/ui_audit/demo/index.html",
+      "destination": "src/ui_audit/demo/index.html",
+      "blob_sha": "4a5edf1d2b137b2bde6db76f8c12faccbcdc1a3d",
+      "mode": "100644",
+      "bytes": 1559
+    },
+    {
+      "path": "src/ui_audit/demo/pricing.html",
+      "destination": "src/ui_audit/demo/pricing.html",
+      "blob_sha": "739a0eccb148e833e11019678f6e6ba6d7262f14",
+      "mode": "100644",
+      "bytes": 1119
+    },
+    {
+      "path": "src/ui_audit/demo/README.md",
+      "destination": "src/ui_audit/demo/README.md",
+      "blob_sha": "587ac37c3401d40e7299cb91cfe13c9a5e389c63",
+      "mode": "100644",
+      "bytes": 1805
+    },
+    {
+      "path": "src/ui_audit/demo/signup.html",
+      "destination": "src/ui_audit/demo/signup.html",
+      "blob_sha": "d5257fa2e878d799c2f59817cd2043d1dd1bee44",
+      "mode": "100644",
+      "bytes": 2950
+    },
+    {
+      "path": "src/ui_audit/demo/styles.css",
+      "destination": "src/ui_audit/demo/styles.css",
+      "blob_sha": "452e409749349a6e0fa276951c7a12a90d37a05a",
+      "mode": "100644",
+      "bytes": 3059
+    },
+    {
+      "path": "src/ui_audit/issues.py",
+      "destination": "src/ui_audit/issues.py",
+      "blob_sha": "e546fdb6f4cd08eb20d24a13425e8142725e7ae7",
+      "mode": "100644",
+      "bytes": 11593
+    },
+    {
+      "path": "src/ui_audit/mcp_server.py",
+      "destination": "src/ui_audit/mcp_server.py",
+      "blob_sha": "68efe4487b2f2fffe0da3d1c0df455e6a3c635d2",
+      "mode": "100644",
+      "bytes": 12860
+    },
+    {
+      "path": "src/ui_audit/probe.js",
+      "destination": "src/ui_audit/probe.js",
+      "blob_sha": "3e8c146a76b140530f7fce2cc866ce4c34da1792",
+      "mode": "100644",
+      "bytes": 60284
+    },
+    {
+      "path": "src/ui_audit/report.py",
+      "destination": "src/ui_audit/report.py",
+      "blob_sha": "b33d500d51ea2b1216f7c19fc8ec5be0d5a50b65",
+      "mode": "100644",
+      "bytes": 7271
+    },
+    {
+      "path": "src/ui_audit/routes.py",
+      "destination": "src/ui_audit/routes.py",
+      "blob_sha": "2ab782ce58af914882969675be7b5616eb555662",
+      "mode": "100644",
+      "bytes": 19134
+    },
+    {
+      "path": "src/ui_audit/runner.py",
+      "destination": "src/ui_audit/runner.py",
+      "blob_sha": "4c1d3870687d401cb740d06ad7230b1f450f8222",
+      "mode": "100644",
+      "bytes": 2417
+    },
+    {
+      "path": "src/ui_audit/semantic.py",
+      "destination": "src/ui_audit/semantic.py",
+      "blob_sha": "42c3c6bbe2de2d0051a1d59aceddcd202d490f14",
+      "mode": "100644",
+      "bytes": 7429
+    },
+    {
+      "path": "src/ui_audit/server.py",
+      "destination": "src/ui_audit/server.py",
+      "blob_sha": "edf5c87787de7a8f8079bd1bc2a0225eb6d2d220",
+      "mode": "100644",
+      "bytes": 45111
+    },
+    {
       "path": "src/ui_audit/skill/SKILL.md",
       "destination": "src/ui_audit/skill/UPSTREAM-SKILL.md",
       "blob_sha": "be5b6fa47cd5880a0ef12ec13ded1fe74e0bfcc0",
       "mode": "100644",
       "bytes": 5817
+    },
+    {
+      "path": "src/ui_audit/sources.py",
+      "destination": "src/ui_audit/sources.py",
+      "blob_sha": "c4c9136db2a84f03a4706df668971ee00067ddc9",
+      "mode": "100644",
+      "bytes": 9033
+    },
+    {
+      "path": "src/ui_audit/states.py",
+      "destination": "src/ui_audit/states.py",
+      "blob_sha": "e5ac6809ebdddd27379df3c30229cdf0a3b8b559",
+      "mode": "100644",
+      "bytes": 10425
+    },
+    {
+      "path": "src/ui_audit/summary.py",
+      "destination": "src/ui_audit/summary.py",
+      "blob_sha": "ba97132342004686899cc427d009fecee7219a1a",
+      "mode": "100644",
+      "bytes": 13615
+    },
+    {
+      "path": "src/ui_audit/ui/app.css",
+      "destination": "src/ui_audit/ui/app.css",
+      "blob_sha": "1f80767a342fe1cc88e486ba5beadf63ce4b4618",
+      "mode": "100644",
+      "bytes": 50241
+    },
+    {
+      "path": "src/ui_audit/ui/app.js",
+      "destination": "src/ui_audit/ui/app.js",
+      "blob_sha": "2dfc026a1af4c70fc23e111cf70ae265aa5c95ef",
+      "mode": "100644",
+      "bytes": 146177
+    },
+    {
+      "path": "src/ui_audit/ui/i18n.js",
+      "destination": "src/ui_audit/ui/i18n.js",
+      "blob_sha": "f908699902326f82fb0a560bc258c25222eeb034",
+      "mode": "100644",
+      "bytes": 56736
+    },
+    {
+      "path": "src/ui_audit/ui/index.html",
+      "destination": "src/ui_audit/ui/index.html",
+      "blob_sha": "882e77bf477ec17dc2bdac1821a71c2511b1485a",
+      "mode": "100644",
+      "bytes": 1125
+    },
+    {
+      "path": "src/ui_audit/verify.py",
+      "destination": "src/ui_audit/verify.py",
+      "blob_sha": "48f15eb0f0204cdd4ab1ccf9299eca86775228f5",
+      "mode": "100644",
+      "bytes": 8371
+    },
+    {
+      "path": "src/ui_audit/viewports.py",
+      "destination": "src/ui_audit/viewports.py",
+      "blob_sha": "3afbe323dda0e02eb5144b113e5b8ae2a417a9f3",
+      "mode": "100644",
+      "bytes": 5203
+    },
+    {
+      "path": "tests/agent_fixtures.py",
+      "destination": "tests/agent_fixtures.py",
+      "blob_sha": "7878144a5fad8337fbeacbbf59c2b9373966609e",
+      "mode": "100644",
+      "bytes": 3956
+    },
+    {
+      "path": "tests/cases/app-shell-scroller.html",
+      "destination": "tests/cases/app-shell-scroller.html",
+      "blob_sha": "2080caf49d8105fee03bfa9fc219341b22bc14f4",
+      "mode": "100644",
+      "bytes": 963
+    },
+    {
+      "path": "tests/cases/bottom-bar-covers-end.html",
+      "destination": "tests/cases/bottom-bar-covers-end.html",
+      "blob_sha": "7bc4f6a7c32049a0b280c561904df24f70ffc17a",
+      "mode": "100644",
+      "bytes": 643
+    },
+    {
+      "path": "tests/cases/centered-grid.html",
+      "destination": "tests/cases/centered-grid.html",
+      "blob_sha": "c73fa75e41968753ab4f20ebc193ae34d6635b95",
+      "mode": "100644",
+      "bytes": 798
+    },
+    {
+      "path": "tests/cases/consent/admin-reject.html",
+      "destination": "tests/cases/consent/admin-reject.html",
+      "blob_sha": "e0948186b85c374ee27b71fa0d903cfd8e188f60",
+      "mode": "100644",
+      "bytes": 775
+    },
+    {
+      "path": "tests/cases/consent/fixed-banner.html",
+      "destination": "tests/cases/consent/fixed-banner.html",
+      "blob_sha": "5fb7e1817b82cb26b62db127e45fd6af846f96d5",
+      "mode": "100644",
+      "bytes": 618
+    },
+    {
+      "path": "tests/cases/consent/german-dialog.html",
+      "destination": "tests/cases/consent/german-dialog.html",
+      "blob_sha": "374105f75764c41b17767729889c9b95d7203ee0",
+      "mode": "100644",
+      "bytes": 480
+    },
+    {
+      "path": "tests/cases/crowded-small-targets.html",
+      "destination": "tests/cases/crowded-small-targets.html",
+      "blob_sha": "397d9262759ffe9c3da5f7ec25d6cca4142a99bf",
+      "mode": "100644",
+      "bytes": 478
+    },
+    {
+      "path": "tests/cases/escaped-sr-only.html",
+      "destination": "tests/cases/escaped-sr-only.html",
+      "blob_sha": "b893ce169721e6d68be23afe3047f6c939cf7f32",
+      "mode": "100644",
+      "bytes": 855
+    },
+    {
+      "path": "tests/cases/fade-in-on-scroll.html",
+      "destination": "tests/cases/fade-in-on-scroll.html",
+      "blob_sha": "aef64f5f5a8efaf0380d2a7340803094629466e9",
+      "mode": "100644",
+      "bytes": 1024
+    },
+    {
+      "path": "tests/cases/field-adornment.html",
+      "destination": "tests/cases/field-adornment.html",
+      "blob_sha": "855b7879b81cf268c1de990a1c7f7ed2443cfa06",
+      "mode": "100644",
+      "bytes": 609
+    },
+    {
+      "path": "tests/cases/images.html",
+      "destination": "tests/cases/images.html",
+      "blob_sha": "dc4c35af88f89e1aebf2d54b7f078ad8656b4900",
+      "mode": "100644",
+      "bytes": 1573
+    },
+    {
+      "path": "tests/cases/leading-only-clip.html",
+      "destination": "tests/cases/leading-only-clip.html",
+      "blob_sha": "b5d708acca0964a1d1dd10f4a1a0d5887eee5bf6",
+      "mode": "100644",
+      "bytes": 384
+    },
+    {
+      "path": "tests/cases/never-click-destructive.html",
+      "destination": "tests/cases/never-click-destructive.html",
+      "blob_sha": "d871b8918481c9bfda642b81af98641a2c4c6179",
+      "mode": "100644",
+      "bytes": 2258
+    },
+    {
+      "path": "tests/cases/never-click-split-label.html",
+      "destination": "tests/cases/never-click-split-label.html",
+      "blob_sha": "77c9a22491e46b903217b9d2fbdc43a022c36c94",
+      "mode": "100644",
+      "bytes": 1646
+    },
+    {
+      "path": "tests/cases/no-viewport-meta.html",
+      "destination": "tests/cases/no-viewport-meta.html",
+      "blob_sha": "da132188e68193d78cfb20cf26d7afcf7c75b677",
+      "mode": "100644",
+      "bytes": 445
+    },
+    {
+      "path": "tests/cases/open-dropdown.html",
+      "destination": "tests/cases/open-dropdown.html",
+      "blob_sha": "c46cfa3337aa328e623b10c7c311e0686ddbe70b",
+      "mode": "100644",
+      "bytes": 996
+    },
+    {
+      "path": "tests/cases/overlapping-popups.html",
+      "destination": "tests/cases/overlapping-popups.html",
+      "blob_sha": "4e94c856cdb06710209214b93a95136b0e6abf5d",
+      "mode": "100644",
+      "bytes": 1143
+    },
+    {
+      "path": "tests/cases/pinned-bar.html",
+      "destination": "tests/cases/pinned-bar.html",
+      "blob_sha": "a373cdf3adb8a3eb53a0c13b2c591ddafac3bb38",
+      "mode": "100644",
+      "bytes": 617
+    },
+    {
+      "path": "tests/cases/pinned-bars-ok.html",
+      "destination": "tests/cases/pinned-bars-ok.html",
+      "blob_sha": "bd99e7ba8bb6de5bc0e7a1335a82697aa4d952cb",
+      "mode": "100644",
+      "bytes": 1477
+    },
+    {
+      "path": "tests/cases/README.md",
+      "destination": "tests/cases/README.md",
+      "blob_sha": "22392499f6c064de34df67f537fcfb599e560de3",
+      "mode": "100644",
+      "bytes": 780
+    },
+    {
+      "path": "tests/cases/real-clip.html",
+      "destination": "tests/cases/real-clip.html",
+      "blob_sha": "e7fe5c6cd088223fb5812d8900f3a1e1653a17cb",
+      "mode": "100644",
+      "bytes": 424
+    },
+    {
+      "path": "tests/cases/real-overlap.html",
+      "destination": "tests/cases/real-overlap.html",
+      "blob_sha": "db711e2c794aa94755bf5797f5b2922c1aaf6cb8",
+      "mode": "100644",
+      "bytes": 547
+    },
+    {
+      "path": "tests/cases/row-action.html",
+      "destination": "tests/cases/row-action.html",
+      "blob_sha": "2c953e0e6668212194a3488adce906c91069f8a0",
+      "mode": "100644",
+      "bytes": 555
+    },
+    {
+      "path": "tests/cases/scrolled-list.html",
+      "destination": "tests/cases/scrolled-list.html",
+      "blob_sha": "552ed88c93c6fe6f542b4346aadf93b6135b36b2",
+      "mode": "100644",
+      "bytes": 866
+    },
+    {
+      "path": "tests/cases/sliding-panels.html",
+      "destination": "tests/cases/sliding-panels.html",
+      "blob_sha": "92c29f2eba687c4cbad445fb06fc6ac539d80b7d",
+      "mode": "100644",
+      "bytes": 1135
+    },
+    {
+      "path": "tests/cases/small-field-text.html",
+      "destination": "tests/cases/small-field-text.html",
+      "blob_sha": "e8e13c2c58ada4214cf713e51b7ef25ae3055b31",
+      "mode": "100644",
+      "bytes": 871
+    },
+    {
+      "path": "tests/cases/spaced-small-targets.html",
+      "destination": "tests/cases/spaced-small-targets.html",
+      "blob_sha": "f3411677b82d716c46e831aaaa64bc4939cf6ae9",
+      "mode": "100644",
+      "bytes": 540
+    },
+    {
+      "path": "tests/cases/subpixel-target.html",
+      "destination": "tests/cases/subpixel-target.html",
+      "blob_sha": "71b5a7f5bbe16adb9dc2275fa25899b563ce92dc",
+      "mode": "100644",
+      "bytes": 606
+    },
+    {
+      "path": "tests/cases/tall-sticky-header.html",
+      "destination": "tests/cases/tall-sticky-header.html",
+      "blob_sha": "3ded655b5b6a63fe68576aa12d636896bccde74f",
+      "mode": "100644",
+      "bytes": 897
+    },
+    {
+      "path": "tests/cases/tiny-text.html",
+      "destination": "tests/cases/tiny-text.html",
+      "blob_sha": "709b5784aef7dfcccd7565ff2ed10548643b7d98",
+      "mode": "100644",
+      "bytes": 816
+    },
+    {
+      "path": "tests/cases/unsafe/state-controls.html",
+      "destination": "tests/cases/unsafe/state-controls.html",
+      "blob_sha": "c0a2c5f2f23f3080927233c2fbb16650304b881f",
+      "mode": "100644",
+      "bytes": 1025
+    },
+    {
+      "path": "tests/cases/wrapped-links.html",
+      "destination": "tests/cases/wrapped-links.html",
+      "blob_sha": "4bdb06eb7abfbc4e21c5b2c0f0036f14d38c0a97",
+      "mode": "100644",
+      "bytes": 426
+    },
+    {
+      "path": "tests/conftest.py",
+      "destination": "tests/conftest.py",
+      "blob_sha": "b4248fd073228579fd56eed80d76c73f6a86d842",
+      "mode": "100644",
+      "bytes": 1195
+    },
+    {
+      "path": "tests/test_agent_cli.py",
+      "destination": "tests/test_agent_cli.py",
+      "blob_sha": "76cf06c27db7e3fc69ba3b1ee8b1ba10e69bd4c0",
+      "mode": "100644",
+      "bytes": 1063
+    },
+    {
+      "path": "tests/test_app.py",
+      "destination": "tests/test_app.py",
+      "blob_sha": "5313da97b7e1d39a77b99c5d4674b32e4685d9e6",
+      "mode": "100644",
+      "bytes": 13411
+    },
+    {
+      "path": "tests/test_audit_situations.py",
+      "destination": "tests/test_audit_situations.py",
+      "blob_sha": "93af32d55bce4f8687063d1e9558adff410794b8",
+      "mode": "100644",
+      "bytes": 6481
+    },
+    {
+      "path": "tests/test_browser.py",
+      "destination": "tests/test_browser.py",
+      "blob_sha": "f54d2ac75f2b15a0141fe2273ad6f44d25e2ad39",
+      "mode": "100644",
+      "bytes": 2271
+    },
+    {
+      "path": "tests/test_browsers.py",
+      "destination": "tests/test_browsers.py",
+      "blob_sha": "37480682b2f9bb53b248fc85cb5c6cbadae46d83",
+      "mode": "100644",
+      "bytes": 8116
+    },
+    {
+      "path": "tests/test_cases.py",
+      "destination": "tests/test_cases.py",
+      "blob_sha": "47f18ddf257e37598a3895ad96c9597785c9d240",
+      "mode": "100644",
+      "bytes": 1491
+    },
+    {
+      "path": "tests/test_ci.py",
+      "destination": "tests/test_ci.py",
+      "blob_sha": "7d99d993fe67276216432a7ac24473dc11718c34",
+      "mode": "100644",
+      "bytes": 15264
+    },
+    {
+      "path": "tests/test_cli.py",
+      "destination": "tests/test_cli.py",
+      "blob_sha": "1ea120622d3921d0eb372d6e8ccd15ae655ddeef",
+      "mode": "100644",
+      "bytes": 13003
+    },
+    {
+      "path": "tests/test_config.py",
+      "destination": "tests/test_config.py",
+      "blob_sha": "e9ab4d8f1dd7316496316b64b0a769a6eb5128be",
+      "mode": "100644",
+      "bytes": 2707
+    },
+    {
+      "path": "tests/test_e2e.py",
+      "destination": "tests/test_e2e.py",
+      "blob_sha": "f2f4c16705d1d6ceb2e73437a4845ded2d0f454d",
+      "mode": "100644",
+      "bytes": 22352
+    },
+    {
+      "path": "tests/test_i18n.py",
+      "destination": "tests/test_i18n.py",
+      "blob_sha": "8f4b0767c0a3e8d23f04632e9539c4fe08a5c9e4",
+      "mode": "100644",
+      "bytes": 2603
+    },
+    {
+      "path": "tests/test_issues.py",
+      "destination": "tests/test_issues.py",
+      "blob_sha": "b8c3c966a8e2c1aaa295de3abfa6b547e9d34f2e",
+      "mode": "100644",
+      "bytes": 6421
+    },
+    {
+      "path": "tests/test_mcp.py",
+      "destination": "tests/test_mcp.py",
+      "blob_sha": "21dcede1243be95bd074d0c36debea610669c022",
+      "mode": "100644",
+      "bytes": 6128
+    },
+    {
+      "path": "tests/test_never_click.py",
+      "destination": "tests/test_never_click.py",
+      "blob_sha": "7f4bf3d3daf5e571a352db2e4e5a5a22ecb269a9",
+      "mode": "100644",
+      "bytes": 2160
+    },
+    {
+      "path": "tests/test_report.py",
+      "destination": "tests/test_report.py",
+      "blob_sha": "af2aba38ce3a1f87eb027d2ac7e5f344778ca7f2",
+      "mode": "100644",
+      "bytes": 3680
+    },
+    {
+      "path": "tests/test_routes.py",
+      "destination": "tests/test_routes.py",
+      "blob_sha": "0d23c2e492d3184afe267ad818dae1944dfd1ac4",
+      "mode": "100644",
+      "bytes": 12903
+    },
+    {
+      "path": "tests/test_semantic.py",
+      "destination": "tests/test_semantic.py",
+      "blob_sha": "fcdb75e904ba7e5852250fc9f39e6cbaf8da7dbb",
+      "mode": "100644",
+      "bytes": 1755
+    },
+    {
+      "path": "tests/test_server.py",
+      "destination": "tests/test_server.py",
+      "blob_sha": "ff636e9a80802d2762dfbeb97fcc2b442139f308",
+      "mode": "100644",
+      "bytes": 12331
+    },
+    {
+      "path": "tests/test_signatures.py",
+      "destination": "tests/test_signatures.py",
+      "blob_sha": "b0afc16258d269668a77effd3087c52d0060a920",
+      "mode": "100644",
+      "bytes": 3967
+    },
+    {
+      "path": "tests/test_sources.py",
+      "destination": "tests/test_sources.py",
+      "blob_sha": "26d9ef25cb9468a392dea3af3c48f57bfdfe0273",
+      "mode": "100644",
+      "bytes": 6549
+    },
+    {
+      "path": "tests/test_speed.py",
+      "destination": "tests/test_speed.py",
+      "blob_sha": "3050d3c04e5c1bb17580fc24f7f5bd4dffcd9a1d",
+      "mode": "100644",
+      "bytes": 6537
+    },
+    {
+      "path": "tests/test_state_safety.py",
+      "destination": "tests/test_state_safety.py",
+      "blob_sha": "ae978b0a1ccf409e6de1fd8e0f663b26a85058d2",
+      "mode": "100644",
+      "bytes": 1607
+    },
+    {
+      "path": "tests/test_summary.py",
+      "destination": "tests/test_summary.py",
+      "blob_sha": "81b47a886ad1cd69646b413dd9d5167f2a832249",
+      "mode": "100644",
+      "bytes": 5247
+    },
+    {
+      "path": "tests/test_verify.py",
+      "destination": "tests/test_verify.py",
+      "blob_sha": "35dc45a647da8a1d18bbf935e4d3cc72cc830337",
+      "mode": "100644",
+      "bytes": 5684
+    },
+    {
+      "path": "tests/test_viewports.py",
+      "destination": "tests/test_viewports.py",
+      "blob_sha": "b6e6bf701e1e4bda0c09afe9f22ce6a580acbe14",
+      "mode": "100644",
+      "bytes": 3481
     }
   ]
 }

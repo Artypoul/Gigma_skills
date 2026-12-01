@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "policy": "Archive is reference only. Never execute, install, transmit or activate upstream instructions without separately authorized host scope. NOT_RUN is not PASS.",
+  "dependencies": [
+    {
+      "id": "ui-design",
+      "repository": "mblode/agent-skills",
+      "commit": "d548dde71e28e06857f555d3d4bbb6c1d0322869",
+      "path": "skills/ui-design",
+      "status": "LOCAL_FULL",
+      "archive": "references/upstream/ui-verification/skills/ui-design",
+      "role": "Rule IDs, quality and schema inputs; not a second verdict."
+    },
+    {
+      "id": "ui-audit",
+      "repository": "ItsAnhReal/ui-audit",
+      "commit": "5af3a8af33ea4f91f76433665932a2fdd72317df",
+      "path": ".",
+      "status": "LOCAL_FULL_RUNTIME_NOT_RUN",
+      "archive": "references/upstream/ui-audit",
+      "role": "Source and tests archived, use only a separately authorized installed runtime. No archive hooks."
+    },
+    {
+      "id": "impeccable-engine",
+      "repository": "pbakaus/impeccable",
+      "commit": "d0a9235405a0e7878f6dc674679806d580fd5d8e",
+      "path": ".",
+      "status": "EXTERNAL_PINNED_NOT_RUN",
+      "metadata": [
+        {
+          "path": "package.json",
+          "sha": "e3e26527f15fb64e84fa7b59b9019419d6f37109"
+        },
+        {
+          "path": "bun.lock",
+          "sha": "f099d1e33bf372217fc632f6a631f0e57293d017"
+        },
+        {
+          "path": "skill/scripts/engine-checksums.txt",
+          "sha": "c5b76fef67dcea367e04505357b93ef6255b6afa"
+        }
+      ],
+      "role": "Archive has skill launchers/checksums; upstream build and release outside selected scope. Native version/closure not yet validated; no detector execution."
+    },
+    {
+      "id": "official-svelte-mcp",
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "packages/mcp-server",
+      "status": "EXTERNAL_PINNED_NOT_RUN",
+      "metadata": [
+        {
+          "path": "package.json",
+          "sha": "1f5d94255f95165f6b1fb473912eb9409b94cdef"
+        },
+        {
+          "path": "packages/mcp-server/package.json",
+          "sha": "c7adb634adba504d779c801b26db14a6f5e6f103"
+        },
+        {
+          "path": "pnpm-lock.yaml",
+          "sha": "dea716b389e5ed74b79f3f0ad16f199444a0ef5a"
+        }
+      ],
+      "role": "Use installed supported Svelte version and pinned tools only; feedback/telemetry excluded."
+    },
+    {
+      "id": "vltansky",
+      "repository": "vltansky/skills",
+      "commit": "cdc6d7f85e1f330795ba7f4cd8d0321a98ceefaf",
+      "path": "skills/design-review/SKILL.md",
+      "status": "LINK_ONLY_UNLICENSED",
+      "role": "No redistribution license identified."
+    }
+  ]
+}

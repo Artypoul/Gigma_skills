@@ -1,0 +1,2689 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "85c202586cf896bb284deb00bc1f23fe0d0b45a4",
+  "baseline_original_count": 134,
+  "expected_total": 375,
+  "sources": {
+    "impeccable": {
+      "repository": "pbakaus/impeccable",
+      "commit": "d0a9235405a0e7878f6dc674679806d580fd5d8e",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "LICENSE",
+          "destination": "LICENSE",
+          "blob_sha": "bb3f6d23b1f8025514a62a12b51b47d73e3c9aa9",
+          "mode": "100644",
+          "bytes": 10766
+        },
+        {
+          "path": "NOTICE.md",
+          "destination": "NOTICE.md",
+          "blob_sha": "03538a22d990f52223c976eba9d80dc1ff9e422f",
+          "mode": "100644",
+          "bytes": 1731
+        },
+        {
+          "path": "README.md",
+          "destination": "README.md",
+          "blob_sha": "3760be12392bfcd2d161d0f6635da62f25fce1a7",
+          "mode": "100644",
+          "bytes": 19954
+        },
+        {
+          "path": "README.npm.md",
+          "destination": "README.npm.md",
+          "blob_sha": "10b665824e79a09720afd17151362ee99a57e5c4",
+          "mode": "100644",
+          "bytes": 5446
+        },
+        {
+          "path": "skill/agents/impeccable-asset-producer.md",
+          "destination": "skill/agents/impeccable-asset-producer.md",
+          "blob_sha": "068707e85f8e15752933286d1f40e6fe4b2d2dda",
+          "mode": "100644",
+          "bytes": 8403
+        },
+        {
+          "path": "skill/agents/impeccable-documenter.md",
+          "destination": "skill/agents/impeccable-documenter.md",
+          "blob_sha": "2a15d08e7a870da76aad558919e4c98ecef5aebf",
+          "mode": "100644",
+          "bytes": 3678
+        },
+        {
+          "path": "skill/agents/impeccable-finish-reviewer.md",
+          "destination": "skill/agents/impeccable-finish-reviewer.md",
+          "blob_sha": "298a00e664b8bb980f5c846bbf6d6aa500ea05bf",
+          "mode": "100644",
+          "bytes": 16666
+        },
+        {
+          "path": "skill/agents/impeccable-manual-edit-applier.md",
+          "destination": "skill/agents/impeccable-manual-edit-applier.md",
+          "blob_sha": "0ae2cf0dc2a0d2db21dc6cdfb21f6c277941e23b",
+          "mode": "100644",
+          "bytes": 7496
+        },
+        {
+          "path": "skill/agents/impeccable-motion-reviewer.md",
+          "destination": "skill/agents/impeccable-motion-reviewer.md",
+          "blob_sha": "31fd54252794cea4c9c528f5305ba348d80dd86a",
+          "mode": "100644",
+          "bytes": 6533
+        },
+        {
+          "path": "skill/hermes-plugin/__init__.py",
+          "destination": "skill/hermes-plugin/__init__.py",
+          "blob_sha": "5bd168e06739cda9b7e70dcf7896aa7083a5fb7c",
+          "mode": "100644",
+          "bytes": 8252
+        },
+        {
+          "path": "skill/hermes-plugin/plugin.yaml",
+          "destination": "skill/hermes-plugin/plugin.yaml",
+          "blob_sha": "edd3e013b850d9c86ac77b1f3cfc0041e1701b35",
+          "mode": "100644",
+          "bytes": 624
+        },
+        {
+          "path": "skill/reference/adapt.md",
+          "destination": "skill/reference/adapt.md",
+          "blob_sha": "7704ebb5cdfa02205d2c869eda0d5491f5e5c6bc",
+          "mode": "100644",
+          "bytes": 11392
+        },
+        {
+          "path": "skill/reference/adapt.native.md",
+          "destination": "skill/reference/adapt.native.md",
+          "blob_sha": "f601c33dc26a28712a504ada0d3a786a260c877e",
+          "mode": "100644",
+          "bytes": 3927
+        },
+        {
+          "path": "skill/reference/android.md",
+          "destination": "skill/reference/android.md",
+          "blob_sha": "e0f1c175a9e3bc5eb5fa1568e6939d1b903a7bab",
+          "mode": "100644",
+          "bytes": 5005
+        },
+        {
+          "path": "skill/reference/animate.md",
+          "destination": "skill/reference/animate.md",
+          "blob_sha": "50a1a9e5d3035b5da9142be686a408a44d681fd9",
+          "mode": "100644",
+          "bytes": 8736
+        },
+        {
+          "path": "skill/reference/audit.md",
+          "destination": "skill/reference/audit.md",
+          "blob_sha": "e7e41c04b1c79f8e036fa6784ea2c3e358ed0968",
+          "mode": "100644",
+          "bytes": 11899
+        },
+        {
+          "path": "skill/reference/audit.native.md",
+          "destination": "skill/reference/audit.native.md",
+          "blob_sha": "c809050171542b7ef4eae7a4897d44bc3abebb50",
+          "mode": "100644",
+          "bytes": 8544
+        },
+        {
+          "path": "skill/reference/bolder.md",
+          "destination": "skill/reference/bolder.md",
+          "blob_sha": "e06aa32121b7de5b21c7bd83f3be1ec851ffa7a5",
+          "mode": "100644",
+          "bytes": 3457
+        },
+        {
+          "path": "skill/reference/clarify.md",
+          "destination": "skill/reference/clarify.md",
+          "blob_sha": "309a056793ff912ff7b412f797a5ecc643d36cc9",
+          "mode": "100644",
+          "bytes": 4607
+        },
+        {
+          "path": "skill/reference/colorize.md",
+          "destination": "skill/reference/colorize.md",
+          "blob_sha": "ba536574aa86bfb08cd47dc0a80313692800a53d",
+          "mode": "100644",
+          "bytes": 4554
+        },
+        {
+          "path": "skill/reference/component-review.md",
+          "destination": "skill/reference/component-review.md",
+          "blob_sha": "44962913269431a96fa9d2b5871c72193959ad3e",
+          "mode": "100644",
+          "bytes": 7864
+        },
+        {
+          "path": "skill/reference/craft-floor.md",
+          "destination": "skill/reference/craft-floor.md",
+          "blob_sha": "8bd6904894bf28a2ed8a8706f0827e0e67a2bd3a",
+          "mode": "100644",
+          "bytes": 7365
+        },
+        {
+          "path": "skill/reference/craft.md",
+          "destination": "skill/reference/craft.md",
+          "blob_sha": "dbbc9402c07cdab21f2b6eb69279b8435fecfd7f",
+          "mode": "100644",
+          "bytes": 555
+        },
+        {
+          "path": "skill/reference/critique-rubric.md",
+          "destination": "skill/reference/critique-rubric.md",
+          "blob_sha": "525c60a3ba8b3edbcbcf1fb0de1104eb8168d2cf",
+          "mode": "100644",
+          "bytes": 19937
+        },
+        {
+          "path": "skill/reference/critique.md",
+          "destination": "skill/reference/critique.md",
+          "blob_sha": "b98ff1d636c7ec5103b42ca84cde221f2a1b06cd",
+          "mode": "100644",
+          "bytes": 30495
+        },
+        {
+          "path": "skill/reference/delight.md",
+          "destination": "skill/reference/delight.md",
+          "blob_sha": "952af09711345b28fb54aa1d335eed6cf38f86a5",
+          "mode": "100644",
+          "bytes": 3733
+        },
+        {
+          "path": "skill/reference/distill.md",
+          "destination": "skill/reference/distill.md",
+          "blob_sha": "eebf326e7e8caec6d4c67712e5948fa5afbfb6fe",
+          "mode": "100644",
+          "bytes": 5586
+        },
+        {
+          "path": "skill/reference/doctor.md",
+          "destination": "skill/reference/doctor.md",
+          "blob_sha": "d01da454bb3f1166f51beb24d74496558202c63a",
+          "mode": "100644",
+          "bytes": 5983
+        },
+        {
+          "path": "skill/reference/document.md",
+          "destination": "skill/reference/document.md",
+          "blob_sha": "67d4ea889234ddf9b0a5db81a827fa8a17400316",
+          "mode": "100644",
+          "bytes": 28271
+        },
+        {
+          "path": "skill/reference/extract.md",
+          "destination": "skill/reference/extract.md",
+          "blob_sha": "c4d5a402f6291095b6a99082f3680bc11f72f318",
+          "mode": "100644",
+          "bytes": 3280
+        },
+        {
+          "path": "skill/reference/foundations.md",
+          "destination": "skill/reference/foundations.md",
+          "blob_sha": "a354b0f2107f5dd5abc105506904d8ccee6e37b2",
+          "mode": "100644",
+          "bytes": 7985
+        },
+        {
+          "path": "skill/reference/generate.md",
+          "destination": "skill/reference/generate.md",
+          "blob_sha": "514e86bcce6b3dd3ff1fa2448024a5516dbf8a4e",
+          "mode": "100644",
+          "bytes": 13259
+        },
+        {
+          "path": "skill/reference/harden.md",
+          "destination": "skill/reference/harden.md",
+          "blob_sha": "8447329bcfd37566f09385136a373a97d54b6e45",
+          "mode": "100644",
+          "bytes": 10765
+        },
+        {
+          "path": "skill/reference/hooks.md",
+          "destination": "skill/reference/hooks.md",
+          "blob_sha": "64143a8d62faf247d3b7679ae1413d207e5563f9",
+          "mode": "100644",
+          "bytes": 17606
+        },
+        {
+          "path": "skill/reference/init.md",
+          "destination": "skill/reference/init.md",
+          "blob_sha": "6ba7a265f2e2001da352dc1229a387689cf59575",
+          "mode": "100644",
+          "bytes": 12526
+        },
+        {
+          "path": "skill/reference/ios.md",
+          "destination": "skill/reference/ios.md",
+          "blob_sha": "bff06b2a3ccd029930be7df19794bb20aa02be26",
+          "mode": "100644",
+          "bytes": 4644
+        },
+        {
+          "path": "skill/reference/layout.md",
+          "destination": "skill/reference/layout.md",
+          "blob_sha": "4b9eadcb10bbcf3e4d8de84ebd0d86d90e804d4b",
+          "mode": "100644",
+          "bytes": 5161
+        },
+        {
+          "path": "skill/reference/live-setup.md",
+          "destination": "skill/reference/live-setup.md",
+          "blob_sha": "fdddc48c89872a2230dcfcafb891fd93e0ec0e99",
+          "mode": "100644",
+          "bytes": 8430
+        },
+        {
+          "path": "skill/reference/live.md",
+          "destination": "skill/reference/live.md",
+          "blob_sha": "d9d8fb06ea9bc6ce8c9218ad93d9d9722cc02d58",
+          "mode": "100644",
+          "bytes": 42340
+        },
+        {
+          "path": "skill/reference/mode-operate.md",
+          "destination": "skill/reference/mode-operate.md",
+          "blob_sha": "833775ba85f03bf65a4c1b23e39192f7653414e6",
+          "mode": "100644",
+          "bytes": 4716
+        },
+        {
+          "path": "skill/reference/mode-persuade.md",
+          "destination": "skill/reference/mode-persuade.md",
+          "blob_sha": "1d4299e507b666221ed569aaf10b5bbdf68c2985",
+          "mode": "100644",
+          "bytes": 3686
+        },
+        {
+          "path": "skill/reference/mode-read.md",
+          "destination": "skill/reference/mode-read.md",
+          "blob_sha": "b30c4c9139e3094bd35c60738decb6109326153f",
+          "mode": "100644",
+          "bytes": 4396
+        },
+        {
+          "path": "skill/reference/new-work-comp.md",
+          "destination": "skill/reference/new-work-comp.md",
+          "blob_sha": "ce1cc524233b013fee4a3e5bcc60ce0c328a5589",
+          "mode": "100644",
+          "bytes": 14640
+        },
+        {
+          "path": "skill/reference/new-work-world.md",
+          "destination": "skill/reference/new-work-world.md",
+          "blob_sha": "cff8b99e7ceb6a1fef8e0e2e6fbf85e835b1d96b",
+          "mode": "100644",
+          "bytes": 20356
+        },
+        {
+          "path": "skill/reference/new-work.md",
+          "destination": "skill/reference/new-work.md",
+          "blob_sha": "564b6d513320e3c46cf1747d82b602e17c1a15a9",
+          "mode": "100644",
+          "bytes": 35896
+        },
+        {
+          "path": "skill/reference/onboard.md",
+          "destination": "skill/reference/onboard.md",
+          "blob_sha": "bbf3444809d303917660e8642b65540b92eda03d",
+          "mode": "100644",
+          "bytes": 7983
+        },
+        {
+          "path": "skill/reference/operate.md",
+          "destination": "skill/reference/operate.md",
+          "blob_sha": "5e4666de08f63f55c832c7bb2511cc9ad8068744",
+          "mode": "100644",
+          "bytes": 5200
+        },
+        {
+          "path": "skill/reference/optimize.md",
+          "destination": "skill/reference/optimize.md",
+          "blob_sha": "4943b6a7ba12742b98fd1b35e221aa0d35820782",
+          "mode": "100644",
+          "bytes": 7594
+        },
+        {
+          "path": "skill/reference/overdrive.md",
+          "destination": "skill/reference/overdrive.md",
+          "blob_sha": "426fc8f2ab0216e30c46a56a59f68742e89b8fe1",
+          "mode": "100644",
+          "bytes": 9135
+        },
+        {
+          "path": "skill/reference/polish.md",
+          "destination": "skill/reference/polish.md",
+          "blob_sha": "74e8460aa521542bbfc2ee32398567d6dfbdc775",
+          "mode": "100644",
+          "bytes": 6677
+        },
+        {
+          "path": "skill/reference/quieter.md",
+          "destination": "skill/reference/quieter.md",
+          "blob_sha": "fa94e1c5cce2cde401065ea76a38e05932031712",
+          "mode": "100644",
+          "bytes": 4956
+        },
+        {
+          "path": "skill/reference/region-map.md",
+          "destination": "skill/reference/region-map.md",
+          "blob_sha": "de8c5c1f8d6c24593af38980deb4c3032571bd64",
+          "mode": "100644",
+          "bytes": 3310
+        },
+        {
+          "path": "skill/reference/routing.md",
+          "destination": "skill/reference/routing.md",
+          "blob_sha": "fb35adc46a200ce09f3efbfdc9ae87b3a5be123f",
+          "mode": "100644",
+          "bytes": 3319
+        },
+        {
+          "path": "skill/reference/shape.md",
+          "destination": "skill/reference/shape.md",
+          "blob_sha": "90a74ae813331cbce8fff6beb498ced77970fadf",
+          "mode": "100644",
+          "bytes": 3547
+        },
+        {
+          "path": "skill/reference/typeset.md",
+          "destination": "skill/reference/typeset.md",
+          "blob_sha": "ddd7d6d08f316008b7065e164b0da42bd32862c7",
+          "mode": "100644",
+          "bytes": 7035
+        },
+        {
+          "path": "skill/reference/visualize.md",
+          "destination": "skill/reference/visualize.md",
+          "blob_sha": "17f3466219d6ad2790fa6a4e33a0d095ac177388",
+          "mode": "100644",
+          "bytes": 14036
+        },
+        {
+          "path": "skill/scripts/command-metadata.json",
+          "destination": "skill/scripts/command-metadata.json",
+          "blob_sha": "4686bb6deea643493198bff1369bc2958b3909a7",
+          "mode": "100644",
+          "bytes": 8318
+        },
+        {
+          "path": "skill/scripts/data/font-index-failures.json",
+          "destination": "skill/scripts/data/font-index-failures.json",
+          "blob_sha": "1aca67220413ef163570c75405b444d7a27a32be",
+          "mode": "100644",
+          "bytes": 2437
+        },
+        {
+          "path": "skill/scripts/data/font-index.json",
+          "destination": "skill/scripts/data/font-index.json",
+          "blob_sha": "9d2029971df232a72ff6584d264c104490521742",
+          "mode": "100644",
+          "bytes": 1100013
+        },
+        {
+          "path": "skill/scripts/engine-checksums.txt",
+          "destination": "skill/scripts/engine-checksums.txt",
+          "blob_sha": "c5b76fef67dcea367e04505357b93ef6255b6afa",
+          "mode": "100644",
+          "bytes": 787
+        },
+        {
+          "path": "skill/scripts/impeccable",
+          "destination": "skill/scripts/impeccable",
+          "blob_sha": "16086b9047568fba26d45f02c123494b4c9a845e",
+          "mode": "100755",
+          "bytes": 14821
+        },
+        {
+          "path": "skill/scripts/impeccable.cmd",
+          "destination": "skill/scripts/impeccable.cmd",
+          "blob_sha": "622a52217e32f42d5ac79fb39ee15d054b1a357a",
+          "mode": "100644",
+          "bytes": 15701
+        },
+        {
+          "path": "skill/scripts/live-browser-dom.js",
+          "destination": "skill/scripts/live-browser-dom.js",
+          "blob_sha": "ef1ca8928111080ddb923da14c7827b7396a9e62",
+          "mode": "100644",
+          "bytes": 12283
+        },
+        {
+          "path": "skill/scripts/live-browser-ignores.js",
+          "destination": "skill/scripts/live-browser-ignores.js",
+          "blob_sha": "1a2912e57a3b2b10a0d961b5dfe568253133fe53",
+          "mode": "100644",
+          "bytes": 10423
+        },
+        {
+          "path": "skill/scripts/live-browser-session.js",
+          "destination": "skill/scripts/live-browser-session.js",
+          "blob_sha": "6871770720d3dd7a284c545e20b97b613635f36f",
+          "mode": "100644",
+          "bytes": 5838
+        },
+        {
+          "path": "skill/scripts/live-browser.js",
+          "destination": "skill/scripts/live-browser.js",
+          "blob_sha": "49e3b94b72a7e6ae4f13eef246eb25c8d62764c5",
+          "mode": "100644",
+          "bytes": 566850
+        },
+        {
+          "path": "skill/scripts/modern-screenshot.umd.js",
+          "destination": "skill/scripts/modern-screenshot.umd.js",
+          "blob_sha": "a9c5208f6b141d3bafdb8eb843d6fcbdcf23e370",
+          "mode": "100644",
+          "bytes": 29290
+        },
+        {
+          "path": "skill/scripts/VERSION",
+          "destination": "skill/scripts/VERSION",
+          "blob_sha": "50140e35363027a0d8ebad45bce7f8d4f3074582",
+          "mode": "100644",
+          "bytes": 7
+        },
+        {
+          "path": "skill/SKILL.src.md",
+          "destination": "skill/SKILL.src.md",
+          "blob_sha": "d05e013e7d57cd60bd99921f3b5814adfa1a301b",
+          "mode": "100644",
+          "bytes": 13745
+        }
+      ]
+    },
+    "uxui-audit": {
+      "repository": "GuidanceStudio/uxui-audit-skill",
+      "commit": "997ce6e1b288b4d556ed67b6cf9bb34f78f37087",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "DEVPLAN-ARCHIVE.md",
+          "destination": "DEVPLAN-ARCHIVE.md",
+          "blob_sha": "1ff6d94b86f9d4dda4d8d2775ffbc39b4ae2da29",
+          "mode": "100644",
+          "bytes": 1530
+        },
+        {
+          "path": "DEVPLAN.md",
+          "destination": "DEVPLAN.md",
+          "blob_sha": "36bde8e26a20ef85bf7e26360b0a28a14e1f3b20",
+          "mode": "100644",
+          "bytes": 18538
+        },
+        {
+          "path": "LICENSE",
+          "destination": "LICENSE",
+          "blob_sha": "a3432493f33924597df3471d78ab62d911749328",
+          "mode": "100644",
+          "bytes": 1072
+        },
+        {
+          "path": "README.md",
+          "destination": "README.md",
+          "blob_sha": "e6097fb143c628a4f14b581443a022b5d64ae8c3",
+          "mode": "100644",
+          "bytes": 6072
+        },
+        {
+          "path": "uxui-audit/capture.md",
+          "destination": "uxui-audit/capture.md",
+          "blob_sha": "9a538c5baf5023373a43b69ff346388145c2a95c",
+          "mode": "100644",
+          "bytes": 3073
+        },
+        {
+          "path": "uxui-audit/dimensions.md",
+          "destination": "uxui-audit/dimensions.md",
+          "blob_sha": "7307669c150fc824216495f893ecca541e747af6",
+          "mode": "100644",
+          "bytes": 18733
+        },
+        {
+          "path": "uxui-audit/regression-guards.md",
+          "destination": "uxui-audit/regression-guards.md",
+          "blob_sha": "c2a8e9a353b0f1c7e370f627a0cfb90686c8fdfa",
+          "mode": "100644",
+          "bytes": 3114
+        },
+        {
+          "path": "uxui-audit/report-template.md",
+          "destination": "uxui-audit/report-template.md",
+          "blob_sha": "a2748cedfd4a2e938831571c6d503c69eeabceea",
+          "mode": "100644",
+          "bytes": 3842
+        },
+        {
+          "path": "uxui-audit/scripts/capture.config.example.json",
+          "destination": "uxui-audit/scripts/capture.config.example.json",
+          "blob_sha": "f75c04eeec484f4fa991b6a34ab363f082daede1",
+          "mode": "100644",
+          "bytes": 523
+        },
+        {
+          "path": "uxui-audit/scripts/capture.mjs",
+          "destination": "uxui-audit/scripts/capture.mjs",
+          "blob_sha": "ccd948a379ee733598861294596c1213d5599c05",
+          "mode": "100644",
+          "bytes": 5820
+        },
+        {
+          "path": "uxui-audit/SKILL.md",
+          "destination": "uxui-audit/UPSTREAM-SKILL.md",
+          "blob_sha": "a35fe8dbe674ca36dfddf3859e0e9f4169a0523d",
+          "mode": "100644",
+          "bytes": 3684
+        },
+        {
+          "path": "uxui-audit/workflow.md",
+          "destination": "uxui-audit/workflow.md",
+          "blob_sha": "1b567d0c8ab194bd358816031818024c53d6393a",
+          "mode": "100644",
+          "bytes": 8965
+        }
+      ]
+    },
+    "ui-verification": {
+      "repository": "mblode/agent-skills",
+      "commit": "d548dde71e28e06857f555d3d4bbb6c1d0322869",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "LICENSE.md",
+          "destination": "LICENSE.md",
+          "blob_sha": "c5a1d56c6d623c72d077f8aab56b31d7dc371cbb",
+          "mode": "100644",
+          "bytes": 1070
+        },
+        {
+          "path": "README.md",
+          "destination": "README.md",
+          "blob_sha": "c02ccbd07528df0df8f4ff9f45df7ad6695e9057",
+          "mode": "100644",
+          "bytes": 6648
+        },
+        {
+          "path": "skills/ui-design/add-dark-mode.md",
+          "destination": "skills/ui-design/add-dark-mode.md",
+          "blob_sha": "336768f15c4f5524c1439d80994145911bff7c81",
+          "mode": "100644",
+          "bytes": 1069
+        },
+        {
+          "path": "skills/ui-design/canonicalize-tailwind.md",
+          "destination": "skills/ui-design/canonicalize-tailwind.md",
+          "blob_sha": "7abff6dae7a1e6392b5536b63a45f9189a6ef133",
+          "mode": "100644",
+          "bytes": 1605
+        },
+        {
+          "path": "skills/ui-design/componentize.md",
+          "destination": "skills/ui-design/componentize.md",
+          "blob_sha": "ec657417eafce145da4359370bf029a1b7c18e76",
+          "mode": "100644",
+          "bytes": 2441
+        },
+        {
+          "path": "skills/ui-design/dark-mode-image.md",
+          "destination": "skills/ui-design/dark-mode-image.md",
+          "blob_sha": "e97510eaa7e5c9229899d91f4b3b69425e5879cf",
+          "mode": "100644",
+          "bytes": 2636
+        },
+        {
+          "path": "skills/ui-design/design-guidelines.md",
+          "destination": "skills/ui-design/design-guidelines.md",
+          "blob_sha": "6ed6651d03647a73f99a2722a48a264c8e7c6e2d",
+          "mode": "100644",
+          "bytes": 8499
+        },
+        {
+          "path": "skills/ui-design/direction/aesthetic-direction.md",
+          "destination": "skills/ui-design/direction/aesthetic-direction.md",
+          "blob_sha": "e58cda8cc711ebdf5182436d46cacee4c50f8114",
+          "mode": "100644",
+          "bytes": 8501
+        },
+        {
+          "path": "skills/ui-design/direction/brand-kit-prompt.md",
+          "destination": "skills/ui-design/direction/brand-kit-prompt.md",
+          "blob_sha": "3c5357255bf4b3a881f46d80c69fe07214042cf2",
+          "mode": "100644",
+          "bytes": 9970
+        },
+        {
+          "path": "skills/ui-design/direction/cro.md",
+          "destination": "skills/ui-design/direction/cro.md",
+          "blob_sha": "7e910c95e520f725dc11bd1abd247debdb164c2f",
+          "mode": "100644",
+          "bytes": 5568
+        },
+        {
+          "path": "skills/ui-design/direction/design-in-code.md",
+          "destination": "skills/ui-design/direction/design-in-code.md",
+          "blob_sha": "193b69a6492afb389d0d2eee27a6aeff5cc49740",
+          "mode": "100644",
+          "bytes": 1001
+        },
+        {
+          "path": "skills/ui-design/direction/marketing-ui.md",
+          "destination": "skills/ui-design/direction/marketing-ui.md",
+          "blob_sha": "88b2c4870882fae853ddf293c88eaee94847db1e",
+          "mode": "100644",
+          "bytes": 7387
+        },
+        {
+          "path": "skills/ui-design/direction/modern.md",
+          "destination": "skills/ui-design/direction/modern.md",
+          "blob_sha": "622ecf04c7fce58a912cd7417b1e08d0582449f6",
+          "mode": "100644",
+          "bytes": 4077
+        },
+        {
+          "path": "skills/ui-design/direction/product-ui.md",
+          "destination": "skills/ui-design/direction/product-ui.md",
+          "blob_sha": "f6afdb4ced3353a69e6f8b8fdcd9942052fb4852",
+          "mode": "100644",
+          "bytes": 6038
+        },
+        {
+          "path": "skills/ui-design/direction/testing.md",
+          "destination": "skills/ui-design/direction/testing.md",
+          "blob_sha": "cf7d5177ffcbba91a205ac05869f6b5acf582e54",
+          "mode": "100644",
+          "bytes": 3646
+        },
+        {
+          "path": "skills/ui-design/evals/evals.json",
+          "destination": "skills/ui-design/evals/evals.json",
+          "blob_sha": "7a878e5b9655482f2c1dbf12d989298dcfa54901",
+          "mode": "100644",
+          "bytes": 5463
+        },
+        {
+          "path": "skills/ui-design/evals/files/dark/globals.css",
+          "destination": "skills/ui-design/evals/files/dark/globals.css",
+          "blob_sha": "9139afc84e3de83efd97b19025664bb5ee9f6810",
+          "mode": "100644",
+          "bytes": 1334
+        },
+        {
+          "path": "skills/ui-design/evals/files/dark/PricingCard.tsx",
+          "destination": "skills/ui-design/evals/files/dark/PricingCard.tsx",
+          "blob_sha": "a91a49fd7df9f2c48fb5051b32e1a082ee91d853",
+          "mode": "100644",
+          "bytes": 1515
+        },
+        {
+          "path": "skills/ui-design/evals/files/member-row/member.ts",
+          "destination": "skills/ui-design/evals/files/member-row/member.ts",
+          "blob_sha": "ac2f685def9558bb4d4a52601aa53d6db2c9e41a",
+          "mode": "100644",
+          "bytes": 1097
+        },
+        {
+          "path": "skills/ui-design/evals/files/member-row/MemberRow.tsx",
+          "destination": "skills/ui-design/evals/files/member-row/MemberRow.tsx",
+          "blob_sha": "66081c4f9fc165fa9600bc81a09d6f18a1e2af38",
+          "mode": "100644",
+          "bytes": 1759
+        },
+        {
+          "path": "skills/ui-design/evals/files/newsletter/NewsletterForm.tsx",
+          "destination": "skills/ui-design/evals/files/newsletter/NewsletterForm.tsx",
+          "blob_sha": "19432639bece73864f36a57295baefd575ddc8e0",
+          "mode": "100644",
+          "bytes": 2839
+        },
+        {
+          "path": "skills/ui-design/evals/files/settings/globals.css",
+          "destination": "skills/ui-design/evals/files/settings/globals.css",
+          "blob_sha": "217b1badfe1cd544ca4a27345e765e8004d7e2fc",
+          "mode": "100644",
+          "bytes": 675
+        },
+        {
+          "path": "skills/ui-design/evals/files/settings/SettingsPanel.tsx",
+          "destination": "skills/ui-design/evals/files/settings/SettingsPanel.tsx",
+          "blob_sha": "a6892e48d4d91b779518d7ab3bac7ca3632ebc4f",
+          "mode": "100644",
+          "bytes": 2183
+        },
+        {
+          "path": "skills/ui-design/evals/fixtures/clean-settings.tsx",
+          "destination": "skills/ui-design/evals/fixtures/clean-settings.tsx",
+          "blob_sha": "15e9474193029c4ff0f8fac60a57b98cc909829c",
+          "mode": "100644",
+          "bytes": 2303
+        },
+        {
+          "path": "skills/ui-design/evals/fixtures/delete-version-modal.tsx",
+          "destination": "skills/ui-design/evals/fixtures/delete-version-modal.tsx",
+          "blob_sha": "a08c02a3cce3078e66ddb233ac1ed928b4c7b278",
+          "mode": "100644",
+          "bytes": 834
+        },
+        {
+          "path": "skills/ui-design/evals/fixtures/invite-member-form.tsx",
+          "destination": "skills/ui-design/evals/fixtures/invite-member-form.tsx",
+          "blob_sha": "7845b9f0f230ee2106e42ce2233e0ddcfe56e550",
+          "mode": "100644",
+          "bytes": 1557
+        },
+        {
+          "path": "skills/ui-design/evals/fixtures/northwind-generated-landing.tsx",
+          "destination": "skills/ui-design/evals/fixtures/northwind-generated-landing.tsx",
+          "blob_sha": "d5332462d0bff84a29849353cc5a483a86465a1f",
+          "mode": "100644",
+          "bytes": 3128
+        },
+        {
+          "path": "skills/ui-design/evals/fixtures/pricing-page.tsx",
+          "destination": "skills/ui-design/evals/fixtures/pricing-page.tsx",
+          "blob_sha": "e298c458e7190809dae68ba6b8c896615c9a5e80",
+          "mode": "100644",
+          "bytes": 822
+        },
+        {
+          "path": "skills/ui-design/evals/fixtures/real-proof-landing.tsx",
+          "destination": "skills/ui-design/evals/fixtures/real-proof-landing.tsx",
+          "blob_sha": "b160bbfea47b00d0605c85dc92ee84b0a314c450",
+          "mode": "100644",
+          "bytes": 1855
+        },
+        {
+          "path": "skills/ui-design/evals/merge-routing.json",
+          "destination": "skills/ui-design/evals/merge-routing.json",
+          "blob_sha": "7c4bfb72f2f8f6c7a886da440d309955d9df4252",
+          "mode": "100644",
+          "bytes": 3752
+        },
+        {
+          "path": "skills/ui-design/evals/refine-ai-ui.json",
+          "destination": "skills/ui-design/evals/refine-ai-ui.json",
+          "blob_sha": "f3dd8632f29e670bd8a546ee44c46a7010ab6f26",
+          "mode": "100644",
+          "bytes": 4494
+        },
+        {
+          "path": "skills/ui-design/guidelines/assets-api.md",
+          "destination": "skills/ui-design/guidelines/assets-api.md",
+          "blob_sha": "55ec9292d845bcd000e270483f38129deb21fbe7",
+          "mode": "100644",
+          "bytes": 6789
+        },
+        {
+          "path": "skills/ui-design/guidelines/buttons.md",
+          "destination": "skills/ui-design/guidelines/buttons.md",
+          "blob_sha": "bb25d98835308b17b2d3aba938baca3db046a6d9",
+          "mode": "100644",
+          "bytes": 3401
+        },
+        {
+          "path": "skills/ui-design/guidelines/colors.md",
+          "destination": "skills/ui-design/guidelines/colors.md",
+          "blob_sha": "24a60a90b25b8c34ea7933dd36d0af7a601fe16e",
+          "mode": "100644",
+          "bytes": 2649
+        },
+        {
+          "path": "skills/ui-design/guidelines/components.md",
+          "destination": "skills/ui-design/guidelines/components.md",
+          "blob_sha": "5cfc0fe93db209d430d2eea3f93df2630c0ac64b",
+          "mode": "100644",
+          "bytes": 5585
+        },
+        {
+          "path": "skills/ui-design/guidelines/copywriting.md",
+          "destination": "skills/ui-design/guidelines/copywriting.md",
+          "blob_sha": "2123312eed7a1687852583dace535b5a969c243d",
+          "mode": "100644",
+          "bytes": 1251
+        },
+        {
+          "path": "skills/ui-design/guidelines/dark-mode.md",
+          "destination": "skills/ui-design/guidelines/dark-mode.md",
+          "blob_sha": "3bb696804154346a71cf2d34533a860116ce05d3",
+          "mode": "100644",
+          "bytes": 2521
+        },
+        {
+          "path": "skills/ui-design/guidelines/dashboards.md",
+          "destination": "skills/ui-design/guidelines/dashboards.md",
+          "blob_sha": "88335970af08bbfd587087e8b9b3aebefd277192",
+          "mode": "100644",
+          "bytes": 386
+        },
+        {
+          "path": "skills/ui-design/guidelines/font-recommendations.md",
+          "destination": "skills/ui-design/guidelines/font-recommendations.md",
+          "blob_sha": "71d61e115362e38a6db8b492c7b01ca76b3d8a4d",
+          "mode": "100644",
+          "bytes": 7277
+        },
+        {
+          "path": "skills/ui-design/guidelines/footers.md",
+          "destination": "skills/ui-design/guidelines/footers.md",
+          "blob_sha": "6e358bc5e434146221876b7ec1d8d889425bd798",
+          "mode": "100644",
+          "bytes": 429
+        },
+        {
+          "path": "skills/ui-design/guidelines/form-controls.md",
+          "destination": "skills/ui-design/guidelines/form-controls.md",
+          "blob_sha": "aea8dcfc386801d30e59bbe48c0c1ad1bb6755b7",
+          "mode": "100644",
+          "bytes": 7288
+        },
+        {
+          "path": "skills/ui-design/guidelines/general.md",
+          "destination": "skills/ui-design/guidelines/general.md",
+          "blob_sha": "502fd04d08d1c0bda22acde0c923f5bdc9b79407",
+          "mode": "100644",
+          "bytes": 5807
+        },
+        {
+          "path": "skills/ui-design/guidelines/heading-groups.md",
+          "destination": "skills/ui-design/guidelines/heading-groups.md",
+          "blob_sha": "0fd73201161a78cc7c8cfa16a5c6316ce7d699c9",
+          "mode": "100644",
+          "bytes": 1947
+        },
+        {
+          "path": "skills/ui-design/guidelines/icons.md",
+          "destination": "skills/ui-design/guidelines/icons.md",
+          "blob_sha": "8de25272a251ec02dbc987a635314a852a2aa781",
+          "mode": "100644",
+          "bytes": 2117
+        },
+        {
+          "path": "skills/ui-design/guidelines/images.md",
+          "destination": "skills/ui-design/guidelines/images.md",
+          "blob_sha": "48837598f764158ab13719d0114a3d5cad563a77",
+          "mode": "100644",
+          "bytes": 1006
+        },
+        {
+          "path": "skills/ui-design/guidelines/landing-pages.md",
+          "destination": "skills/ui-design/guidelines/landing-pages.md",
+          "blob_sha": "c31942286ff7e8b9702604510c42951ff2945f07",
+          "mode": "100644",
+          "bytes": 1286
+        },
+        {
+          "path": "skills/ui-design/guidelines/materials.md",
+          "destination": "skills/ui-design/guidelines/materials.md",
+          "blob_sha": "13c257aeaed782ec24d64dc85355e201a6c0fb92",
+          "mode": "100644",
+          "bytes": 2963
+        },
+        {
+          "path": "skills/ui-design/guidelines/navigation.md",
+          "destination": "skills/ui-design/guidelines/navigation.md",
+          "blob_sha": "26eaea6cef4e2ce77547c7345d8c2669e9950fa9",
+          "mode": "100644",
+          "bytes": 1297
+        },
+        {
+          "path": "skills/ui-design/guidelines/placeholder-content.md",
+          "destination": "skills/ui-design/guidelines/placeholder-content.md",
+          "blob_sha": "0283f02cf8bdd48ccc91bfe0388afccb846af511",
+          "mode": "100644",
+          "bytes": 2028
+        },
+        {
+          "path": "skills/ui-design/guidelines/pricing-cards.md",
+          "destination": "skills/ui-design/guidelines/pricing-cards.md",
+          "blob_sha": "ef925ec76466cafa99cce5212e1161f76cd980e6",
+          "mode": "100644",
+          "bytes": 1801
+        },
+        {
+          "path": "skills/ui-design/guidelines/prose-content.md",
+          "destination": "skills/ui-design/guidelines/prose-content.md",
+          "blob_sha": "8407a4078dda9708d75c697871171b90f09410d4",
+          "mode": "100644",
+          "bytes": 2021
+        },
+        {
+          "path": "skills/ui-design/guidelines/responsive-design.md",
+          "destination": "skills/ui-design/guidelines/responsive-design.md",
+          "blob_sha": "59c8c490b40f17f1a77a65734a04d37bf96be9c0",
+          "mode": "100644",
+          "bytes": 1692
+        },
+        {
+          "path": "skills/ui-design/guidelines/section-layout.md",
+          "destination": "skills/ui-design/guidelines/section-layout.md",
+          "blob_sha": "b113f788491bf121e458b8bfc7a93b5cb0c6a520",
+          "mode": "100644",
+          "bytes": 2617
+        },
+        {
+          "path": "skills/ui-design/guidelines/shadows.md",
+          "destination": "skills/ui-design/guidelines/shadows.md",
+          "blob_sha": "f397a77ac9d43a37d45a77a7cd4e8f2f4e9c3c11",
+          "mode": "100644",
+          "bytes": 1508
+        },
+        {
+          "path": "skills/ui-design/guidelines/surfaces.md",
+          "destination": "skills/ui-design/guidelines/surfaces.md",
+          "blob_sha": "30dc8bc4b75392f9d606fdb5c032a79f5285b3b1",
+          "mode": "100644",
+          "bytes": 3261
+        },
+        {
+          "path": "skills/ui-design/guidelines/tables.md",
+          "destination": "skills/ui-design/guidelines/tables.md",
+          "blob_sha": "fc4267936c38742c8588adc56b4bb7f8787356c8",
+          "mode": "100644",
+          "bytes": 1624
+        },
+        {
+          "path": "skills/ui-design/guidelines/team-sections.md",
+          "destination": "skills/ui-design/guidelines/team-sections.md",
+          "blob_sha": "abe133ffc92517d69a8475a584ba95005adc7311",
+          "mode": "100644",
+          "bytes": 376
+        },
+        {
+          "path": "skills/ui-design/guidelines/testimonials.md",
+          "destination": "skills/ui-design/guidelines/testimonials.md",
+          "blob_sha": "cbd7986d78cb057f4a2c9295e65a8b63c134860f",
+          "mode": "100644",
+          "bytes": 1186
+        },
+        {
+          "path": "skills/ui-design/guidelines/typography.md",
+          "destination": "skills/ui-design/guidelines/typography.md",
+          "blob_sha": "fd991c15897b92c208c9ed358a05a310048b1dfe",
+          "mode": "100644",
+          "bytes": 2864
+        },
+        {
+          "path": "skills/ui-design/ideas.md",
+          "destination": "skills/ui-design/ideas.md",
+          "blob_sha": "5898dc18bbd6272caab52af9b16c691768209c3f",
+          "mode": "100644",
+          "bytes": 4688
+        },
+        {
+          "path": "skills/ui-design/make-responsive.md",
+          "destination": "skills/ui-design/make-responsive.md",
+          "blob_sha": "536818656e4cde7037897f8972ee5af8816b973a",
+          "mode": "100644",
+          "bytes": 5010
+        },
+        {
+          "path": "skills/ui-design/markup-from-image.md",
+          "destination": "skills/ui-design/markup-from-image.md",
+          "blob_sha": "048aba9099b3d8f7b0687e04a6c7e09483aac12e",
+          "mode": "100644",
+          "bytes": 5420
+        },
+        {
+          "path": "skills/ui-design/references/break-catalog.md",
+          "destination": "skills/ui-design/references/break-catalog.md",
+          "blob_sha": "a2dabced83608389ca21d6f702e89c5b32259e83",
+          "mode": "100644",
+          "bytes": 10917
+        },
+        {
+          "path": "skills/ui-design/references/craft-checklist.md",
+          "destination": "skills/ui-design/references/craft-checklist.md",
+          "blob_sha": "3a5099b3435d25a7af030651ee39421e7ffbaf02",
+          "mode": "100644",
+          "bytes": 5498
+        },
+        {
+          "path": "skills/ui-design/references/defer-to-other-tools.md",
+          "destination": "skills/ui-design/references/defer-to-other-tools.md",
+          "blob_sha": "d21b698e38a8e899eeb78015f9c40df9ed680256",
+          "mode": "100644",
+          "bytes": 5595
+        },
+        {
+          "path": "skills/ui-design/references/design-system-extract.md",
+          "destination": "skills/ui-design/references/design-system-extract.md",
+          "blob_sha": "2a807dff56fdbbb15951744555f4df3309467694",
+          "mode": "100644",
+          "bytes": 5534
+        },
+        {
+          "path": "skills/ui-design/references/feature-playbooks.md",
+          "destination": "skills/ui-design/references/feature-playbooks.md",
+          "blob_sha": "219ec59e13a59519ef588874bf0f1ba5388f601d",
+          "mode": "100644",
+          "bytes": 11164
+        },
+        {
+          "path": "skills/ui-design/references/output-adapters.md",
+          "destination": "skills/ui-design/references/output-adapters.md",
+          "blob_sha": "6b3c5b5a9ea8e21782f9e2249a486b5d3fbdae85",
+          "mode": "100644",
+          "bytes": 19249
+        },
+        {
+          "path": "skills/ui-design/references/ship-readiness.md",
+          "destination": "skills/ui-design/references/ship-readiness.md",
+          "blob_sha": "aa4218f4243571ea9113de8fdbb810bbc6a9cc25",
+          "mode": "100644",
+          "bytes": 7573
+        },
+        {
+          "path": "skills/ui-design/references/states-coverage.md",
+          "destination": "skills/ui-design/references/states-coverage.md",
+          "blob_sha": "d0e377e93fc686dc61755853386efb20657ba6b8",
+          "mode": "100644",
+          "bytes": 5291
+        },
+        {
+          "path": "skills/ui-design/rules/_sections.md",
+          "destination": "skills/ui-design/rules/_sections.md",
+          "blob_sha": "ff2666b6d57ccb79ef563602951fdcd0d1d1edf5",
+          "mode": "100644",
+          "bytes": 7744
+        },
+        {
+          "path": "skills/ui-design/rules/_template.md",
+          "destination": "skills/ui-design/rules/_template.md",
+          "blob_sha": "6d0bef87bf6acc1d95cb486505a93fcdd650a4d3",
+          "mode": "100644",
+          "bytes": 5683
+        },
+        {
+          "path": "skills/ui-design/rules/a11y-color-only-meaning.md",
+          "destination": "skills/ui-design/rules/a11y-color-only-meaning.md",
+          "blob_sha": "629a50e1e53495cde2ced6fa3d5a3ccde3399389",
+          "mode": "100644",
+          "bytes": 1300
+        },
+        {
+          "path": "skills/ui-design/rules/a11y-data-table-semantics.md",
+          "destination": "skills/ui-design/rules/a11y-data-table-semantics.md",
+          "blob_sha": "edb96954bb39cca123f6483b573800ccba05070f",
+          "mode": "100644",
+          "bytes": 1526
+        },
+        {
+          "path": "skills/ui-design/rules/a11y-disabled-control-tooltip.md",
+          "destination": "skills/ui-design/rules/a11y-disabled-control-tooltip.md",
+          "blob_sha": "4109f928605e9097ee712da8cfe26c4dfaa116ed",
+          "mode": "100644",
+          "bytes": 1714
+        },
+        {
+          "path": "skills/ui-design/rules/a11y-icon-controls-labeled.md",
+          "destination": "skills/ui-design/rules/a11y-icon-controls-labeled.md",
+          "blob_sha": "0f80784a7150cdbd26e58e6bb031b2bd95d2998d",
+          "mode": "100644",
+          "bytes": 1150
+        },
+        {
+          "path": "skills/ui-design/rules/a11y-image-alt-text.md",
+          "destination": "skills/ui-design/rules/a11y-image-alt-text.md",
+          "blob_sha": "61e52966318e5d4c65f23e7c9148269679238ccf",
+          "mode": "100644",
+          "bytes": 1567
+        },
+        {
+          "path": "skills/ui-design/rules/a11y-media-captions.md",
+          "destination": "skills/ui-design/rules/a11y-media-captions.md",
+          "blob_sha": "59b427940ed02d3a82b88394e6017fc82b8e0e96",
+          "mode": "100644",
+          "bytes": 1284
+        },
+        {
+          "path": "skills/ui-design/rules/a11y-semantic-html-first.md",
+          "destination": "skills/ui-design/rules/a11y-semantic-html-first.md",
+          "blob_sha": "77442261cbb53868111047e78674520af478611a",
+          "mode": "100644",
+          "bytes": 1360
+        },
+        {
+          "path": "skills/ui-design/rules/a11y-skip-link-heading-order.md",
+          "destination": "skills/ui-design/rules/a11y-skip-link-heading-order.md",
+          "blob_sha": "7ced422114c60b3227df56cece897f857bb81cda",
+          "mode": "100644",
+          "bytes": 1305
+        },
+        {
+          "path": "skills/ui-design/rules/a11y-tooltip-no-interactive.md",
+          "destination": "skills/ui-design/rules/a11y-tooltip-no-interactive.md",
+          "blob_sha": "07db4229a7ba01821c74ad2a570c3a849674b345",
+          "mode": "100644",
+          "bytes": 1589
+        },
+        {
+          "path": "skills/ui-design/rules/async-no-error-boundary.md",
+          "destination": "skills/ui-design/rules/async-no-error-boundary.md",
+          "blob_sha": "308c82502a92b6307011c0969bc0b4c2bcc1156f",
+          "mode": "100644",
+          "bytes": 3966
+        },
+        {
+          "path": "skills/ui-design/rules/async-no-suspense-boundary.md",
+          "destination": "skills/ui-design/rules/async-no-suspense-boundary.md",
+          "blob_sha": "77550a28ee8dea2f5bf7ffa0375dffdfbb0fe856",
+          "mode": "100644",
+          "bytes": 3683
+        },
+        {
+          "path": "skills/ui-design/rules/async-optimistic-without-rollback.md",
+          "destination": "skills/ui-design/rules/async-optimistic-without-rollback.md",
+          "blob_sha": "0868005e6aab8f84bf04fa4aadc2c68829c72557",
+          "mode": "100644",
+          "bytes": 5159
+        },
+        {
+          "path": "skills/ui-design/rules/async-out-of-order-responses.md",
+          "destination": "skills/ui-design/rules/async-out-of-order-responses.md",
+          "blob_sha": "e711c1de99008ef49c4e4a64e6ebcfa7941817b5",
+          "mode": "100644",
+          "bytes": 4553
+        },
+        {
+          "path": "skills/ui-design/rules/dark-i18n-rtl-untested.md",
+          "destination": "skills/ui-design/rules/dark-i18n-rtl-untested.md",
+          "blob_sha": "d96ba967c81ddc5bf7e4be4404ffe6ba831ebc02",
+          "mode": "100644",
+          "bytes": 6270
+        },
+        {
+          "path": "skills/ui-design/rules/dark-i18n-untested.md",
+          "destination": "skills/ui-design/rules/dark-i18n-untested.md",
+          "blob_sha": "89f53bb8f418e07be6ba28559183d16217e0c53d",
+          "mode": "100644",
+          "bytes": 4272
+        },
+        {
+          "path": "skills/ui-design/rules/focus-broken-focus-trap.md",
+          "destination": "skills/ui-design/rules/focus-broken-focus-trap.md",
+          "blob_sha": "53f1d5950b7ef9eaba521a277fba2b7db5fb449b",
+          "mode": "100644",
+          "bytes": 4215
+        },
+        {
+          "path": "skills/ui-design/rules/focus-not-restored.md",
+          "destination": "skills/ui-design/rules/focus-not-restored.md",
+          "blob_sha": "8620da290e02207fc859e1382b02a5a1607d682a",
+          "mode": "100644",
+          "bytes": 4323
+        },
+        {
+          "path": "skills/ui-design/rules/focus-on-dynamic-content.md",
+          "destination": "skills/ui-design/rules/focus-on-dynamic-content.md",
+          "blob_sha": "e70ff648456752db57a5a92ce124526d06bf4993",
+          "mode": "100644",
+          "bytes": 4822
+        },
+        {
+          "path": "skills/ui-design/rules/forms-dont-block-paste-ime.md",
+          "destination": "skills/ui-design/rules/forms-dont-block-paste-ime.md",
+          "blob_sha": "f8ce723e029bb70a419323e96ccad7744a02e7c1",
+          "mode": "100644",
+          "bytes": 1117
+        },
+        {
+          "path": "skills/ui-design/rules/forms-error-association.md",
+          "destination": "skills/ui-design/rules/forms-error-association.md",
+          "blob_sha": "dcc0aadc8c1f754f08104c8aeb336c1fc4c4cc44",
+          "mode": "100644",
+          "bytes": 1428
+        },
+        {
+          "path": "skills/ui-design/rules/forms-inline-errors-first-focus.md",
+          "destination": "skills/ui-design/rules/forms-inline-errors-first-focus.md",
+          "blob_sha": "c0a14d5114943fe22daae5281a841de892f8fc6a",
+          "mode": "100644",
+          "bytes": 1248
+        },
+        {
+          "path": "skills/ui-design/rules/forms-input-affix-hit-target.md",
+          "destination": "skills/ui-design/rules/forms-input-affix-hit-target.md",
+          "blob_sha": "4b46ef2357ae4b2371d7afab1748b55cd6ee8e4b",
+          "mode": "100644",
+          "bytes": 1472
+        },
+        {
+          "path": "skills/ui-design/rules/forms-labels-and-autocomplete.md",
+          "destination": "skills/ui-design/rules/forms-labels-and-autocomplete.md",
+          "blob_sha": "fa17f7af09e024136f0734f8163163c9f27a31ee",
+          "mode": "100644",
+          "bytes": 1187
+        },
+        {
+          "path": "skills/ui-design/rules/forms-lost-data-on-error.md",
+          "destination": "skills/ui-design/rules/forms-lost-data-on-error.md",
+          "blob_sha": "f435d00b9698284df53db7d7079662a094c1621e",
+          "mode": "100644",
+          "bytes": 5281
+        },
+        {
+          "path": "skills/ui-design/rules/forms-mobile-input-font-size.md",
+          "destination": "skills/ui-design/rules/forms-mobile-input-font-size.md",
+          "blob_sha": "ce79664527b5d12adcde22f3139a2aa95855d6c9",
+          "mode": "100644",
+          "bytes": 1331
+        },
+        {
+          "path": "skills/ui-design/rules/forms-no-disable-while-submitting.md",
+          "destination": "skills/ui-design/rules/forms-no-disable-while-submitting.md",
+          "blob_sha": "7c4c1321e04be7294cca65e3713a2e33fea9dcb0",
+          "mode": "100644",
+          "bytes": 4931
+        },
+        {
+          "path": "skills/ui-design/rules/forms-use-form-status-misuse.md",
+          "destination": "skills/ui-design/rules/forms-use-form-status-misuse.md",
+          "blob_sha": "75334462091c49b68d48eec968daa1eb4beecc4c",
+          "mode": "100644",
+          "bytes": 4407
+        },
+        {
+          "path": "skills/ui-design/rules/interaction-focus-visible.md",
+          "destination": "skills/ui-design/rules/interaction-focus-visible.md",
+          "blob_sha": "31da9d1eedec7f61e4e9e91c3b83e4911a7b2626",
+          "mode": "100644",
+          "bytes": 1423
+        },
+        {
+          "path": "skills/ui-design/rules/interaction-keyboard-operable.md",
+          "destination": "skills/ui-design/rules/interaction-keyboard-operable.md",
+          "blob_sha": "919328dfb77cfbe2b024dbb72845e88d728d8f2c",
+          "mode": "100644",
+          "bytes": 1531
+        },
+        {
+          "path": "skills/ui-design/rules/interaction-target-size.md",
+          "destination": "skills/ui-design/rules/interaction-target-size.md",
+          "blob_sha": "2d6ab45b4849bd43c2117982508cc3016d3dcf06",
+          "mode": "100644",
+          "bytes": 1482
+        },
+        {
+          "path": "skills/ui-design/rules/layout-long-content-safety.md",
+          "destination": "skills/ui-design/rules/layout-long-content-safety.md",
+          "blob_sha": "f8e076d4cb403e1f0c7165dca45783bc6ac59854",
+          "mode": "100644",
+          "bytes": 1696
+        },
+        {
+          "path": "skills/ui-design/rules/microcopy-leaked-error-message.md",
+          "destination": "skills/ui-design/rules/microcopy-leaked-error-message.md",
+          "blob_sha": "df53254cdfb61404c9c3bc4e082023a03470f297",
+          "mode": "100644",
+          "bytes": 6794
+        },
+        {
+          "path": "skills/ui-design/rules/microcopy-vague-error.md",
+          "destination": "skills/ui-design/rules/microcopy-vague-error.md",
+          "blob_sha": "9487470df05d29fe41c50e920ac72bd9f0c0d5fb",
+          "mode": "100644",
+          "bytes": 5244
+        },
+        {
+          "path": "skills/ui-design/rules/mobile-hover-only-affordance.md",
+          "destination": "skills/ui-design/rules/mobile-hover-only-affordance.md",
+          "blob_sha": "a4fadfc4772f0213dcbba23d09a516f9a0e39795",
+          "mode": "100644",
+          "bytes": 4839
+        },
+        {
+          "path": "skills/ui-design/rules/mobile-viewport-scaling.md",
+          "destination": "skills/ui-design/rules/mobile-viewport-scaling.md",
+          "blob_sha": "c120ff49e76e8a130d5810957920bbfa32c1d239",
+          "mode": "100644",
+          "bytes": 4677
+        },
+        {
+          "path": "skills/ui-design/rules/nav-live-region-feedback.md",
+          "destination": "skills/ui-design/rules/nav-live-region-feedback.md",
+          "blob_sha": "04cbd0e4da9ef5297a506df6f5af540ccc32252b",
+          "mode": "100644",
+          "bytes": 1266
+        },
+        {
+          "path": "skills/ui-design/rules/nav-semantic-links.md",
+          "destination": "skills/ui-design/rules/nav-semantic-links.md",
+          "blob_sha": "23d0be6360afec1f93d98b91b0a6db30ad880728",
+          "mode": "100644",
+          "bytes": 3418
+        },
+        {
+          "path": "skills/ui-design/rules/perf-image-dimensions-and-priority.md",
+          "destination": "skills/ui-design/rules/perf-image-dimensions-and-priority.md",
+          "blob_sha": "088230c44abcfc444cc2a458a1c55ff353c018c6",
+          "mode": "100644",
+          "bytes": 1305
+        },
+        {
+          "path": "skills/ui-design/rules/perf-virtualize-large-lists.md",
+          "destination": "skills/ui-design/rules/perf-virtualize-large-lists.md",
+          "blob_sha": "c2d480a6bd9f2d3afc113f5bd337f580cc6e35a8",
+          "mode": "100644",
+          "bytes": 1091
+        },
+        {
+          "path": "skills/ui-design/rules/slop-affordance-mismatch.md",
+          "destination": "skills/ui-design/rules/slop-affordance-mismatch.md",
+          "blob_sha": "657b9224e37c5854845fd068ca7d149fa8e1105a",
+          "mode": "100644",
+          "bytes": 5049
+        },
+        {
+          "path": "skills/ui-design/rules/slop-decoration-no-role.md",
+          "destination": "skills/ui-design/rules/slop-decoration-no-role.md",
+          "blob_sha": "f954a23529cdba4e450fe139926e733cf35bc549",
+          "mode": "100644",
+          "bytes": 5939
+        },
+        {
+          "path": "skills/ui-design/rules/slop-decorative-ordinals.md",
+          "destination": "skills/ui-design/rules/slop-decorative-ordinals.md",
+          "blob_sha": "7841cd4de5d36d893e843f6dd9353178687babfe",
+          "mode": "100644",
+          "bytes": 2461
+        },
+        {
+          "path": "skills/ui-design/rules/slop-emoji-in-copy.md",
+          "destination": "skills/ui-design/rules/slop-emoji-in-copy.md",
+          "blob_sha": "e9b9b7fe73228eeb6859b4052586959580a6621a",
+          "mode": "100644",
+          "bytes": 2379
+        },
+        {
+          "path": "skills/ui-design/rules/slop-external-arrow-internal-link.md",
+          "destination": "skills/ui-design/rules/slop-external-arrow-internal-link.md",
+          "blob_sha": "d92e1761e753826e4b53bfacfd13b9d8dd1e95d2",
+          "mode": "100644",
+          "bytes": 2570
+        },
+        {
+          "path": "skills/ui-design/rules/slop-eyebrow-overuse.md",
+          "destination": "skills/ui-design/rules/slop-eyebrow-overuse.md",
+          "blob_sha": "90997b0b5e5a5169cb672a2c85cecc1b1a4e9b30",
+          "mode": "100644",
+          "bytes": 2970
+        },
+        {
+          "path": "skills/ui-design/rules/slop-fact-padding.md",
+          "destination": "skills/ui-design/rules/slop-fact-padding.md",
+          "blob_sha": "13041801889f9754e87016dde63b2ec62be33bed",
+          "mode": "100644",
+          "bytes": 3764
+        },
+        {
+          "path": "skills/ui-design/rules/slop-faux-product-chrome.md",
+          "destination": "skills/ui-design/rules/slop-faux-product-chrome.md",
+          "blob_sha": "f39c3e1bd94e336803febd419f2341ac1b5f09fb",
+          "mode": "100644",
+          "bytes": 5835
+        },
+        {
+          "path": "skills/ui-design/rules/slop-invented-behaviour.md",
+          "destination": "skills/ui-design/rules/slop-invented-behaviour.md",
+          "blob_sha": "da15f94c9ee6421a8472d880b18d43502eecc9f3",
+          "mode": "100644",
+          "bytes": 4648
+        },
+        {
+          "path": "skills/ui-design/rules/slop-italic-accent-word.md",
+          "destination": "skills/ui-design/rules/slop-italic-accent-word.md",
+          "blob_sha": "6f3c71074dfd30cc52d9945206473113524dff92",
+          "mode": "100644",
+          "bytes": 1691
+        },
+        {
+          "path": "skills/ui-design/rules/slop-left-accent-border.md",
+          "destination": "skills/ui-design/rules/slop-left-accent-border.md",
+          "blob_sha": "5de60002091d79636ec74c79d419dfa5c24e6b73",
+          "mode": "100644",
+          "bytes": 1983
+        },
+        {
+          "path": "skills/ui-design/rules/slop-mono-overuse.md",
+          "destination": "skills/ui-design/rules/slop-mono-overuse.md",
+          "blob_sha": "f764fb3d4a58a94c200d4cb466319dee21d86d9f",
+          "mode": "100644",
+          "bytes": 1929
+        },
+        {
+          "path": "skills/ui-design/rules/slop-near-duplicate-scale.md",
+          "destination": "skills/ui-design/rules/slop-near-duplicate-scale.md",
+          "blob_sha": "97a102cc42c1d44251ff7d99ac2841fa8b67003b",
+          "mode": "100644",
+          "bytes": 4945
+        },
+        {
+          "path": "skills/ui-design/rules/slop-opacity-ladder.md",
+          "destination": "skills/ui-design/rules/slop-opacity-ladder.md",
+          "blob_sha": "dc90a290c2935d9f2423a242b376b85e3b1eac5b",
+          "mode": "100644",
+          "bytes": 1803
+        },
+        {
+          "path": "skills/ui-design/rules/slop-pulse-dot.md",
+          "destination": "skills/ui-design/rules/slop-pulse-dot.md",
+          "blob_sha": "fdde65c50cbace816b8cdccce8ddb7acb736d237",
+          "mode": "100644",
+          "bytes": 1962
+        },
+        {
+          "path": "skills/ui-design/rules/slop-slogan-headings.md",
+          "destination": "skills/ui-design/rules/slop-slogan-headings.md",
+          "blob_sha": "18d196cbf9c5b377653e36e36cd3c11abdd02c74",
+          "mode": "100644",
+          "bytes": 2899
+        },
+        {
+          "path": "skills/ui-design/rules/slop-token-drift.md",
+          "destination": "skills/ui-design/rules/slop-token-drift.md",
+          "blob_sha": "3624021fb3a2bf0b51d7c6ef37677c3e38596206",
+          "mode": "100644",
+          "bytes": 4845
+        },
+        {
+          "path": "skills/ui-design/rules/slop-trending-display-serif.md",
+          "destination": "skills/ui-design/rules/slop-trending-display-serif.md",
+          "blob_sha": "92f53ceb29500a3eebb094102c55cbfba3b37941",
+          "mode": "100644",
+          "bytes": 2086
+        },
+        {
+          "path": "skills/ui-design/rules/slop-unverifiable-proof.md",
+          "destination": "skills/ui-design/rules/slop-unverifiable-proof.md",
+          "blob_sha": "1835b7eaf8367e82a99fb57f6eb3d254f323f3e2",
+          "mode": "100644",
+          "bytes": 5716
+        },
+        {
+          "path": "skills/ui-design/rules/states-layout-shift.md",
+          "destination": "skills/ui-design/rules/states-layout-shift.md",
+          "blob_sha": "4aae19d42840a6fbf13dcc7840c918296de40061",
+          "mode": "100644",
+          "bytes": 6107
+        },
+        {
+          "path": "skills/ui-design/rules/states-no-empty-state.md",
+          "destination": "skills/ui-design/rules/states-no-empty-state.md",
+          "blob_sha": "a0e89f49b3577f2a27b6d6ba46e8fba61198d244",
+          "mode": "100644",
+          "bytes": 4231
+        },
+        {
+          "path": "skills/ui-design/rules/states-no-error-state.md",
+          "destination": "skills/ui-design/rules/states-no-error-state.md",
+          "blob_sha": "805d486a8661bc6262bae69970bab5765861c9c6",
+          "mode": "100644",
+          "bytes": 4698
+        },
+        {
+          "path": "skills/ui-design/rules/type-hover-weight-shift.md",
+          "destination": "skills/ui-design/rules/type-hover-weight-shift.md",
+          "blob_sha": "21ff493427acf8de8c7bac83ccc67acb31640036",
+          "mode": "100644",
+          "bytes": 1365
+        },
+        {
+          "path": "skills/ui-design/rules/type-readable-scale.md",
+          "destination": "skills/ui-design/rules/type-readable-scale.md",
+          "blob_sha": "0237467860da200b96865901862d24be6b2f6bc2",
+          "mode": "100644",
+          "bytes": 1126
+        },
+        {
+          "path": "skills/ui-design/SKILL.md",
+          "destination": "skills/ui-design/UPSTREAM-SKILL.md",
+          "blob_sha": "c4cc2b1a344ab50e11b2987fcfc0473d7ba06cc4",
+          "mode": "100644",
+          "bytes": 25905
+        },
+        {
+          "path": "skills/ui-verification/evals/evals.json",
+          "destination": "skills/ui-verification/evals/evals.json",
+          "blob_sha": "55337f16a3c168d2413c5bb79c4c4e2facc2b35a",
+          "mode": "100644",
+          "bytes": 8221
+        },
+        {
+          "path": "skills/ui-verification/evals/files/billing.html",
+          "destination": "skills/ui-verification/evals/files/billing.html",
+          "blob_sha": "c7d3441503d05d696c763c2140bd7f4a418f27e2",
+          "mode": "100644",
+          "bytes": 363
+        },
+        {
+          "path": "skills/ui-verification/evals/files/onboarding.html",
+          "destination": "skills/ui-verification/evals/files/onboarding.html",
+          "blob_sha": "d9ba99aeb7cb18e1faa434a9b1e575d3ea398fcc",
+          "mode": "100644",
+          "bytes": 726
+        },
+        {
+          "path": "skills/ui-verification/probes/axe-scan.md",
+          "destination": "skills/ui-verification/probes/axe-scan.md",
+          "blob_sha": "fab82fe9674963c8b74b46b5a04e2bb67835f5b5",
+          "mode": "100644",
+          "bytes": 4372
+        },
+        {
+          "path": "skills/ui-verification/probes/console-network.md",
+          "destination": "skills/ui-verification/probes/console-network.md",
+          "blob_sha": "3b49cf28c2e74243efd1854c7ca43368f5688da2",
+          "mode": "100644",
+          "bytes": 4064
+        },
+        {
+          "path": "skills/ui-verification/probes/failure-injection.md",
+          "destination": "skills/ui-verification/probes/failure-injection.md",
+          "blob_sha": "0e91dd36cd322a18de44d90365920238d907783d",
+          "mode": "100644",
+          "bytes": 6407
+        },
+        {
+          "path": "skills/ui-verification/probes/focus-walk.md",
+          "destination": "skills/ui-verification/probes/focus-walk.md",
+          "blob_sha": "a54fb556828f960926c671d496d5af6b6bfa23a5",
+          "mode": "100644",
+          "bytes": 5566
+        },
+        {
+          "path": "skills/ui-verification/probes/layout-shift.md",
+          "destination": "skills/ui-verification/probes/layout-shift.md",
+          "blob_sha": "e6cf69c1bd0cd3acc4c5dc610189c5f15bfe30dc",
+          "mode": "100644",
+          "bytes": 5035
+        },
+        {
+          "path": "skills/ui-verification/probes/target-size.md",
+          "destination": "skills/ui-verification/probes/target-size.md",
+          "blob_sha": "d4900c622bf13fa2eeafde228bd60b80edf6a6c1",
+          "mode": "100644",
+          "bytes": 5933
+        },
+        {
+          "path": "skills/ui-verification/probes/theme-locale-matrix.md",
+          "destination": "skills/ui-verification/probes/theme-locale-matrix.md",
+          "blob_sha": "6fc6537d9e59ff1b6dbae59ad00951615d17e17b",
+          "mode": "100644",
+          "bytes": 4875
+        },
+        {
+          "path": "skills/ui-verification/probes/viewport-stress.md",
+          "destination": "skills/ui-verification/probes/viewport-stress.md",
+          "blob_sha": "20c43f1b64055a175ae50704eeac74bf83f5442e",
+          "mode": "100644",
+          "bytes": 5412
+        },
+        {
+          "path": "skills/ui-verification/probes/web-vitals.md",
+          "destination": "skills/ui-verification/probes/web-vitals.md",
+          "blob_sha": "f44a0cc46be66c08dad41568ede375702b8c50f5",
+          "mode": "100644",
+          "bytes": 3972
+        },
+        {
+          "path": "skills/ui-verification/references/evidence-output.md",
+          "destination": "skills/ui-verification/references/evidence-output.md",
+          "blob_sha": "da080d4b5f3cfef761dbc2b71c37542602677991",
+          "mode": "100644",
+          "bytes": 8194
+        },
+        {
+          "path": "skills/ui-verification/references/exploratory-test.md",
+          "destination": "skills/ui-verification/references/exploratory-test.md",
+          "blob_sha": "dac663678cf351215186bfa3fec68d51c9dbf008",
+          "mode": "100644",
+          "bytes": 4093
+        },
+        {
+          "path": "skills/ui-verification/references/rule-coverage.md",
+          "destination": "skills/ui-verification/references/rule-coverage.md",
+          "blob_sha": "9be10a139e4cf58b636bcce339482478622cf625",
+          "mode": "100644",
+          "bytes": 8171
+        },
+        {
+          "path": "skills/ui-verification/references/session-setup.md",
+          "destination": "skills/ui-verification/references/session-setup.md",
+          "blob_sha": "321f7ce1474747e495f921cb60817268f796b2b9",
+          "mode": "100644",
+          "bytes": 6737
+        },
+        {
+          "path": "skills/ui-verification/references/visual-review.md",
+          "destination": "skills/ui-verification/references/visual-review.md",
+          "blob_sha": "f50f5a6962e8496a8cd87ad87159b23d6a769954",
+          "mode": "100644",
+          "bytes": 3286
+        },
+        {
+          "path": "skills/ui-verification/SKILL.md",
+          "destination": "skills/ui-verification/UPSTREAM-SKILL.md",
+          "blob_sha": "c92a7e86dd68c17b0c0366137535e1185a557e9c",
+          "mode": "100644",
+          "bytes": 15047
+        }
+      ]
+    },
+    "ui-audit": {
+      "repository": "ItsAnhReal/ui-audit",
+      "commit": "5af3a8af33ea4f91f76433665932a2fdd72317df",
+      "license": "MIT",
+      "files": [
+        {
+          "path": ".claude/settings.json",
+          "destination": ".claude/settings.json",
+          "blob_sha": "4adb1376a4cad99b2b3e939d15182c006a18c27e",
+          "mode": "100644",
+          "bytes": 223
+        },
+        {
+          "path": ".github/dependabot.yml",
+          "destination": ".github/dependabot.yml",
+          "blob_sha": "abd2e5876f0a80b7354e564b69ce6b34a4dc024e",
+          "mode": "100644",
+          "bytes": 193
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/bug_report.yml",
+          "destination": ".github/ISSUE_TEMPLATE/bug_report.yml",
+          "blob_sha": "aea9492fc81d26034167113a8ed0a79f9d27c64c",
+          "mode": "100644",
+          "bytes": 1041
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/config.yml",
+          "destination": ".github/ISSUE_TEMPLATE/config.yml",
+          "blob_sha": "8cd4eaf5160bc4e34dd09f0832e0abeec634467a",
+          "mode": "100644",
+          "bytes": 214
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/false_positive.yml",
+          "destination": ".github/ISSUE_TEMPLATE/false_positive.yml",
+          "blob_sha": "905c4047bb1a058b72383f83900743de04d2b9c8",
+          "mode": "100644",
+          "bytes": 1477
+        },
+        {
+          "path": ".github/pull_request_template.md",
+          "destination": ".github/pull_request_template.md",
+          "blob_sha": "2ca44926f653ec2c0720fac8e03cb9d6f3863de5",
+          "mode": "100644",
+          "bytes": 365
+        },
+        {
+          "path": ".github/workflows/action.yml",
+          "destination": ".github/workflows/action.yml",
+          "blob_sha": "4b022ac846d3786ddea6315416d1f6f295bf9dbe",
+          "mode": "100644",
+          "bytes": 2339
+        },
+        {
+          "path": ".github/workflows/release.yml",
+          "destination": ".github/workflows/release.yml",
+          "blob_sha": "e41db1e1277162b0c631fc446ce44688c9826282",
+          "mode": "100644",
+          "bytes": 3273
+        },
+        {
+          "path": ".github/workflows/tests.yml",
+          "destination": ".github/workflows/tests.yml",
+          "blob_sha": "d31a3d5ed89d67c10152489f9eeb4e272d99739e",
+          "mode": "100644",
+          "bytes": 3278
+        },
+        {
+          "path": ".gitignore",
+          "destination": ".gitignore",
+          "blob_sha": "3d09f4cdbe6555f784c3831040f68f3b400916a2",
+          "mode": "100644",
+          "bytes": 129
+        },
+        {
+          "path": "action.yml",
+          "destination": "action.yml",
+          "blob_sha": "a7470d523c4330ba705cbf9164336a4782a8c8c2",
+          "mode": "100644",
+          "bytes": 9012
+        },
+        {
+          "path": "AGENTS.md",
+          "destination": "AGENTS.md",
+          "blob_sha": "09f5b9915a871e7af0be37fa034b871488758807",
+          "mode": "100644",
+          "bytes": 136
+        },
+        {
+          "path": "CHANGELOG.md",
+          "destination": "CHANGELOG.md",
+          "blob_sha": "8eb79726b10fc619e63984ecef4c5b2b05361bab",
+          "mode": "100644",
+          "bytes": 8197
+        },
+        {
+          "path": "CLAUDE.md",
+          "destination": "CLAUDE.md",
+          "blob_sha": "9ecb821e067f509d9a591e84f1a4a1758c0a870c",
+          "mode": "100644",
+          "bytes": 5121
+        },
+        {
+          "path": "CODE_OF_CONDUCT.md",
+          "destination": "CODE_OF_CONDUCT.md",
+          "blob_sha": "9d817d99be04dd4724ff767a93f1498f16174d31",
+          "mode": "100644",
+          "bytes": 510
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "destination": "CONTRIBUTING.md",
+          "blob_sha": "9057c400d5e5f692cd0a351419dcfb2787c23594",
+          "mode": "100644",
+          "bytes": 3344
+        },
+        {
+          "path": "docs/report-viewer.png",
+          "destination": "docs/report-viewer.png",
+          "blob_sha": "4ea0b747c34fb99feb5db6b43716ef70eff1e8ba",
+          "mode": "100644",
+          "bytes": 164758
+        },
+        {
+          "path": "LICENSE",
+          "destination": "LICENSE",
+          "blob_sha": "a12e22656d87b6cb8c4db989215a6b2cf26e90fa",
+          "mode": "100644",
+          "bytes": 1067
+        },
+        {
+          "path": "pyproject.toml",
+          "destination": "pyproject.toml",
+          "blob_sha": "5123b85f0a0b65255d7c35d1f598fcd66b4ef94e",
+          "mode": "100644",
+          "bytes": 2557
+        },
+        {
+          "path": "README.md",
+          "destination": "README.md",
+          "blob_sha": "8ffae5ec110bf311ec94b8f2fe3d452d13c7b500",
+          "mode": "100644",
+          "bytes": 29054
+        },
+        {
+          "path": "scripts/session-start.sh",
+          "destination": "scripts/session-start.sh",
+          "blob_sha": "31100eb7e02a4543e565011310abf96a2e0bac30",
+          "mode": "100755",
+          "bytes": 261
+        },
+        {
+          "path": "SECURITY.md",
+          "destination": "SECURITY.md",
+          "blob_sha": "0c1351f849b13c893e430e318e7398a23abb2688",
+          "mode": "100644",
+          "bytes": 1284
+        },
+        {
+          "path": "src/ui_audit/__init__.py",
+          "destination": "src/ui_audit/__init__.py",
+          "blob_sha": "68fe8ac8af256470a74c1400ecd516adb01ebb1f",
+          "mode": "100644",
+          "bytes": 311
+        },
+        {
+          "path": "src/ui_audit/__main__.py",
+          "destination": "src/ui_audit/__main__.py",
+          "blob_sha": "eb53e2f31b2f703ad32ef64b8a41faa3e7d18e08",
+          "mode": "100644",
+          "bytes": 48
+        },
+        {
+          "path": "src/ui_audit/audit.py",
+          "destination": "src/ui_audit/audit.py",
+          "blob_sha": "a577349fcff401ea688b17545a1ed76c41852267",
+          "mode": "100644",
+          "bytes": 32779
+        },
+        {
+          "path": "src/ui_audit/browser.py",
+          "destination": "src/ui_audit/browser.py",
+          "blob_sha": "e42a7d73da8c4b5deafcd798eb6b61e5c4d84421",
+          "mode": "100644",
+          "bytes": 14968
+        },
+        {
+          "path": "src/ui_audit/ci.py",
+          "destination": "src/ui_audit/ci.py",
+          "blob_sha": "be7d745269aad701e03e631abb900fb6adb2a2a9",
+          "mode": "100644",
+          "bytes": 28677
+        },
+        {
+          "path": "src/ui_audit/cli.py",
+          "destination": "src/ui_audit/cli.py",
+          "blob_sha": "4ea5ee2fb70fe028e52b07f32e93ebfe8314edf0",
+          "mode": "100644",
+          "bytes": 35109
+        },
+        {
+          "path": "src/ui_audit/config.py",
+          "destination": "src/ui_audit/config.py",
+          "blob_sha": "47d06e58638ad5ae495bdf957a79dafd9d26b6d3",
+          "mode": "100644",
+          "bytes": 10699
+        },
+        {
+          "path": "src/ui_audit/demo/dashboard.html",
+          "destination": "src/ui_audit/demo/dashboard.html",
+          "blob_sha": "1265c34d9431cda36b7574ef6969afee89023370",
+          "mode": "100644",
+          "bytes": 1594
+        },
+        {
+          "path": "src/ui_audit/demo/index.html",
+          "destination": "src/ui_audit/demo/index.html",
+          "blob_sha": "4a5edf1d2b137b2bde6db76f8c12faccbcdc1a3d",
+          "mode": "100644",
+          "bytes": 1559
+        },
+        {
+          "path": "src/ui_audit/demo/pricing.html",
+          "destination": "src/ui_audit/demo/pricing.html",
+          "blob_sha": "739a0eccb148e833e11019678f6e6ba6d7262f14",
+          "mode": "100644",
+          "bytes": 1119
+        },
+        {
+          "path": "src/ui_audit/demo/README.md",
+          "destination": "src/ui_audit/demo/README.md",
+          "blob_sha": "587ac37c3401d40e7299cb91cfe13c9a5e389c63",
+          "mode": "100644",
+          "bytes": 1805
+        },
+        {
+          "path": "src/ui_audit/demo/signup.html",
+          "destination": "src/ui_audit/demo/signup.html",
+          "blob_sha": "d5257fa2e878d799c2f59817cd2043d1dd1bee44",
+          "mode": "100644",
+          "bytes": 2950
+        },
+        {
+          "path": "src/ui_audit/demo/styles.css",
+          "destination": "src/ui_audit/demo/styles.css",
+          "blob_sha": "452e409749349a6e0fa276951c7a12a90d37a05a",
+          "mode": "100644",
+          "bytes": 3059
+        },
+        {
+          "path": "src/ui_audit/issues.py",
+          "destination": "src/ui_audit/issues.py",
+          "blob_sha": "e546fdb6f4cd08eb20d24a13425e8142725e7ae7",
+          "mode": "100644",
+          "bytes": 11593
+        },
+        {
+          "path": "src/ui_audit/mcp_server.py",
+          "destination": "src/ui_audit/mcp_server.py",
+          "blob_sha": "68efe4487b2f2fffe0da3d1c0df455e6a3c635d2",
+          "mode": "100644",
+          "bytes": 12860
+        },
+        {
+          "path": "src/ui_audit/probe.js",
+          "destination": "src/ui_audit/probe.js",
+          "blob_sha": "3e8c146a76b140530f7fce2cc866ce4c34da1792",
+          "mode": "100644",
+          "bytes": 60284
+        },
+        {
+          "path": "src/ui_audit/report.py",
+          "destination": "src/ui_audit/report.py",
+          "blob_sha": "b33d500d51ea2b1216f7c19fc8ec5be0d5a50b65",
+          "mode": "100644",
+          "bytes": 7271
+        },
+        {
+          "path": "src/ui_audit/routes.py",
+          "destination": "src/ui_audit/routes.py",
+          "blob_sha": "2ab782ce58af914882969675be7b5616eb555662",
+          "mode": "100644",
+          "bytes": 19134
+        },
+        {
+          "path": "src/ui_audit/runner.py",
+          "destination": "src/ui_audit/runner.py",
+          "blob_sha": "4c1d3870687d401cb740d06ad7230b1f450f8222",
+          "mode": "100644",
+          "bytes": 2417
+        },
+        {
+          "path": "src/ui_audit/semantic.py",
+          "destination": "src/ui_audit/semantic.py",
+          "blob_sha": "42c3c6bbe2de2d0051a1d59aceddcd202d490f14",
+          "mode": "100644",
+          "bytes": 7429
+        },
+        {
+          "path": "src/ui_audit/server.py",
+          "destination": "src/ui_audit/server.py",
+          "blob_sha": "edf5c87787de7a8f8079bd1bc2a0225eb6d2d220",
+          "mode": "100644",
+          "bytes": 45111
+        },
+        {
+          "path": "src/ui_audit/skill/SKILL.md",
+          "destination": "src/ui_audit/skill/UPSTREAM-SKILL.md",
+          "blob_sha": "be5b6fa47cd5880a0ef12ec13ded1fe74e0bfcc0",
+          "mode": "100644",
+          "bytes": 5817
+        },
+        {
+          "path": "src/ui_audit/sources.py",
+          "destination": "src/ui_audit/sources.py",
+          "blob_sha": "c4c9136db2a84f03a4706df668971ee00067ddc9",
+          "mode": "100644",
+          "bytes": 9033
+        },
+        {
+          "path": "src/ui_audit/states.py",
+          "destination": "src/ui_audit/states.py",
+          "blob_sha": "e5ac6809ebdddd27379df3c30229cdf0a3b8b559",
+          "mode": "100644",
+          "bytes": 10425
+        },
+        {
+          "path": "src/ui_audit/summary.py",
+          "destination": "src/ui_audit/summary.py",
+          "blob_sha": "ba97132342004686899cc427d009fecee7219a1a",
+          "mode": "100644",
+          "bytes": 13615
+        },
+        {
+          "path": "src/ui_audit/ui/app.css",
+          "destination": "src/ui_audit/ui/app.css",
+          "blob_sha": "1f80767a342fe1cc88e486ba5beadf63ce4b4618",
+          "mode": "100644",
+          "bytes": 50241
+        },
+        {
+          "path": "src/ui_audit/ui/app.js",
+          "destination": "src/ui_audit/ui/app.js",
+          "blob_sha": "2dfc026a1af4c70fc23e111cf70ae265aa5c95ef",
+          "mode": "100644",
+          "bytes": 146177
+        },
+        {
+          "path": "src/ui_audit/ui/i18n.js",
+          "destination": "src/ui_audit/ui/i18n.js",
+          "blob_sha": "f908699902326f82fb0a560bc258c25222eeb034",
+          "mode": "100644",
+          "bytes": 56736
+        },
+        {
+          "path": "src/ui_audit/ui/index.html",
+          "destination": "src/ui_audit/ui/index.html",
+          "blob_sha": "882e77bf477ec17dc2bdac1821a71c2511b1485a",
+          "mode": "100644",
+          "bytes": 1125
+        },
+        {
+          "path": "src/ui_audit/verify.py",
+          "destination": "src/ui_audit/verify.py",
+          "blob_sha": "48f15eb0f0204cdd4ab1ccf9299eca86775228f5",
+          "mode": "100644",
+          "bytes": 8371
+        },
+        {
+          "path": "src/ui_audit/viewports.py",
+          "destination": "src/ui_audit/viewports.py",
+          "blob_sha": "3afbe323dda0e02eb5144b113e5b8ae2a417a9f3",
+          "mode": "100644",
+          "bytes": 5203
+        },
+        {
+          "path": "tests/agent_fixtures.py",
+          "destination": "tests/agent_fixtures.py",
+          "blob_sha": "7878144a5fad8337fbeacbbf59c2b9373966609e",
+          "mode": "100644",
+          "bytes": 3956
+        },
+        {
+          "path": "tests/cases/app-shell-scroller.html",
+          "destination": "tests/cases/app-shell-scroller.html",
+          "blob_sha": "2080caf49d8105fee03bfa9fc219341b22bc14f4",
+          "mode": "100644",
+          "bytes": 963
+        },
+        {
+          "path": "tests/cases/bottom-bar-covers-end.html",
+          "destination": "tests/cases/bottom-bar-covers-end.html",
+          "blob_sha": "7bc4f6a7c32049a0b280c561904df24f70ffc17a",
+          "mode": "100644",
+          "bytes": 643
+        },
+        {
+          "path": "tests/cases/centered-grid.html",
+          "destination": "tests/cases/centered-grid.html",
+          "blob_sha": "c73fa75e41968753ab4f20ebc193ae34d6635b95",
+          "mode": "100644",
+          "bytes": 798
+        },
+        {
+          "path": "tests/cases/consent/admin-reject.html",
+          "destination": "tests/cases/consent/admin-reject.html",
+          "blob_sha": "e0948186b85c374ee27b71fa0d903cfd8e188f60",
+          "mode": "100644",
+          "bytes": 775
+        },
+        {
+          "path": "tests/cases/consent/fixed-banner.html",
+          "destination": "tests/cases/consent/fixed-banner.html",
+          "blob_sha": "5fb7e1817b82cb26b62db127e45fd6af846f96d5",
+          "mode": "100644",
+          "bytes": 618
+        },
+        {
+          "path": "tests/cases/consent/german-dialog.html",
+          "destination": "tests/cases/consent/german-dialog.html",
+          "blob_sha": "374105f75764c41b17767729889c9b95d7203ee0",
+          "mode": "100644",
+          "bytes": 480
+        },
+        {
+          "path": "tests/cases/crowded-small-targets.html",
+          "destination": "tests/cases/crowded-small-targets.html",
+          "blob_sha": "397d9262759ffe9c3da5f7ec25d6cca4142a99bf",
+          "mode": "100644",
+          "bytes": 478
+        },
+        {
+          "path": "tests/cases/escaped-sr-only.html",
+          "destination": "tests/cases/escaped-sr-only.html",
+          "blob_sha": "b893ce169721e6d68be23afe3047f6c939cf7f32",
+          "mode": "100644",
+          "bytes": 855
+        },
+        {
+          "path": "tests/cases/fade-in-on-scroll.html",
+          "destination": "tests/cases/fade-in-on-scroll.html",
+          "blob_sha": "aef64f5f5a8efaf0380d2a7340803094629466e9",
+          "mode": "100644",
+          "bytes": 1024
+        },
+        {
+          "path": "tests/cases/field-adornment.html",
+          "destination": "tests/cases/field-adornment.html",
+          "blob_sha": "855b7879b81cf268c1de990a1c7f7ed2443cfa06",
+          "mode": "100644",
+          "bytes": 609
+        },
+        {
+          "path": "tests/cases/images.html",
+          "destination": "tests/cases/images.html",
+          "blob_sha": "dc4c35af88f89e1aebf2d54b7f078ad8656b4900",
+          "mode": "100644",
+          "bytes": 1573
+        },
+        {
+          "path": "tests/cases/leading-only-clip.html",
+          "destination": "tests/cases/leading-only-clip.html",
+          "blob_sha": "b5d708acca0964a1d1dd10f4a1a0d5887eee5bf6",
+          "mode": "100644",
+          "bytes": 384
+        },
+        {
+          "path": "tests/cases/never-click-destructive.html",
+          "destination": "tests/cases/never-click-destructive.html",
+          "blob_sha": "d871b8918481c9bfda642b81af98641a2c4c6179",
+          "mode": "100644",
+          "bytes": 2258
+        },
+        {
+          "path": "tests/cases/never-click-split-label.html",
+          "destination": "tests/cases/never-click-split-label.html",
+          "blob_sha": "77c9a22491e46b903217b9d2fbdc43a022c36c94",
+          "mode": "100644",
+          "bytes": 1646
+        },
+        {
+          "path": "tests/cases/no-viewport-meta.html",
+          "destination": "tests/cases/no-viewport-meta.html",
+          "blob_sha": "da132188e68193d78cfb20cf26d7afcf7c75b677",
+          "mode": "100644",
+          "bytes": 445
+        },
+        {
+          "path": "tests/cases/open-dropdown.html",
+          "destination": "tests/cases/open-dropdown.html",
+          "blob_sha": "c46cfa3337aa328e623b10c7c311e0686ddbe70b",
+          "mode": "100644",
+          "bytes": 996
+        },
+        {
+          "path": "tests/cases/overlapping-popups.html",
+          "destination": "tests/cases/overlapping-popups.html",
+          "blob_sha": "4e94c856cdb06710209214b93a95136b0e6abf5d",
+          "mode": "100644",
+          "bytes": 1143
+        },
+        {
+          "path": "tests/cases/pinned-bar.html",
+          "destination": "tests/cases/pinned-bar.html",
+          "blob_sha": "a373cdf3adb8a3eb53a0c13b2c591ddafac3bb38",
+          "mode": "100644",
+          "bytes": 617
+        },
+        {
+          "path": "tests/cases/pinned-bars-ok.html",
+          "destination": "tests/cases/pinned-bars-ok.html",
+          "blob_sha": "bd99e7ba8bb6de5bc0e7a1335a82697aa4d952cb",
+          "mode": "100644",
+          "bytes": 1477
+        },
+        {
+          "path": "tests/cases/README.md",
+          "destination": "tests/cases/README.md",
+          "blob_sha": "22392499f6c064de34df67f537fcfb599e560de3",
+          "mode": "100644",
+          "bytes": 780
+        },
+        {
+          "path": "tests/cases/real-clip.html",
+          "destination": "tests/cases/real-clip.html",
+          "blob_sha": "e7fe5c6cd088223fb5812d8900f3a1e1653a17cb",
+          "mode": "100644",
+          "bytes": 424
+        },
+        {
+          "path": "tests/cases/real-overlap.html",
+          "destination": "tests/cases/real-overlap.html",
+          "blob_sha": "db711e2c794aa94755bf5797f5b2922c1aaf6cb8",
+          "mode": "100644",
+          "bytes": 547
+        },
+        {
+          "path": "tests/cases/row-action.html",
+          "destination": "tests/cases/row-action.html",
+          "blob_sha": "2c953e0e6668212194a3488adce906c91069f8a0",
+          "mode": "100644",
+          "bytes": 555
+        },
+        {
+          "path": "tests/cases/scrolled-list.html",
+          "destination": "tests/cases/scrolled-list.html",
+          "blob_sha": "552ed88c93c6fe6f542b4346aadf93b6135b36b2",
+          "mode": "100644",
+          "bytes": 866
+        },
+        {
+          "path": "tests/cases/sliding-panels.html",
+          "destination": "tests/cases/sliding-panels.html",
+          "blob_sha": "92c29f2eba687c4cbad445fb06fc6ac539d80b7d",
+          "mode": "100644",
+          "bytes": 1135
+        },
+        {
+          "path": "tests/cases/small-field-text.html",
+          "destination": "tests/cases/small-field-text.html",
+          "blob_sha": "e8e13c2c58ada4214cf713e51b7ef25ae3055b31",
+          "mode": "100644",
+          "bytes": 871
+        },
+        {
+          "path": "tests/cases/spaced-small-targets.html",
+          "destination": "tests/cases/spaced-small-targets.html",
+          "blob_sha": "f3411677b82d716c46e831aaaa64bc4939cf6ae9",
+          "mode": "100644",
+          "bytes": 540
+        },
+        {
+          "path": "tests/cases/subpixel-target.html",
+          "destination": "tests/cases/subpixel-target.html",
+          "blob_sha": "71b5a7f5bbe16adb9dc2275fa25899b563ce92dc",
+          "mode": "100644",
+          "bytes": 606
+        },
+        {
+          "path": "tests/cases/tall-sticky-header.html",
+          "destination": "tests/cases/tall-sticky-header.html",
+          "blob_sha": "3ded655b5b6a63fe68576aa12d636896bccde74f",
+          "mode": "100644",
+          "bytes": 897
+        },
+        {
+          "path": "tests/cases/tiny-text.html",
+          "destination": "tests/cases/tiny-text.html",
+          "blob_sha": "709b5784aef7dfcccd7565ff2ed10548643b7d98",
+          "mode": "100644",
+          "bytes": 816
+        },
+        {
+          "path": "tests/cases/unsafe/state-controls.html",
+          "destination": "tests/cases/unsafe/state-controls.html",
+          "blob_sha": "c0a2c5f2f23f3080927233c2fbb16650304b881f",
+          "mode": "100644",
+          "bytes": 1025
+        },
+        {
+          "path": "tests/cases/wrapped-links.html",
+          "destination": "tests/cases/wrapped-links.html",
+          "blob_sha": "4bdb06eb7abfbc4e21c5b2c0f0036f14d38c0a97",
+          "mode": "100644",
+          "bytes": 426
+        },
+        {
+          "path": "tests/conftest.py",
+          "destination": "tests/conftest.py",
+          "blob_sha": "b4248fd073228579fd56eed80d76c73f6a86d842",
+          "mode": "100644",
+          "bytes": 1195
+        },
+        {
+          "path": "tests/test_agent_cli.py",
+          "destination": "tests/test_agent_cli.py",
+          "blob_sha": "76cf06c27db7e3fc69ba3b1ee8b1ba10e69bd4c0",
+          "mode": "100644",
+          "bytes": 1063
+        },
+        {
+          "path": "tests/test_app.py",
+          "destination": "tests/test_app.py",
+          "blob_sha": "5313da97b7e1d39a77b99c5d4674b32e4685d9e6",
+          "mode": "100644",
+          "bytes": 13411
+        },
+        {
+          "path": "tests/test_audit_situations.py",
+          "destination": "tests/test_audit_situations.py",
+          "blob_sha": "93af32d55bce4f8687063d1e9558adff410794b8",
+          "mode": "100644",
+          "bytes": 6481
+        },
+        {
+          "path": "tests/test_browser.py",
+          "destination": "tests/test_browser.py",
+          "blob_sha": "f54d2ac75f2b15a0141fe2273ad6f44d25e2ad39",
+          "mode": "100644",
+          "bytes": 2271
+        },
+        {
+          "path": "tests/test_browsers.py",
+          "destination": "tests/test_browsers.py",
+          "blob_sha": "37480682b2f9bb53b248fc85cb5c6cbadae46d83",
+          "mode": "100644",
+          "bytes": 8116
+        },
+        {
+          "path": "tests/test_cases.py",
+          "destination": "tests/test_cases.py",
+          "blob_sha": "47f18ddf257e37598a3895ad96c9597785c9d240",
+          "mode": "100644",
+          "bytes": 1491
+        },
+        {
+          "path": "tests/test_ci.py",
+          "destination": "tests/test_ci.py",
+          "blob_sha": "7d99d993fe67276216432a7ac24473dc11718c34",
+          "mode": "100644",
+          "bytes": 15264
+        },
+        {
+          "path": "tests/test_cli.py",
+          "destination": "tests/test_cli.py",
+          "blob_sha": "1ea120622d3921d0eb372d6e8ccd15ae655ddeef",
+          "mode": "100644",
+          "bytes": 13003
+        },
+        {
+          "path": "tests/test_config.py",
+          "destination": "tests/test_config.py",
+          "blob_sha": "e9ab4d8f1dd7316496316b64b0a769a6eb5128be",
+          "mode": "100644",
+          "bytes": 2707
+        },
+        {
+          "path": "tests/test_e2e.py",
+          "destination": "tests/test_e2e.py",
+          "blob_sha": "f2f4c16705d1d6ceb2e73437a4845ded2d0f454d",
+          "mode": "100644",
+          "bytes": 22352
+        },
+        {
+          "path": "tests/test_i18n.py",
+          "destination": "tests/test_i18n.py",
+          "blob_sha": "8f4b0767c0a3e8d23f04632e9539c4fe08a5c9e4",
+          "mode": "100644",
+          "bytes": 2603
+        },
+        {
+          "path": "tests/test_issues.py",
+          "destination": "tests/test_issues.py",
+          "blob_sha": "b8c3c966a8e2c1aaa295de3abfa6b547e9d34f2e",
+          "mode": "100644",
+          "bytes": 6421
+        },
+        {
+          "path": "tests/test_mcp.py",
+          "destination": "tests/test_mcp.py",
+          "blob_sha": "21dcede1243be95bd074d0c36debea610669c022",
+          "mode": "100644",
+          "bytes": 6128
+        },
+        {
+          "path": "tests/test_never_click.py",
+          "destination": "tests/test_never_click.py",
+          "blob_sha": "7f4bf3d3daf5e571a352db2e4e5a5a22ecb269a9",
+          "mode": "100644",
+          "bytes": 2160
+        },
+        {
+          "path": "tests/test_report.py",
+          "destination": "tests/test_report.py",
+          "blob_sha": "af2aba38ce3a1f87eb027d2ac7e5f344778ca7f2",
+          "mode": "100644",
+          "bytes": 3680
+        },
+        {
+          "path": "tests/test_routes.py",
+          "destination": "tests/test_routes.py",
+          "blob_sha": "0d23c2e492d3184afe267ad818dae1944dfd1ac4",
+          "mode": "100644",
+          "bytes": 12903
+        },
+        {
+          "path": "tests/test_semantic.py",
+          "destination": "tests/test_semantic.py",
+          "blob_sha": "fcdb75e904ba7e5852250fc9f39e6cbaf8da7dbb",
+          "mode": "100644",
+          "bytes": 1755
+        },
+        {
+          "path": "tests/test_server.py",
+          "destination": "tests/test_server.py",
+          "blob_sha": "ff636e9a80802d2762dfbeb97fcc2b442139f308",
+          "mode": "100644",
+          "bytes": 12331
+        },
+        {
+          "path": "tests/test_signatures.py",
+          "destination": "tests/test_signatures.py",
+          "blob_sha": "b0afc16258d269668a77effd3087c52d0060a920",
+          "mode": "100644",
+          "bytes": 3967
+        },
+        {
+          "path": "tests/test_sources.py",
+          "destination": "tests/test_sources.py",
+          "blob_sha": "26d9ef25cb9468a392dea3af3c48f57bfdfe0273",
+          "mode": "100644",
+          "bytes": 6549
+        },
+        {
+          "path": "tests/test_speed.py",
+          "destination": "tests/test_speed.py",
+          "blob_sha": "3050d3c04e5c1bb17580fc24f7f5bd4dffcd9a1d",
+          "mode": "100644",
+          "bytes": 6537
+        },
+        {
+          "path": "tests/test_state_safety.py",
+          "destination": "tests/test_state_safety.py",
+          "blob_sha": "ae978b0a1ccf409e6de1fd8e0f663b26a85058d2",
+          "mode": "100644",
+          "bytes": 1607
+        },
+        {
+          "path": "tests/test_summary.py",
+          "destination": "tests/test_summary.py",
+          "blob_sha": "81b47a886ad1cd69646b413dd9d5167f2a832249",
+          "mode": "100644",
+          "bytes": 5247
+        },
+        {
+          "path": "tests/test_verify.py",
+          "destination": "tests/test_verify.py",
+          "blob_sha": "35dc45a647da8a1d18bbf935e4d3cc72cc830337",
+          "mode": "100644",
+          "bytes": 5684
+        },
+        {
+          "path": "tests/test_viewports.py",
+          "destination": "tests/test_viewports.py",
+          "blob_sha": "b6e6bf701e1e4bda0c09afe9f22ce6a580acbe14",
+          "mode": "100644",
+          "bytes": 3481
+        }
+      ]
+    },
+    "official-svelte": {
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "LICENSE",
+          "destination": "LICENSE",
+          "blob_sha": "5e7bda158fbdedf06fbeddbe701643b2b02da44e",
+          "mode": "100644",
+          "bytes": 1136
+        },
+        {
+          "path": "tools/skills/svelte-code-writer/SKILL.md",
+          "destination": "tools/skills/svelte-code-writer/UPSTREAM-SKILL.md",
+          "blob_sha": "491c425652184a6f37e7154ac73d0d5217dbb0ff",
+          "mode": "100644",
+          "bytes": 2093
+        },
+        {
+          "path": "tools/skills/svelte-core-bestpractices/references/attach.md",
+          "destination": "tools/skills/svelte-core-bestpractices/references/attach.md",
+          "blob_sha": "64c6cd9478666b1692a2ef86f95a58a111bf842c",
+          "mode": "100644",
+          "bytes": 4916
+        },
+        {
+          "path": "tools/skills/svelte-core-bestpractices/references/await-expressions.md",
+          "destination": "tools/skills/svelte-core-bestpractices/references/await-expressions.md",
+          "blob_sha": "dd7d8c6e7c7cf8959f7b5fbbe84ab9333ec814f5",
+          "mode": "100644",
+          "bytes": 6528
+        },
+        {
+          "path": "tools/skills/svelte-core-bestpractices/references/bind.md",
+          "destination": "tools/skills/svelte-core-bestpractices/references/bind.md",
+          "blob_sha": "f847cdc2d6859554030d254d2056aa7f6f1be1c7",
+          "mode": "100644",
+          "bytes": 522
+        },
+        {
+          "path": "tools/skills/svelte-core-bestpractices/references/each.md",
+          "destination": "tools/skills/svelte-core-bestpractices/references/each.md",
+          "blob_sha": "283b754f1c759280ddb2cf21907a6f97accfa89d",
+          "mode": "100644",
+          "bytes": 1197
+        },
+        {
+          "path": "tools/skills/svelte-core-bestpractices/references/hydratable.md",
+          "destination": "tools/skills/svelte-core-bestpractices/references/hydratable.md",
+          "blob_sha": "acc665eaeb7829f730625996ca95c8e4940e05fc",
+          "mode": "100644",
+          "bytes": 4169
+        },
+        {
+          "path": "tools/skills/svelte-core-bestpractices/references/inspect.md",
+          "destination": "tools/skills/svelte-core-bestpractices/references/inspect.md",
+          "blob_sha": "dfbe3e9c43e781b8835dd8cdb9d14215cdf96606",
+          "mode": "100644",
+          "bytes": 2241
+        },
+        {
+          "path": "tools/skills/svelte-core-bestpractices/references/render.md",
+          "destination": "tools/skills/svelte-core-bestpractices/references/render.md",
+          "blob_sha": "f8290e9534618eb8076c40aa951d763fb1df7a49",
+          "mode": "100644",
+          "bytes": 841
+        },
+        {
+          "path": "tools/skills/svelte-core-bestpractices/references/snippet.md",
+          "destination": "tools/skills/svelte-core-bestpractices/references/snippet.md",
+          "blob_sha": "4cdece32e52e32fa6404a7383b3030b0475d8917",
+          "mode": "100644",
+          "bytes": 8388
+        },
+        {
+          "path": "tools/skills/svelte-core-bestpractices/references/svelte-reactivity.md",
+          "destination": "tools/skills/svelte-core-bestpractices/references/svelte-reactivity.md",
+          "blob_sha": "7f2cd5a059af608d8da53d61e203234e679f21cf",
+          "mode": "100644",
+          "bytes": 1820
+        },
+        {
+          "path": "tools/skills/svelte-core-bestpractices/SKILL.md",
+          "destination": "tools/skills/svelte-core-bestpractices/UPSTREAM-SKILL.md",
+          "blob_sha": "dfd99f64e00a06d714dc28d72ba89b68a281b286",
+          "mode": "100644",
+          "bytes": 7643
+        }
+      ]
+    },
+    "web-interface-guidelines": {
+      "repository": "vercel-labs/web-interface-guidelines",
+      "commit": "434b7f91364665f2f733b310ec54809bf8f37937",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "destination": "AGENTS.md",
+          "blob_sha": "2785de041ab86453abcdbedd999084e6c207d6df",
+          "mode": "100644",
+          "bytes": 7995
+        },
+        {
+          "path": "command.md",
+          "destination": "command.md",
+          "blob_sha": "3eb3a212b7b89493922ea418489d4c6f67ae8bd5",
+          "mode": "100644",
+          "bytes": 8055
+        },
+        {
+          "path": "install.sh",
+          "destination": "install.sh",
+          "blob_sha": "e7361b5dcc4800eeeb6d5466dc7808d422443f25",
+          "mode": "100755",
+          "bytes": 4680
+        },
+        {
+          "path": "LICENSE",
+          "destination": "LICENSE",
+          "blob_sha": "b3575a3c1358eac4b9ee36a4c851872d81417760",
+          "mode": "100644",
+          "bytes": 1068
+        },
+        {
+          "path": "README.md",
+          "destination": "README.md",
+          "blob_sha": "50a75237d11f9ea6d6ed576d4e494759e67b48f4",
+          "mode": "100644",
+          "bytes": 19239
+        }
+      ]
+    },
+    "oneredoak-design-review": {
+      "repository": "OneRedOak/claude-code-workflows",
+      "commit": "29a34c725313c7621f426f838ed31cf482473fb4",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "design-review/design-principles-example.md",
+          "destination": "design-review/design-principles-example.md",
+          "blob_sha": "c97bb8ae9e7f35d52604b1ae5e1ad64346a38028",
+          "mode": "100644",
+          "bytes": 9361
+        },
+        {
+          "path": "design-review/design-review-agent.md",
+          "destination": "design-review/design-review-agent.md",
+          "blob_sha": "0275c07a60f6d5d7f6800f5cd5fc283365349f2d",
+          "mode": "100644",
+          "bytes": 6019
+        },
+        {
+          "path": "design-review/design-review-claude-md-snippet.md",
+          "destination": "design-review/design-review-claude-md-snippet.md",
+          "blob_sha": "de43d9e73e6031bdda81e8c70c622180f00c4be8",
+          "mode": "100644",
+          "bytes": 1311
+        },
+        {
+          "path": "design-review/design-review-slash-command.md",
+          "destination": "design-review/design-review-slash-command.md",
+          "blob_sha": "55c304ffb54e463324d5ca460aafee48b3ef1295",
+          "mode": "100644",
+          "bytes": 2156
+        },
+        {
+          "path": "design-review/README.md",
+          "destination": "design-review/README.md",
+          "blob_sha": "f8fca963d7624bf6f4a7db387b2b9b0aedd5ef6b",
+          "mode": "100644",
+          "bytes": 2751
+        },
+        {
+          "path": "LICENSE",
+          "destination": "LICENSE",
+          "blob_sha": "e654154eef4c50f8bb6dc67880d2a3f048d56a3a",
+          "mode": "100644",
+          "bytes": 1070
+        }
+      ]
+    },
+    "design-review-ru": {
+      "repository": "AslanMazhidov/design-review-skill",
+      "commit": "2d94565243e91ce70ed906f52c452bb4667584f5",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "LICENSE",
+          "destination": "LICENSE",
+          "blob_sha": "26852294ec351bd5c51848aef18753870396aa8e",
+          "mode": "100644",
+          "bytes": 1071
+        },
+        {
+          "path": "README.md",
+          "destination": "README.md",
+          "blob_sha": "c370051daff3b14826d4fb1a584a44b7db1b03e1",
+          "mode": "100644",
+          "bytes": 3888
+        },
+        {
+          "path": "README.ru.md",
+          "destination": "README.ru.md",
+          "blob_sha": "fd26f1a8be181d60dc8b5df2dc9f4d97e6e531b7",
+          "mode": "100644",
+          "bytes": 5599
+        },
+        {
+          "path": "SKILL.md",
+          "destination": "UPSTREAM-SKILL.md",
+          "blob_sha": "68af9ed08f4c1acd1ab98c653ce3ed7a9253de83",
+          "mode": "100644",
+          "bytes": 4961
+        },
+        {
+          "path": "SKILL.ru.md",
+          "destination": "SKILL.ru.md",
+          "blob_sha": "a21ba90d522331f1756b889e88c5cdce54a4526b",
+          "mode": "100644",
+          "bytes": 7798
+        }
+      ]
+    }
+  }
+}

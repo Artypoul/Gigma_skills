@@ -98,7 +98,7 @@
 ### Svelte Design Review — глубокое визуальное ревью и исправление вёрстки
 
 - Вход: `svelte-design-review` — оценка композиции, layout, spacing, alignment, типографики, адаптивности, дизайн-системы и интерактивных состояний Svelte/SvelteKit. По умолчанию read-only; если пользователь просит исправить — цикл root cause → правки → повторная проверка по той же матрице.
-- Канон: `plugins/svelte-design-review/skills/svelte-design-review/`; зеркало: `.codex/skills/svelte-design-review/`. 134 исходных файла восьми лицензированных доноров в справочном архиве; точные SHA, размеры, режимы, лицензии и границы переноса в sources.json и inventory.json. Архивные команды не запускаются автоматически, внешний runtime не устанавливается.
+- Канон: `plugins/svelte-design-review/skills/svelte-design-review/`; зеркало: `.codex/skills/svelte-design-review/`. 375 исходных файлов восьми лицензированных доноров (134 исходных сохранены, добавлены полный UI Design и UI Audit) в справочном архиве; точные SHA, размеры, режимы, лицензии и границы переноса в sources.json и inventory.json. Архивные команды не запускаются автоматически, внешний runtime не устанавливается.
 - Проверка: 100-балльная шкала с coverage и NOT_RUN, Playwright/DOM/computed styles, отдельные read-only layout/spacing/responsive probes, отчёт с evidence и before/after. GitHub-only не подменяет реальную браузерную проверку. Не заменяет `svelte-deep-review`, Perun и Compound Engineering.
 
 ### Frontend workflow
