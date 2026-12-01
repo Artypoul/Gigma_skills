@@ -43,7 +43,13 @@ class FableSpecialistRoutingTests(unittest.TestCase):
             manifests = [load(f"plugins/{plugin}/{p}/plugin.json")
                          for p in (".codex-plugin", ".claude-plugin")]
             self.assertEqual(manifests[0]["name"], plugin)
-            self.assertEqual(manifests[0]["version"], manifests[1]["version"])
+            if plugin in (HIGH, DEV, FAST):
+                self.assertEqual(manifests[0]["version"], manifests[1]["version"], plugin)
+            else:
+                # Existing Codex packages carry runtime-specific build metadata.
+                # Release and prerelease differences must still fail.
+                self.assertEqual(manifests[0]["version"].partition("+")[0],
+                                 manifests[1]["version"].partition("+")[0], plugin)
             for name in names:
                 self.assertTrue((ROOT / skill(plugin, name)).is_file(), name)
 
