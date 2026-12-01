@@ -13,7 +13,11 @@ export function openDatabase(path) {
           db.exec('CREATE TRIGGER immutable_'+table+'_'+operation.toLowerCase()+' BEFORE '+operation+' ON '+table+" BEGIN SELECT RAISE(ABORT,'IMMUTABLE_HISTORY'); END");
         }
         db.exec('PRAGMA user_version=1');
-      }else if(v!==1)throw new Error('UNSUPPORTED_DATABASE_VERSION');
+      }
+      if(v===0||v===1){
+        db.exec(readFileSync(new URL('./migrations/002_journal_issues.sql',import.meta.url),'utf8'));
+        db.exec('PRAGMA user_version=2');
+      }else if(v!==2)throw new Error('UNSUPPORTED_DATABASE_VERSION');
     });
     return db;
   }catch(e){db.close();throw e;}

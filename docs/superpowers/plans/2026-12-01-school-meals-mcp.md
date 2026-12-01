@@ -417,4 +417,8 @@
 
 В этой итерации добавлены доверенная регистрация synthetic snapshots, реестр, ACL/approval/idempotency/stale guards, история класса и права, полная цифровая сетка на каждый день, независимый контроль столовой, вызов канонического валидатора plan/verify/finalize с фактическим SQLite readback. Тесты запускаются в CI Linux/Windows. Дубликат доноров оставляется unknown с причиной в исходнике, а не угадывается. Не заявлять результат CI до фактического прогона.
 
-Не закрыты реальный Google/XLSX адаптер, независимая физическая инвентаризация файлов, identity-resolution UI, полноценные evidence decisions, template/export/recovery, MCP transport/packaging, production privacy/auth/retention, независимое ревью. Синтетический контур не даёт разрешения на обработку реальных данных. Не отмечать пять итераций целиком закрытыми.
+Не закрыты реальный Google/XLSX адаптер, независимая физическая инвентаризация файлов, identity-resolution UI, полноценные evidence decisions, template/export/recovery, marketplace packaging/remote transport, production privacy/auth/retention, независимое ревью. Синтетический контур не даёт разрешения на обработку реальных данных. Не отмечать пять итераций целиком закрытыми.
+
+## 15. Локальный MCP и журнал
+
+Добавлены миграция 002 для исходных конфликтов, повторное сопоставление staged roster и фактического readback, scoped paginated reads, сохранённый run status и минимальный локальный stdio MCP. Семь инструментов работают с зарегистрированными синтетическими версиями, а не произвольными файлами; approval выдаёт только доверенный отдельный проверяющий. Реальный subprocess test выполняет initialize/list/call и фиксацию SQLite. Отдельно проверить CI актуального SHA. `resolve_issues`, `prepare_export`, `apply_export`, реальные провайдеры, remote transport и native marketplace smoke остаются блокерами.

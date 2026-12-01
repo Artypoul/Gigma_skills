@@ -16,7 +16,7 @@ verify the persisted monthly cells and then report. Registry, monthly results
 and source snapshots are historical. Reuse exactly the same idempotency key
 after a failed readback. The operator/approver identities are host-supplied, not
 model input. All input here must be synthetic. This is not a production auth
-boundary, not a Google/XLSX importer, and not yet a discoverable MCP server.
+boundary, not a Google/XLSX importer, and not a deployed marketplace MCP server. The local synthetic stdio server is implemented; see below.
 A duplicate donor is preserved in the source and left unknown in this version,
 not selected automatically. Missing calendar or entitlement never means present.
 
@@ -24,4 +24,20 @@ The old PostgreSQL synthetic implementation remains in Git history, not in the
 runtime. There is no migration of real data; none was deployed. Do not copy a
 running WAL database file without a consistent backup. Real school records,
 external connectors, approvals UI, identity correction, privacy/retention,
-provider export and packaging remain gated.
+provider export and marketplace packaging remain gated.
+
+## Local synthetic MCP
+
+Start with `npm start` after provisioning a synthetic database with the trusted
+host functions. Set SCHOOL_MEALS_SYNTHETIC=1, SCHOOL_MEALS_DB (absolute file
+path), SCHOOL_MEALS_SCHOOL and SCHOOL_MEALS_ACTOR in the host process. The
+principal is fixed for the session; no tool argument can override it. The
+server uses bounded newline JSON-RPC on stdio and supports initialize,
+notifications/initialized, tools/list, tools/call and ping. Seven typed tools
+cover registered roster/month sources, trusted evidence, scoped run state,
+paginated reads and idempotent commit. Approval is deliberately not a model
+tool. The child-process acceptance test actually exchanges protocol messages
+with a real SQLite file; this does not prove installation in Claude/Codex.
+Remote transport, real provider credentials, file permissions, export and
+production auth remain disabled. The host must enforce a trusted OS account,
+private data directory and synthetic-only operation; do not share the database.
