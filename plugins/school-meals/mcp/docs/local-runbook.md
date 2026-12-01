@@ -235,3 +235,17 @@ historical exports remain supported by selecting the historical journal when
 preparing that new plan. Old contract 2 plans must be re-staged; completed
 operation retries return the saved result, and already unsettled operations
 keep the existing trusted recovery path and target lock.
+
+### Recovery feedback and copy backups
+
+Use get_import_issues with importId, offset, limit for a redacted staging
+preview. The trusted administrator can use preview-import for actual source
+details. For verification-pending use verify_import; for effect_unknown never
+resend a write with a new key: inspect get_export_run and use trusted recovery.
+Local writes retain private .school-meals-recovery-*.bak files in the copy
+directory, containing exact pre-write bytes. Keep them out of source folders,
+Git and sync services; manage retention locally. Before any restore settle
+the operation, verify the backup digest and keep the current file separately.
+Close all external editors and use a host-exclusive private copy directory.
+The backup is not a filesystem compare-and-swap or proof against noncooperating
+external edits. Never import real pupil data in this synthetic configuration.

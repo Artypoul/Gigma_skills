@@ -118,3 +118,19 @@ An intervening journal revision makes the plan stale before dispatch, including
 when it arrives during the provider read. A freshly prepared plan may still
 explicitly select a historical journal. Completed-operation retries retain their
 original receipt; unsettled operations retain their recovery path.
+
+### MCP transport and recovery feedback
+
+The legacy stdio dispatcher now validates the initialization shape and bounds
+UTF-8 frames before parsing. For negotiated 2025-06-18 or 2025-11-25 it exposes
+structuredContent and object outputSchema, retaining the text representation
+for older clients. get_import_issues returns paginated redacted staged issues.
+Error results distinguish no approved-data effect, committed verification
+pending, and unknown write effects; only retry when the recovery instruction
+permits it. This is not a complete SDK migration or cancellable worker system.
+
+Local XLSX copy writes retain an exact pre-write .school-meals-recovery-*.bak
+in the target directory and sync durable content before replacement. The
+trusted administrator must keep the target directory private/exclusive to
+the service, close Excel and other editors, and manage backup retention.
+This is not a portable atomic CAS against arbitrary external writers.

@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { openDatabase } from '../src/db/sqlite.mjs';
 import { SchoolMealsStore, provisionSchool, registerSyntheticSource } from '../src/store.mjs';
 import { createDispatcher, toolsFor } from '../src/server.mjs';
+import { boundedLines } from '../src/transport.mjs';
+import { Readable } from 'node:stream';
 const request=(id,method,params)=>({jsonrpc:'2.0',id,method,params});
 const init=request(1,'initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'test',version:'1'}});
 const initialized={jsonrpc:'2.0',method:'notifications/initialized'};
@@ -36,7 +38,10 @@ test('stdio MCP: initialize, list, schemas, trusted approval, scoped read, real 
     assert.equal((await call('list_sources',{kind:'bad'})).error.code,-32602);
     assert.equal((await call('prepare_roster_import',{sourceVersionId,actor:'approver'})).error.code,-32602);
     assert.equal(value(await call('prepare_attendance_import',{sourceVersionId})).code,'SOURCE_KIND_MISMATCH');
-    const p=value(await call('prepare_roster_import',{sourceVersionId}));
+    const staged=await call('prepare_roster_import',{sourceVersionId});
+    const p=value(staged);assert.deepEqual(staged.result.structuredContent,p);
+    assert.deepEqual(value(await call('get_import_issues',{importId:p.importId})).rows,[]);
+    assert.ok(list.every(t=>t.outputSchema?.type==='object'));
     const approver=new SchoolMealsStore(db,{school,actor:'approver'});
     const {approvalId}=approver.approve(p.importId,p.planHash);
     const args={importId:p.importId,planHash:p.planHash,approvalId,idempotencyKey:'mcp_test'};
@@ -69,4 +74,25 @@ test('MCP export annotations flag a copy write as destructive',()=>{
   const tools=toolsFor({},{}),apply=tools.find(t=>t.name==='apply_export'),prepare=tools.find(t=>t.name==='prepare_export');
   assert.equal(apply.annotations.readOnlyHint,false);assert.equal(apply.annotations.destructiveHint,true);
   assert.equal(prepare.annotations.destructiveHint,false);
+});
+
+test('protocol validates initialization, preserves legacy results and gives safe recovery advice',()=>{
+  const store={prepare(){throw Error('COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY');}};
+  const d=createDispatcher(store);
+  assert.equal(d(request(1,'initialize',{protocolVersion:'2025-06-18'})).error.code,-32602);
+  d(init);d(initialized);
+  const r=d(request(2,'tools/call',{name:'prepare_roster_import',arguments:{sourceVersionId:'s'}})).result;
+  assert.equal(r.isError,true);assert.equal(r.structuredContent.nextAction,'VERIFY_IMPORT_OR_RETRY_IDENTICAL_KEY');
+  assert.equal(r.structuredContent.businessEffect,'committed');
+  assert.equal(d(request(3,'tools/call',{name:'list_sources',arguments:null})).error.code,-32602);
+  const old=createDispatcher(store);old(request(1,'initialize',{...init.params,protocolVersion:'2024-11-05'}));old(initialized);
+  assert.equal(old(request(2,'tools/list',{})).result.tools[0].outputSchema,undefined);
+  assert.equal(old(request(3,'tools/call',{name:'prepare_roster_import',arguments:{sourceVersionId:'s'}})).result.structuredContent,undefined);
+});
+test('byte framing rejects oversized or truncated input before dispatch and preserves split UTF-8',async()=>{
+  async function collect(chunks,max){const out=[];for await(const s of boundedLines(Readable.from(chunks),max))out.push(s);return out;}
+  const bytes=Buffer.from('Привет\n{}\n');
+  assert.deepEqual(await collect([bytes.subarray(0,1),bytes.subarray(1,5),bytes.subarray(5)],32),['Привет','{}']);
+  await assert.rejects(collect([Buffer.alloc(10),Buffer.alloc(10)],16),/MCP_FRAME_TOO_LARGE/);
+  await assert.rejects(collect([Buffer.from('{}')],16),/MCP_TRUNCATED_FRAME/);
 });

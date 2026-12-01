@@ -1,7 +1,10 @@
-import { createInterface } from 'node:readline';
+import { readFileSync } from 'node:fs';
+import { feedbackFor, operationFeedback } from './feedback.mjs';
+import { boundedLines } from './transport.mjs';
+const version=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
 import { isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
- import { createSyntheticHost, readHostConfig } from './host.mjs';
+import { createSyntheticHost, readHostConfig } from './host.mjs';
 
 const str={type:'string',minLength:1,maxLength:512};
 const hash={type:'string',pattern:'^[a-f0-9]{64}$'};
@@ -16,7 +19,7 @@ function importSummary(r){
   return r;
 }
 export function toolsFor(store,exports){
-  const tool=(name,description,inputSchema,run,readOnlyHint,destructiveHint=false)=>({name,description,inputSchema,annotations:{readOnlyHint,destructiveHint,openWorldHint:false},run});
+  const tool=(name,description,inputSchema,run,readOnlyHint,destructiveHint=false)=>({name,description,inputSchema,outputSchema:{type:'object',additionalProperties:true},annotations:{readOnlyHint,destructiveHint,openWorldHint:false},run});
   const list=[
     tool('prepare_roster_import','Stage a pre-registered synthetic roster; no approved roster is changed.',sourceSchema,a=>store.prepare(a.sourceVersionId,'roster'),false),
     tool('prepare_attendance_import','Stage a pre-registered synthetic monthly attendance snapshot.',sourceSchema,a=>store.prepare(a.sourceVersionId,'month'),false),
@@ -30,7 +33,8 @@ export function toolsFor(store,exports){
     tool('get_roster','Read a paginated synthetic registry. Names are omitted.',pageSchema,a=>store.rosterPage(a.versionId,a.offset,a.limit),true),
     tool('get_month_journal','Read verified monthly totals and a paginated grid; no names.',pageSchema,a=>store.journalPage(a.versionId,a.offset,a.limit),true),
     tool('get_class_summary','Read verified counts grouped by actual class on each date; unassigned rows remain in a separate null-class group.',pageSchema,a=>store.classSummary(a.versionId,a.offset,a.limit),true),
-    tool('get_run','Get the state of a scoped import.',object({importId:str},['importId']),a=>store.runStatus(a.importId),true)
+    tool('get_run','Get the state of a scoped import.',object({importId:str},['importId']),a=>store.runStatus(a.importId),true),
+    tool('get_import_issues','Read a paginated, redacted preview of staged issues; no names or raw source values.',object({importId:str,offset:integer(0,1000000),limit:integer(1,100)},['importId']),a=>store.importIssues(a.importId,a.offset,a.limit),true)
   ];
   if(exports){
     list.push(tool('prepare_export','Prepare an approved-copy export from a verified journal.',object({journalId:str,targetId:str},['journalId','targetId']),a=>exports.prepare(a.journalId,a.targetId),false));
@@ -49,11 +53,12 @@ function validate(schema,args){
     return Number.isSafeInteger(v)&&v>=s.minimum&&v<=s.maximum;
   });
 }
-const allowed=new Set(['ACCESS_DENIED','SOURCE_KIND_MISMATCH','INVALID_PAGE','INCOMPLETE_SOURCE_INVENTORY','INVALID_SCOPE','SOURCE_OUTSIDE_ACADEMIC_YEAR','EMPTY_ROSTER','INVALID_CALENDAR','INVALID_OBSERVATIONS','INVALID_EVIDENCE','INVALID_CONTROL','INVALID_FORECAST','INVALID_PERIOD','PERIOD_TOO_LONG','PERIOD_OUTSIDE_ROSTER','GRID_TOO_LARGE','MISSING_ATTENDANCE_RULE','INVALID_MONTH_SOURCE','PLAN_HASH_MISMATCH','APPROVAL_REQUIRED','STALE_PLAN','IDEMPOTENCY_CONFLICT','INVALID_COMMIT','COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY','UNKNOWN_ROW_KIND','INVALID_IDENTITY_MAPPING','IDENTITY_DECISION_CONFLICT','TARGET_FORBIDDEN','TARGET_LOCKED','PROVIDER_NOT_CONFIGURED','JOURNAL_NOT_VERIFIED','STALE_TARGET','STALE_JOURNAL','INVALID_EXPORT_COMMIT','UNREPRESENTABLE_JOURNAL_DAY','MISSING_STUDENT_TOTAL_MAPPING','REPORT_MAPPING_REQUIRED','INVALID_MEMBERSHIP_DECISION','EXPORT_ROW_IDENTITY_MISMATCH','EXPORT_ROW_ANCHOR_REQUIRED','EXPORT_STABLE_ID_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_MISMATCH','EXPORT_ANCHOR_MISMATCH','EXPORT_EXISTING_DAILY_CONFLICT','EXPORT_EXISTING_TOTAL_UNVERIFIED','EXPORT_PLAN_UPGRADE_REQUIRED','IMPORT_NOT_COMMITTED','SOURCE_ACCESS_CONFLICT','INVALID_EVIDENCE_BASE','STALE_EVIDENCE_BASE','INVALID_EVIDENCE_REVISION','READBACK_MISMATCH','REPORT_CAPACITY_INSUFFICIENT','EXPORT_TOO_LARGE','EXPORT_UNVERIFIED_CELL','XLSX_BINDING_REQUIRED']);
-const response=result=>({content:[{type:'text',text:JSON.stringify(result)}],isError:false});
-const error=code=>({content:[{type:'text',text:JSON.stringify({code})}],isError:true});
+const allowed=new Set(['ACCESS_DENIED','SOURCE_KIND_MISMATCH','INVALID_PAGE','INCOMPLETE_SOURCE_INVENTORY','INVALID_SCOPE','SOURCE_OUTSIDE_ACADEMIC_YEAR','EMPTY_ROSTER','INVALID_CALENDAR','INVALID_OBSERVATIONS','INVALID_EVIDENCE','INVALID_CONTROL','INVALID_FORECAST','INVALID_PERIOD','PERIOD_TOO_LONG','PERIOD_OUTSIDE_ROSTER','GRID_TOO_LARGE','MISSING_ATTENDANCE_RULE','INVALID_MONTH_SOURCE','PLAN_HASH_MISMATCH','APPROVAL_REQUIRED','STALE_PLAN','IDEMPOTENCY_CONFLICT','INVALID_COMMIT','COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY','UNKNOWN_ROW_KIND','INVALID_IDENTITY_MAPPING','IDENTITY_DECISION_CONFLICT','TARGET_FORBIDDEN','TARGET_LOCKED','PROVIDER_NOT_CONFIGURED','JOURNAL_NOT_VERIFIED','STALE_TARGET','STALE_JOURNAL','INVALID_EXPORT_COMMIT','UNREPRESENTABLE_JOURNAL_DAY','MISSING_STUDENT_TOTAL_MAPPING','REPORT_MAPPING_REQUIRED','INVALID_MEMBERSHIP_DECISION','EXPORT_ROW_IDENTITY_MISMATCH','EXPORT_ROW_ANCHOR_REQUIRED','EXPORT_STABLE_ID_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_MISMATCH','EXPORT_ANCHOR_MISMATCH','EXPORT_EXISTING_DAILY_CONFLICT','EXPORT_EXISTING_TOTAL_UNVERIFIED','EXPORT_PLAN_UPGRADE_REQUIRED','IMPORT_NOT_COMMITTED','SOURCE_ACCESS_CONFLICT','INVALID_EVIDENCE_BASE','STALE_EVIDENCE_BASE','INVALID_EVIDENCE_REVISION','READBACK_MISMATCH','REPORT_CAPACITY_INSUFFICIENT','EXPORT_TOO_LARGE','EXPORT_UNVERIFIED_CELL','XLSX_BINDING_REQUIRED','SOURCE_VERSION_CONFLICT','SOURCE_TOO_LARGE','EXPORT_PLAN_TOO_LARGE','MEMBERSHIP_REVIEW_REQUIRED','INVALID_BATCH_FILES','SOURCE_PATH_CHANGED','XLSX_READ_FAILED','INVALID_DATE_MAPPING','DATE_HEADER_MISMATCH','UNCLASSIFIED_PHYSICAL_ROW','SEPARATE_APPROVER_REQUIRED','EXPORT_LOCK_LOST','EXPORT_STATE_CHANGED','EXPORT_PLAN_CHANGED','TARGET_ID_MISMATCH']);
+const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const response=(result,structured)=>{const body=operationFeedback(result);return {content:[{type:'text',text:JSON.stringify(body)}],...(structured?{structuredContent:body}:{}),isError:false};};
+const error=(code,name,structured)=>{const body=feedbackFor(code,name);return {content:[{type:'text',text:JSON.stringify(body)}],...(structured?{structuredContent:body}:{}),isError:true};};
 export function createDispatcher(store,{exports}={}){
-  let phase='new';
+  let phase='new',structured=false;
   const tools=toolsFor(store,exports),byName=new Map(tools.map(t=>[t.name,t]));
   const envelope=(id,value,isError=false)=>({jsonrpc:'2.0',id,[isError?'error':'result']:value});
   const rpcError=(id,code,message)=>envelope(id,{code,message},true);
@@ -67,19 +72,21 @@ export function createDispatcher(store,{exports}={}){
     }
     if(msg.method==='initialize'){
       if(phase!=='new')return rpcError(id,-32600,'Already initialized');
-      if(typeof msg.params?.protocolVersion!=='string')return rpcError(id,-32602,'Invalid params');
+      if(!record(msg.params)||typeof msg.params.protocolVersion!=='string'||!record(msg.params.capabilities)||!record(msg.params.clientInfo)||typeof msg.params.clientInfo.name!=='string'||!msg.params.clientInfo.name.trim()||typeof msg.params.clientInfo.version!=='string'||!msg.params.clientInfo.version.trim())return rpcError(id,-32602,'Invalid params');
       const supported=['2025-11-25','2025-06-18','2025-03-26','2024-11-05'];
-      phase='initializing';
-      return envelope(id,{protocolVersion:supported.includes(msg.params.protocolVersion)?msg.params.protocolVersion:supported[0],capabilities:{tools:{listChanged:false}},serverInfo:{name:'school-meals-synthetic',version:'0.1.0'},instructions:'Synthetic data only. Host registers sources and supplies approvals. Only pre-registered synthetic inputs and, if enabled, separately approved synthetic copies.'});
+      phase='initializing';const protocolVersion=supported.includes(msg.params.protocolVersion)?msg.params.protocolVersion:supported[0];
+      structured=['2025-11-25','2025-06-18'].includes(protocolVersion);
+      return envelope(id,{protocolVersion,capabilities:{tools:{listChanged:false}},serverInfo:{name:'school-meals-synthetic',version},instructions:'Synthetic data only. Host registers sources and supplies approvals. Only pre-registered synthetic inputs and, if enabled, separately approved synthetic copies.'});
     }
     if(msg.method==='ping')return envelope(id,{});
     if(phase!=='ready')return rpcError(id,-32000,'Not initialized');
-    if(msg.method==='tools/list')return envelope(id,{tools:tools.map(({run,...descriptor})=>descriptor)});
+    if(msg.method==='tools/list')return envelope(id,{tools:tools.map(({run,outputSchema,...descriptor})=>structured?{...descriptor,outputSchema}:descriptor)});
     if(msg.method!=='tools/call')return rpcError(id,-32601,'Method not found');
-    const t=byName.get(msg.params?.name),args=msg.params?.arguments??{};
+    const t=byName.get(msg.params?.name),args=msg.params?.arguments===undefined?{}:msg.params.arguments;
     if(!t||!validate(t.inputSchema,args))return rpcError(id,-32602,'Invalid tool or arguments');
-    try{const result=t.run(args);return result&&typeof result.then==='function'?result.then(v=>envelope(id,response(v)),e=>envelope(id,error(allowed.has(e?.message)?e.message:'OPERATION_FAILED'))):envelope(id,response(result));}
-    catch(e){return envelope(id,error(allowed.has(e?.message)?e.message:'OPERATION_FAILED'));}
+    const failed=e=>envelope(id,error(allowed.has(e?.message)?e.message:'OPERATION_FAILED',t.name,structured));
+    try{const result=t.run(args);return result&&typeof result.then==='function'?result.then(v=>envelope(id,response(v,structured)),failed):envelope(id,response(result,structured));}
+    catch(e){return failed(e);}
   };
 }
 async function main(){
@@ -94,24 +101,15 @@ async function main(){
     db=host.db;dispatch=createDispatcher(host.store);
   }
   // Bounded framing before parse; never log source payloads or stack traces.
-  const input=createInterface({input:process.stdin,crlfDelay:Infinity,terminal:false});
-  let pendingBytes=0,overLimit=false;
-  process.stdin.prependListener('data',chunk=>{
-    for(const byte of chunk){
-      if(byte===10){pendingBytes=0;continue;}
-      if(++pendingBytes>65536){overLimit=true;process.stdin.destroy();input.close();break;}
-    }
-  });
   try{
-    for await(const line of input){
-      if(overLimit||Buffer.byteLength(line)>65536)break;
-      let result;
-      try{result=await dispatch(JSON.parse(line));}
-      catch{result={jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}};}
+    for await(const line of boundedLines(process.stdin)){
+      let message,result;
+      try{message=JSON.parse(line);}catch{result={jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}};}
+      if(result===undefined)result=await dispatch(message);
       if(result!==null){
-        const encoded=JSON.stringify(result)+'\n';
-        if(Buffer.byteLength(encoded)>2*1024*1024){process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:result.id,error:{code:-32000,message:'Response too large; request a smaller page'}})+'\n');}
-        else if(!process.stdout.write(encoded))await new Promise(resolve=>process.stdout.once('drain',resolve));
+        let encoded=JSON.stringify(result)+'\n';
+        if(Buffer.byteLength(encoded)>2*1024*1024)encoded=JSON.stringify({jsonrpc:'2.0',id:result.id,error:{code:-32000,message:'Response too large; request a smaller page'}})+'\n';
+        if(!process.stdout.write(encoded))await new Promise(resolve=>process.stdout.once('drain',resolve));
       }
     }
   }finally{db.close();}

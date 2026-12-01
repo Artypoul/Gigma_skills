@@ -327,6 +327,21 @@ export class SchoolMealsStore {
     this.#linkedAccess(this.#source(i.source_id));
     return {kind:i.kind,planHash:i.hash,payload:parse(i.payload)};
   }
+  importIssues(id,offset=0,limit=25){
+    check(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100,'INVALID_PAGE');
+    const {kind,planHash,payload}=this.preview(id);
+    const issues=[];
+    if(kind==='roster'){
+      for(const row of payload)if(row.issue)issues.push({position:row.position,code:row.issue});
+    }else{
+      const positions=new Map(payload.doc.target.rows.map((r,i)=>[r.key,i+1]));
+      for(const i of payload.issues)issues.push({position:positions.get(i.rowKey),date:i.date,code:i.code});
+      for(const row of auditMealJournal(payload.doc,'plan').expected)for(const d of row.days){
+        if(['U','C'].includes(d.attendance)||['U','C'].includes(d.meal))issues.push({position:positions.get(row.key),date:d.date,code:'UNRESOLVED_DAY',attendance:d.attendance,meal:d.meal});
+      }
+    }
+    return {importId:id,kind,planHash,totalIssues:issues.length,rows:issues.slice(offset,offset+limit),nextOffset:offset+limit<issues.length?offset+limit:null};
+  }
   approve(id,planHash){
     return transaction(this.#db,()=>{
       this.#role(['approver']);const i=this.#import(id);this.#linkedAccess(this.#source(i.source_id));

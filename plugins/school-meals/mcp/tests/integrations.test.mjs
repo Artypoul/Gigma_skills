@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, realpathSync, copyFileSync, readFileSync, writeFileSync, linkSync, unlinkSync } from 'node:fs';
+import { mkdtempSync, rmSync, realpathSync, copyFileSync, readFileSync, writeFileSync, linkSync, unlinkSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -68,6 +68,8 @@ test('XLSX actual ZIP/XML read: shared strings, formulas, hidden rows, explicit 
   const copy=join(dir,'copy.xlsx'),original=readFileSync(path);copyFileSync(path,copy);
   const writer=new XlsxCopyProvider({syntheticOnly:true,allowedCopies:[{id:'copy',path:copy}],forbiddenPaths:[path],pythonExecutable:realpathSync(python)});
   const before=writer.read('copy');writer.writeCells('copy',[{sheetId:'1',row:3,column:3,value:7}],before.version);
+  const backups=readdirSync(dir).filter(name=>name.startsWith('.school-meals-recovery-')&&name.endsWith('.bak'));
+  assert.equal(backups.length,1);assert.deepEqual(readFileSync(join(dir,backups[0])),original);
   const after=writer.read('copy');assert.equal(after.sheets[0].rows[2].cells[2].value,7);assert.equal(after.sheets[0].rows[0].cells[1].formula,'=1+1');assert.deepEqual(readFileSync(path),original);assert.deepEqual(after.sheets[0].structure.mergeCells,before.sheets[0].structure.mergeCells);
   assert.throws(()=>writer.writeCells('copy',[{sheetId:'1',row:2,column:1,value:4}],after.version),/XLSX_WRITE_FAILED/);
   assert.throws(()=>writer.writeCells('copy',[{sheetId:'1',row:1,column:2,value:4}],after.version),/XLSX_WRITE_FAILED/);

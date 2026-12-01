@@ -3,11 +3,13 @@ on:
   pull_request:
     paths:
       - 'plugins/school-meals/mcp/**'
+      - 'plugins/school-meals/skills/fill-meal-attendance/scripts/**'
       - '.github/workflows/school-meals-mcp.yml'
   push:
     branches: [main]
     paths:
       - 'plugins/school-meals/mcp/**'
+      - 'plugins/school-meals/skills/fill-meal-attendance/scripts/**'
       - '.github/workflows/school-meals-mcp.yml'
 permissions:
   contents: read

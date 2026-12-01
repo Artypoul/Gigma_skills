@@ -330,11 +330,38 @@ def write_copy(path, request):
                 for info in zin.infolist():
                     zout.writestr(info, modified.get(info.filename, zin.read(info.filename)))
             encode_snapshot(read_book(temp))
-            require(hashlib.sha256(read_blob(path)).hexdigest() == snapshot["version"])
             with open(temp, "r+b") as f:
                 f.flush()
                 os.fsync(f.fileno())
+            # Retain exact pre-write bytes in a private, uniquely named recovery
+            # artifact. Never overwrite another backup or remove a completed
+            # backup after an ambiguous provider outcome.
+            require(hashlib.sha256(read_blob(path)).hexdigest() == snapshot["version"])
+            backup_fd, backup_path = tempfile.mkstemp(prefix=".school-meals-recovery-", suffix=".bak", dir=os.path.dirname(path))
+            try:
+                with os.fdopen(backup_fd, "wb") as backup:
+                    backup.write(blob)
+                    backup.flush()
+                    os.fsync(backup.fileno())
+            except Exception:
+                os.unlink(backup_path)
+                raise
+            if os.name != "nt":
+                dir_fd = os.open(os.path.dirname(path), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                try:
+                    os.fsync(dir_fd)
+                finally:
+                    os.close(dir_fd)
+            # Last possible check. This is not a filesystem CAS against
+            # uncooperative external editors; the copy must be host-exclusive.
+            require(hashlib.sha256(read_blob(path)).hexdigest() == snapshot["version"])
             os.replace(temp, path)
+            if os.name != "nt":
+                dir_fd = os.open(os.path.dirname(path), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                try:
+                    os.fsync(dir_fd)
+                finally:
+                    os.close(dir_fd)
         finally:
             if os.path.exists(temp):
                 os.unlink(temp)
