@@ -25,6 +25,7 @@ Always read [workflow](references/workflow.md) and [evidence contract](reference
 - Regression/benchmark gates: [verification](references/verification.md).
 - Consult [source index](references/source-index.md) for pinned specialist upstreams, as reference material only.
 - Persist the working state using [plan template](templates/refactor-plan.md), [task manifest](templates/refactor-manifest.json) and [evidence ledger](templates/evidence-ledger.md), or extend the project's existing tracker rather than create competing state.
+- Check manifest structure, exact revision, task graph and history using the optional first-party [read-only checker](scripts/check-manifest.py) described in the evidence contract. It never authorizes or executes migrations; map existing trackers rather than overwrite them. In GitHub-only mode, perform equivalent checks against actual pinned sources if Python is unavailable.
 - Evaluate behavior against [acceptance scenarios](references/acceptance-scenarios.md).
 
 ## One lifecycle: G0–G7

@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Read-only structure/history checker; never verifies live data or authorizes actions."""
+import argparse
+import json
+import re
+import sys
+from collections import deque
+from pathlib import Path
+
+GATES = tuple(f"G{i}" for i in range(8))
+STATUSES = ("confirmed", "unverified", "blocked", "failed")
+TASK_STATES = ("pending", "in_progress", "blocked", "verified", "cancelled")
+SHA = re.compile(r"[0-9a-f]{40}")
+
+
+class ManifestError(ValueError):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise ManifestError(message)
+
+
+def nonempty(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def identifier(value):
+    return nonempty(value) and value == value.strip()
+
+
+def sha(value):
+    return isinstance(value, str) and SHA.fullmatch(value) is not None
+
+
+def array(value, label):
+    require(isinstance(value, list), f"{label} must be an array")
+    return value
+
+
+def ids(value, label):
+    result = array(value, label)
+    require(all(identifier(x) for x in result), f"{label} contains an invalid ID")
+    require(len(set(result)) == len(result), f"{label} contains duplicate IDs")
+    return result
+
+
+def records(value, label):
+    result = {}
+    for item in array(value, label):
+        require(isinstance(item, dict), f"{label} entries must be objects")
+        key = item.get("id")
+        require(identifier(key), f"{label} entry has an invalid ID")
+        require(key not in result, f"{label} duplicate ID: {key}")
+        result[key] = item
+    return result
+
+
+def fields(record, names, label):
+    for name in names:
+        require(nonempty(record.get(name)), f"{label}.{name} must be nonempty text")
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def reject_constant(value):
+    raise ManifestError(f"non-standard JSON constant: {value}")
+
+
+def load_manifest(path):
+    return json.loads(
+        Path(path).read_text(encoding="utf-8-sig"),
+        object_pairs_hook=unique_object,
+        parse_constant=reject_constant,
+    )
+
+
+def validate_manifest(manifest, actual_head=None):
+    """Return structural candidates, not execution permission or factual proof."""
+    require(isinstance(manifest, dict), "manifest must be an object")
+    require(type(manifest.get("schema_version")) is int and manifest["schema_version"] == 1,
+            "unsupported schema_version")
+    require(manifest.get("mode") in ("audit", "plan", "implement"), "invalid mode")
+    require(all(k in manifest for k in ("repository", "baseline_sha", "current_sha")),
+            "missing repository/baseline_sha/current_sha")
+    baseline, current = manifest["baseline_sha"], manifest["current_sha"]
+    pinned = sha(baseline) and sha(current) and nonempty(manifest["repository"])
+    blank = baseline is None and current is None and manifest["repository"] is None
+    require(pinned or blank, "repository and both full commit SHAs must be pinned together")
+    if actual_head is not None:
+        require(sha(actual_head), "--head must be a full lowercase Git SHA")
+        require(pinned and current == actual_head, "manifest HEAD differs from actual HEAD; reopen affected evidence")
+
+    tasks = records(manifest.get("tasks"), "tasks")
+    evidence = records(manifest.get("evidence"), "evidence")
+    decisions = records(manifest.get("decision_locks"), "decision_locks")
+    gates = records(manifest.get("gates"), "gates")
+    require(set(gates) == set(GATES), "manifest must contain exactly G0-G7")
+    require(not set(tasks).intersection(gates), "task IDs must not collide with gate IDs")
+    require(pinned or (manifest["mode"] == "plan" and not tasks and not evidence and not decisions
+                       and all(g.get("status") == "unverified" for g in gates.values())),
+            "only an empty plan template may have unpinned revisions")
+
+    for key, decision in decisions.items():
+        fields(decision, ("decision", "source"), f"decision {key}")
+    subjects = set(tasks) | set(gates)
+    for key, record in evidence.items():
+        label = f"evidence {key}"
+        fields(record, ("subject", "claim", "source", "result", "scope", "limitations"), label)
+        require(record["subject"] in subjects, f"{label} has an unknown subject")
+        require(record.get("status") in STATUSES, f"{label} has an invalid status")
+        require(sha(record.get("revision")), f"{label} needs an exact revision")
+
+    def check_refs(record, subject, expected=None):
+        refs = ids(record.get("evidence_ids"), f"{subject}.evidence_ids")
+        if expected is not None:
+            require(bool(refs), f"{subject} needs {expected} evidence")
+        for key in refs:
+            require(key in evidence, f"{subject} references missing evidence {key}")
+            item = evidence[key]
+            require(item["subject"] == subject, f"{subject} references evidence for a different subject: {key}")
+            if expected is not None:
+                require(item["status"] == expected and item["revision"] == current,
+                        f"{subject} needs current {expected} evidence: {key}")
+        return refs
+
+    for key, gate in gates.items():
+        status = gate.get("status")
+        require(status in STATUSES, f"{key} has an invalid status")
+        check_refs(gate, key, status if status in ("confirmed", "failed") else None)
+        if status in ("blocked", "failed"):
+            fields(gate, ("reason", "next_action"), key)
+
+    children = {key: [] for key in tasks}
+    indegree = {}
+    dependencies = {}
+    for key, task in tasks.items():
+        fields(task, ("title",), f"task {key}")
+        require(task.get("kind") in ("work", "cutover", "contract"), f"{key} has an invalid kind")
+        status = task.get("status")
+        require(status in TASK_STATES, f"{key} has an invalid status")
+        deps = ids(task.get("depends_on"), f"{key}.depends_on")
+        dependencies[key] = deps
+        indegree[key] = len(deps)
+        for dep in deps:
+            require(dep in tasks, f"{key} references missing dependency {dep}")
+            children[dep].append(key)
+        check_refs(task, key, "confirmed" if status == "verified" else None)
+        if status == "verified":
+            require(task.get("verified_sha") == current, f"{key} has a stale verified_sha")
+        else:
+            require(task.get("verified_sha") is None, f"{key} must clear verified_sha when reopened")
+        if status == "blocked":
+            fields(task, ("blocker", "next_action"), key)
+        if status == "cancelled":
+            fields(task, ("cancellation_reason", "decision_id"), key)
+            require(task["decision_id"] in decisions, f"{key} needs a recorded cancellation decision")
+        if task["kind"] in ("cutover", "contract") and status in ("in_progress", "verified"):
+            fields(task, ("decision_id", "data_preservation_record"), key)
+            require(task["decision_id"] in decisions, f"{key} needs a recorded owner decision")
+        if status in ("in_progress", "verified"):
+            for dep in deps:
+                require(tasks[dep].get("status") == "verified",
+                        f"{key} has an unverified prerequisite {dep}")
+
+    # Kahn's algorithm avoids recursion depth failures on large project plans.
+    queue = deque(key for key, degree in indegree.items() if degree == 0)
+    visited = 0
+    while queue:
+        key = queue.popleft()
+        visited += 1
+        for child in children[key]:
+            indegree[child] -= 1
+            if indegree[child] == 0:
+                queue.append(child)
+    require(visited == len(tasks), "task dependency graph contains a cycle")
+
+    # G7 can report an incomplete implementation; it is not a readiness gate.
+    # Work candidates require the planning gates and an explicitly observed HEAD.
+    ready, owner_gated = [], []
+    head_checked = actual_head is not None
+    planning_confirmed = all(gates[g]["status"] == "confirmed" for g in GATES[:4])
+    if head_checked and manifest["mode"] == "implement" and planning_confirmed:
+        for key, task in tasks.items():
+            if task["status"] == "pending" and all(tasks[d]["status"] == "verified" for d in dependencies[key]):
+                (ready if task["kind"] == "work" else owner_gated).append(key)
+    return {
+        "valid": True,
+        "head_checked": head_checked,
+        "planning_gates_confirmed": planning_confirmed,
+        "ready_work_candidates": ready,
+        "owner_gated_candidates": owner_gated,
+        "execution_authorized": False,
+    }
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False)
+
+
+def validate_history(previous, current):
+    """Verify retained IDs and immutable evidence/decision records against a trusted snapshot."""
+    validate_manifest(previous)
+    validate_manifest(current)
+    if previous["repository"] is not None:
+        require(previous["repository"] == current["repository"], "repository changed across snapshots")
+        require(previous["baseline_sha"] == current["baseline_sha"], "baseline changed across snapshots")
+    for section in ("tasks", "evidence", "decision_locks"):
+        before = records(previous[section], section)
+        after = records(current[section], section)
+        for key, record in before.items():
+            require(key in after, f"history lost {section} ID {key}; retain the record")
+            if section != "tasks":
+                require(canonical(record) == canonical(after[key]),
+                        f"history rewrote {section} ID {key}; append a new record instead")
+            else:
+                new = after[key]
+                require(record["kind"] == new["kind"] and record["title"] == new["title"],
+                        f"task identity changed: {key}; cancel and add a new task if scope changed")
+                if record["depends_on"] != new["depends_on"]:
+                    decision = new.get("dependency_change_decision_id")
+                    require(identifier(decision) and decision in records(current["decision_locks"], "decision_locks")
+                            and decision not in records(previous["decision_locks"], "decision_locks"),
+                            f"dependency change for {key} needs a new recorded decision")
+                    require(new["status"] not in ("in_progress", "verified"),
+                            f"dependency change for {key} requires reopening the task")
+                if record["status"] == "cancelled":
+                    require(new["status"] == "cancelled", f"cancelled task {key} must remain in history")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("--head", help="actual full commit SHA obtained separately from Git or connector")
+    parser.add_argument("--previous", type=Path, help="trusted preceding manifest snapshot")
+    args = parser.parse_args(argv)
+    try:
+        manifest = load_manifest(args.manifest)
+        result = validate_manifest(manifest, args.head)
+        if args.previous is not None:
+            validate_history(load_manifest(args.previous), manifest)
+        result["history_checked"] = args.previous is not None
+    except (OSError, UnicodeError, ValueError, RecursionError) as exc:
+        print(f"Invalid manifest: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

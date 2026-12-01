@@ -12,4 +12,5 @@
 - Migration matrix / reconciliation / cutover stop conditions:
 - [Data preservation record](data-preservation-record.md) for affected authoritative datasets, durable operations, checkpoint and restore evidence (or evidence-backed not applicable):
 - Verification matrix / review gate / current revision:
+- Previous tracker snapshot / current-head manifest check / structural work candidates and owner-gated tasks:
 - Blocked branches / independent ready work / next safe action:

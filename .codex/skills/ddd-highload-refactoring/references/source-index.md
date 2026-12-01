@@ -15,7 +15,7 @@ Gigma canonical API standard: resolve `backend-workflow:ddd-api-standard` from t
 
 ## Offline specialist documents
 
-The local snapshots below are **reference-only**. The original entrypoints are renamed to `upstream-skill.md` to prevent accidental activation; source text is unchanged. Read local Gigma workflow first. Upstream links to other skills, tools, root files, excluded scripts/evals or original SKILL.md names refer to the pinned source repository, not a local execution capability. No scripts, hooks, external plugins or dependencies are installed. See [provenance](../sources.json) for each included file and its original Git blob SHA.
+The local snapshots below are **reference-only**. The original entrypoints are renamed to `upstream-skill.md` to prevent accidental activation; source text is unchanged. Read local Gigma workflow first. Upstream links to other skills, tools, root files, excluded scripts/evals or original SKILL.md names refer to the pinned source repository, not a local execution capability. No upstream scripts, hooks, external plugins or dependencies are installed. The optional Gigma-authored manifest checker is read-only and has no external dependencies. See [provenance](../sources.json) for each included file and its original Git blob SHA.
 
 | Local reference | Coverage |
 | --- | --- |
