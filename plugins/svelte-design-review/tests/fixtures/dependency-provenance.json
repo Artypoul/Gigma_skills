@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "policy": "Only public registry dependency metadata; exact versions and integrity retained. No upstream application code or scripts copied. Test packages are outside installed skill.",
+  "sources": [
+    {
+      "fixture": "browser",
+      "source": "H2D pinned lock at eff607226a20098679494ae746f0ee0015f635c0",
+      "count": 3,
+      "versions": {
+        "playwright": "1.62.1"
+      }
+    },
+    {
+      "fixture": "svelte4",
+      "source": "GoogleChromeLabs/css-web-ui-demos blob c4da3aa1ef756925c3b585df32096442eb48e7c4",
+      "count": 95,
+      "versions": {
+        "svelte": "4.2.20",
+        "svelte-check": "4.2.1",
+        "typescript": "5.8.3",
+        "vite": "5.4.19",
+        "@sveltejs/vite-plugin-svelte": "3.1.2",
+        "@sveltejs/kit": "2.21.1",
+        "@sveltejs/adapter-static": "3.0.8"
+      }
+    },
+    {
+      "fixture": "svelte5",
+      "source": "benjiyaya/Calliope blob 79f537f2dfbcba33ffd43ccce420bac8c1d21ebe",
+      "count": 109,
+      "versions": {
+        "svelte": "5.56.7",
+        "svelte-check": "4.7.3",
+        "typescript": "5.9.3",
+        "vite": "6.4.3",
+        "@sveltejs/vite-plugin-svelte": "5.1.1",
+        "@sveltejs/kit": "2.70.3",
+        "@sveltejs/adapter-static": "3.0.10"
+      }
+    }
+  ]
+}
