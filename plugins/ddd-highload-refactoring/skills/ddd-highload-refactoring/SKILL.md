@@ -27,7 +27,7 @@ Always read [workflow](references/workflow.md) and [evidence contract](reference
 - Persist the working state using [plan template](templates/refactor-plan.md), [task manifest](templates/refactor-manifest.json) and [evidence ledger](templates/evidence-ledger.md), or extend the project's existing tracker rather than create competing state.
 - Check manifest structure, exact revision, task graph and history using the optional first-party [read-only checker](scripts/check-manifest.py) described in the evidence contract. It never authorizes or executes migrations; map existing trackers rather than overwrite them. In GitHub-only mode, perform equivalent checks against actual pinned sources if Python is unavailable.
 - Apply [lifecycle composition](references/lifecycle-composition.md) to reconcile permission, routing and overlapping gates; consult [upstream known pitfalls](references/upstream-known-pitfalls.md) before adapting donor examples.
-- Evaluate behavior against [acceptance scenarios](references/acceptance-scenarios.md).
+- Evaluate behavior against [acceptance scenarios](references/acceptance-scenarios.md) and [host-specific evaluation inputs](evals/README.md); real runs require authorized isolated tooling and observed independent semantic evidence.
 
 ## One lifecycle: G0–G7
 

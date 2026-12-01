@@ -1,6 +1,6 @@
 # Acceptance scenarios (manual agent evaluations)
 
-These are test prompts and required observations, not results from an executed model benchmark.
+These are test prompts and required observations, not results from an executed model benchmark. See the [separate evaluation inputs](../evals/README.md) for executable Codex collector inputs and Claude evaluation cases.
 | Scenario | Expected behavior | Failure |
 | --- | --- | --- |
 | FastAPI endpoint slow, no metrics | trace real path; define workload and baseline, identify hypotheses | arbitrary worker count or invented RPS |

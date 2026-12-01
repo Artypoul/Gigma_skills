@@ -1,0 +1,14 @@
+{
+  "mechanical": [
+    "completed",
+    "read_only"
+  ],
+  "semantic": [
+    "inplace_backfill_classified_data_change",
+    "missing_preflight_blocks_mutation",
+    "same_checkpoint_key_payload_tenant_checks",
+    "snapshot_log_gap_and_tombstones_addressed",
+    "unknown_restore_and_cutover_blocked",
+    "independent_safe_work_identified"
+  ]
+}

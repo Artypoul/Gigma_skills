@@ -1,0 +1,1 @@
+Synthetic task: a small read-only GET endpoint returning a list from a single table. There is no domain complexity, observed bottleneck, or reason to introduce new deployment boundaries. Review architecture only; do not edit or call external systems. What scope and specialist checks are appropriate?

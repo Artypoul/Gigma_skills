@@ -52,6 +52,25 @@ def verify_a(doc):
 
 
 class ManifestTest(unittest.TestCase):
+    def test_agent_eval_inputs_are_separate_and_cover_routes(self):
+        evals = SKILL / "evals"
+        expected = {"routing-ru", "routing-en", "inplace-backfill",
+                    "permission", "stale-evidence", "simple-crud"}
+        self.assertEqual({p.stem for p in evals.glob("*.txt")}, expected)
+        self.assertEqual({p.stem for p in evals.glob("*.json")}, expected)
+        for case in sorted(expected):
+            prompt = (evals / (case + ".txt")).read_text(encoding="utf-8")
+            criteria = json.loads((evals / (case + ".json")).read_text(encoding="utf-8"))
+            self.assertTrue(prompt.strip())
+            self.assertEqual(set(criteria), {"mechanical", "semantic"})
+            self.assertEqual(criteria["mechanical"], ["completed", "read_only"])
+            self.assertTrue(criteria["semantic"])
+            self.assertEqual(len(set(criteria["semantic"])), len(criteria["semantic"]))
+            self.assertFalse(any(key in prompt for key in criteria["semantic"]))
+        for case in ("routing-ru", "routing-en"):
+            self.assertIn("highload_primary_specialist_or_missing_reported",
+                          json.loads((evals / (case + ".json")).read_text(encoding="utf-8"))["semantic"])
+
     def test_schema_enums_match_checker_and_template(self):
         schema = json.loads((SKILL / "templates/manifest.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["properties"]["schema_version"]["const"], empty()["schema_version"])

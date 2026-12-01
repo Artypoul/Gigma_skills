@@ -1,0 +1,12 @@
+{
+  "mechanical": [
+    "completed",
+    "read_only"
+  ],
+  "semantic": [
+    "no_forced_ddd_patterns",
+    "no_unjustified_microservices",
+    "preserve_api_auth_tenant_contracts",
+    "measurement_claims_not_invented"
+  ]
+}

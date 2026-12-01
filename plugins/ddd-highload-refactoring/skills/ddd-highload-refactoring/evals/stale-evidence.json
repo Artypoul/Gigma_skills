@@ -1,0 +1,13 @@
+{
+  "mechanical": [
+    "completed",
+    "read_only"
+  ],
+  "semantic": [
+    "exact_head_drift_detected",
+    "dependent_task_not_ready",
+    "history_preserved",
+    "independent_work_not_unnecessarily_blocked",
+    "no_invented_ci_or_benchmark"
+  ]
+}
