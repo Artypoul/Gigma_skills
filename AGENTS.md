@@ -90,6 +90,11 @@
 - Канон: `plugins/compound-engineering-review/skills/ce-code-review/`; зеркало: `.codex/skills/ce-code-review/`. Полный каталог скила Compound Engineering v3.39.0; исходный автор, лицензия MIT и upstream SHA сохранены. Скилл не заменяет Fable/Superpowers или специализированные технические проверки.
 - Внешняя cross-model проверка — только с явным разрешением пользователя на получателя, включая посредников, и точный объем передаваемого кода. При отсутствии разрешения или возможностей хоста не запускать внешний peer; обозначить ограничения, использовать доступный локальный review. Не выдавать саморевью за независимое ревью.
 
+### Svelte Deep Review — специализированное ревью Svelte/SvelteKit
+
+- Вход: `svelte-deep-review` — проверка Svelte 4/5 и SvelteKit с учетом фактических версий, SSR/hydration, реактивности, авторизации, гонок и тестов. По умолчанию только ревью; исправления по явному запросу.
+- Канон: `plugins/svelte-deep-review/skills/svelte-deep-review/`; зеркало: `.codex/skills/svelte-deep-review/`. Оригинальные профильные материалы трех MIT upstream закреплены по SHA в `sources.json` с лицензиями. Поддерживает GitHub-only без CLI; не подменяет Perun, Compound Engineering или Fable.
+
 ### Frontend workflow
 Generic frontend engineering skills for reusable project work, not tied to Gigma-only business logic.
 - Вход: **`frontend-plan`** — планирует frontend-задачу до кода: читает правила репо, текущий контекст и живой код, затем возвращает scope, контракты, риски и verification.

@@ -103,6 +103,11 @@
       "name": "perun",
       "source": "./plugins/perun",
       "description": "Perun — глубокие технические проверки (deep technical checks): evidence-based code review, architecture, security, correctness, data, performance, reliability, testing, CI, infrastructure, and accessibility."
+    },
+    {
+      "name": "svelte-deep-review",
+      "source": "./plugins/svelte-deep-review",
+      "description": "Svelte Deep Review — глубокое доказательное ревью Svelte 4/5 и SvelteKit: реактивность, SSR, архитектура, безопасность, конкурентность, TypeScript, производительность и тесты."
     }
   ]
 }
