@@ -221,10 +221,18 @@ class ManifestTest(unittest.TestCase):
             path = Path(tmp) / "manifest.json"
             original = json.dumps(fixture()).encode()
             path.write_bytes(original)
+            previous = Path(tmp) / "previous.json"
+            previous.write_bytes(original)
             proc = subprocess.run([sys.executable, "-B", str(SCRIPT), str(path), "--head", HEAD,
-                                   "--previous", str(path)], capture_output=True, text=True, timeout=10)
+                                   "--previous", str(previous)], capture_output=True, text=True, timeout=10)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertTrue(json.loads(proc.stdout)["history_checked"])
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(previous.read_bytes(), original)
+            proc = subprocess.run([sys.executable, "-B", str(SCRIPT), str(path),
+                                   "--previous", str(path)], capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("distinct trusted snapshot", proc.stderr)
             self.assertEqual(path.read_bytes(), original)
             bad = b'{"schema_version":1,"schema_version":2}'
             path.write_bytes(bad)

@@ -245,6 +245,8 @@ def main(argv=None):
         manifest = load_manifest(args.manifest)
         result = validate_manifest(manifest, args.head)
         if args.previous is not None:
+            require(not args.manifest.samefile(args.previous),
+                    "--previous must be a distinct trusted snapshot, not the current file")
             validate_history(load_manifest(args.previous), manifest)
         result["history_checked"] = args.previous is not None
     except (OSError, UnicodeError, ValueError, RecursionError) as exc:
