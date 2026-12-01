@@ -158,6 +158,13 @@ export class SchoolMealsStore {
   #monthDocument(source,actor=this.#actor){
     const p=source.data,r=this.#roster(p.rosterId,actor),dates=dateList(p.start,p.end);
     check(p.start>=r.start&&p.end<=r.end,'PERIOD_OUTSIDE_ROSTER');
+    if(p.evidenceRevision){
+      const e=p.evidenceRevision;
+      const base=this.#one('SELECT j.revision,j.source_id,p.roster_id,p.start,p.end FROM journals j JOIN periods p ON p.school_id=j.school_id AND p.id=j.period_id JOIN verified_journals v ON v.school_id=j.school_id AND v.journal_id=j.id WHERE j.school_id=? AND j.id=?',e.baseJournalId);
+      check(base&&str(e.ref)&&str(e.actor)&&base.source_id===e.baseSourceVersionId&&base.revision===e.baseRevision&&base.roster_id===p.rosterId&&base.start===p.start&&base.end===p.end,'INVALID_EVIDENCE_BASE');
+      this.#source(base.source_id,actor);
+      check(this.#monthBase(p)===base.revision,'STALE_EVIDENCE_BASE');
+    }
     const rosterKeys=new Set(r.entries.map(e=>e.row_key)),dateSet=new Set(dates);
     check(r.entries.length*dates.length<=100000,'GRID_TOO_LARGE');
     const calendar=p.calendar,observations=p.observations;
@@ -213,7 +220,44 @@ export class SchoolMealsStore {
     const plan=auditMealJournal(doc,'plan');
     return {doc,issues,rows:r.entries.length,cells:plan.expected.reduce((n,x)=>n+x.days.length,0)};
   }
-  #linkedAccess(source,actor=this.#actor){if(source.kind==='month')this.#roster(source.data.rosterId,actor);}
+  #linkedAccess(source,actor=this.#actor){
+    if(source.kind==='month'){
+      this.#roster(source.data.rosterId,actor);
+      if(source.data.evidenceRevision)this.#source(source.data.evidenceRevision.baseSourceVersionId,actor);
+    }
+  }
+  // Trusted local administration only. Append evidence to a complete verified
+  // monthly snapshot; neither model input nor a new workbook is required.
+  registerMealEvidence({baseJournalId,sourceRef,updates,actors}){
+    this.#role(['operator']);
+    check(str(baseJournalId)&&str(sourceRef)&&updates&&typeof updates==='object'&&!Array.isArray(updates),'INVALID_EVIDENCE_REVISION');
+    const allowed=['calendar','mealFacts','corrections','forecasts','control','attendanceDrivesMeal','attendanceRuleRef'];
+    const fields=Object.keys(updates);
+    check(fields.length>0&&fields.every(k=>allowed.includes(k)),'INVALID_EVIDENCE_REVISION');
+    const verified=this.readJournal(baseJournalId);
+    check(verified.report,'JOURNAL_NOT_VERIFIED');
+    const j=this.#one('SELECT source_id,revision FROM journals WHERE school_id=? AND id=?',baseJournalId);
+    const base=this.#source(j.source_id),payload=structuredClone(base.data);
+    const rowFields={calendar:f=>key(f.rowKey,f.date),mealFacts:f=>key(f.key,f.date),corrections:f=>key(f.key,f.date),forecasts:f=>f.date};
+    for(const field of fields){
+      const value=updates[field];
+      if(Object.hasOwn(rowFields,field)){
+        const getKey=rowFields[field];
+        check(Array.isArray(value)&&value.length>0&&value.length<=100000&&value.every(f=>f&&typeof f==='object'&&!Array.isArray(f)&&day(f.date)&&str(f.ref)&&(field==='calendar'?str(f.rowKey):field==='forecasts'?day(f.from):str(f.key)))&&unique(value,getKey),'INVALID_EVIDENCE_REVISION');
+        const entries=index(payload[field]??[],getKey);
+        for(const entry of value)entries.set(getKey(entry),entry);
+        payload[field]=[...entries.values()];
+      }else if(field==='control'&&value===null)delete payload.control;
+      else payload[field]=value;
+    }
+    payload.evidenceRevision={baseJournalId,baseSourceVersionId:j.source_id,baseRevision:j.revision,ref:sourceRef,actor:this.#actor};
+    check(Array.isArray(actors)&&actors.every(a=>{try{this.#source(j.source_id,a);return true;}catch{return false;}}),'ACCESS_DENIED');
+    const sourceKey='meal-evidence:'+baseJournalId,version=hash(payload);
+    const prior=this.#one('SELECT id FROM sources WHERE school_id=? AND source_key=? AND version=?',sourceKey,version);
+    if(!prior)this.#monthDocument({id:'evidence-preview',fingerprint:version,data:payload});
+    const sourceVersionId=registerSyntheticSource(this.#db,{school:this.#school,sourceKey,version,kind:'month',payload,actors});
+    return {sourceVersionId,kind:'month',baseJournalId,baseRevision:j.revision};
+  }
   prepare(sourceId,expectedKind){
     return transaction(this.#db,()=>{
       this.#role(['operator']);const source=this.#source(sourceId);check(expectedKind===undefined||expectedKind===source.kind,'SOURCE_KIND_MISMATCH');this.#linkedAccess(source);
@@ -422,6 +466,36 @@ export class SchoolMealsStore {
     check(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100,'INVALID_PAGE');
     const {entries,...summary}=this.readRoster(id);
     return {...summary,entries:entries.slice(offset,offset+limit).map(({rowKey,position,studentId,issue})=>({rowKey,position,studentId,issue})),nextOffset:offset+limit<entries.length?offset+limit:null};
+  }
+  classSummary(id,offset=0,limit=25){
+    check(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100,'INVALID_PAGE');
+    const result=this.readJournal(id);check(result.report,'JOURNAL_NOT_VERIFIED');
+    const attendance={A:'absences',P:'visits',U:'attendanceUnknown',C:'attendanceConflicts',X:'excluded'};
+    const meals={M:'meals',N:'nonMeals',U:'mealUnknown',C:'mealConflicts',X:'mealExcluded'};
+    const fields=[...Object.values(attendance),...Object.values(meals),'directMeals','attendanceBasedMeals'];
+    const zero=()=>Object.fromEntries(fields.map(k=>[k,0]));
+    const summarize=t=>({...t,fullVisits:t.attendanceUnknown||t.attendanceConflicts?null:t.visits,fullMeals:t.mealUnknown||t.mealConflicts?null:t.meals});
+    const rows=this.#all(`SELECT g.day,g.attendance,g.meal,g.origin,c.id AS classId,c.name AS className
+      FROM journal_cells g JOIN journals j ON j.school_id=g.school_id AND j.id=g.journal_id
+      JOIN periods p ON p.school_id=j.school_id AND p.id=j.period_id
+      JOIN rosters r ON r.school_id=p.school_id AND r.id=p.roster_id
+      JOIN roster_entries e ON e.school_id=r.school_id AND e.roster_id=r.id AND e.row_key=g.row_key
+      LEFT JOIN memberships m ON m.school_id=e.school_id AND m.student_id=e.student_id AND m.start<=g.day AND m.end>=g.day
+      LEFT JOIN classes c ON c.school_id=m.school_id AND c.id=m.class_id AND c.year_id=r.year_id
+      WHERE g.school_id=? AND g.journal_id=? ORDER BY g.day,c.id`,id);
+    const groups=new Map(),totals=zero();
+    for(const row of rows){
+      const group=groups.get(row.classId)??{classId:row.classId,className:row.className,totals:zero(),dates:new Map()};
+      const daily=group.dates.get(row.day)??zero();
+      for(const t of [daily,group.totals,totals]){
+        t[attendance[row.attendance]]++;t[meals[row.meal]]++;
+        if(row.meal==='M')t[row.origin==='direct'?'directMeals':'attendanceBasedMeals']++;
+      }
+      group.dates.set(row.day,daily);groups.set(row.classId,group);
+    }
+    check(fields.every(k=>totals[k]===result.report.totals[k]),'READBACK_MISMATCH');
+    const sorted=[...groups.values()].sort((a,b)=>(a.className??'').localeCompare(b.className??'')||(a.classId??'').localeCompare(b.classId??''));
+    return {versionId:id,status:result.status,totalClasses:sorted.length,totals:summarize(totals),rows:sorted.slice(offset,offset+limit).map(g=>({classId:g.classId,className:g.className,totals:summarize(g.totals),byDate:[...g.dates].map(([date,t])=>({date,...summarize(t)}))})),nextOffset:offset+limit<sorted.length?offset+limit:null};
   }
   journalPage(id,offset=0,limit=25){
     check(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100,'INVALID_PAGE');

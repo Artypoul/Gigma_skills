@@ -37,5 +37,6 @@ test('trusted manual list: register, discover, approve, persist and replay witho
   assert.equal(result.status,'approved');assert.equal(result.rows,2);
   assert.equal(operator.store.rosterPage(result.versionId).entries[0].name,undefined);
   assert.equal(operator.store.listSources('roster').rows[0].status,'committed');
+  await assert.rejects(executeAdmin(operator,'register-meal-evidence',{baseJournalId:'missing',sourceRef:'trusted',updates:{control:null},actors:input.actors}),/ACCESS_DENIED/);
   await assert.rejects(executeAdmin(operator,'register-roster-list',{...input,students:[{name:'Synthetic',class:'7 A',externalId:'1'}]}),/INVALID_ROSTER_LIST/);
 });

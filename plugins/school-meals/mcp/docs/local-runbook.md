@@ -52,6 +52,7 @@ operator and approver host configs; actor/school are not MCP arguments.
 | register-roster-list | sourceKey, sourceRef, scope {year,category,mealType,start,end}, students [{name,class,optional rowKey, optional namespace + externalId}], actors; optional identityDecisions/membershipDecisions |
 | register-month | fileId, mappingVersion, mapping, scope {rosterId,start,end,calendar,attendanceDrivesMeal,attendanceRuleRef,optional control/facts/corrections/forecasts}, actors |
 | register-month-batch | files [{fileId,mappingVersion,mapping}], shared monthly scope, actors |
+| register-meal-evidence | baseJournalId, sourceRef, updates (mealFacts/corrections/calendar upserts by pupil+date; forecasts by date; control replacement or null; attendanceDrivesMeal/attendanceRuleRef), actors |
 | preview-import | importId |
 | approve-import | importId, planHash |
 | register-copy | fileId, template, actors |
@@ -162,3 +163,16 @@ conflict observations retain the original cell reference and never assign
 its raw value. A matching candidate conflict blocks factual attendance and
 forecasting even if another donor row was successfully matched. Resolve
 with a new trusted source/individual correction.
+
+For a verified monthly journal, register-meal-evidence captures the exact
+base journal and creates a new immutable source without re-reading donors.
+Only explicitly supplied evidence fields are changed; individual facts,
+corrections and calendars are upserted by their semantic keys. Use sourceRef
+and individual refs from trusted evidence; the admin principal is recorded.
+The original operator stages the new source via prepare_meal_evidence,
+the separate approver reviews/approves, then commit_import verifies a new
+journal revision. A stale base is rejected, so a correction cannot silently
+overwrite another already committed correction. get_class_summary reads
+the verified grid by actual class at each date, including an explicit
+null-class group for unresolved recipients, and checks its totals against
+the canonical verified report.

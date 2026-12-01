@@ -75,6 +75,7 @@ export async function executeAdmin(host,command,input){
     const sourceVersionId=registerSyntheticSource(db,{school,sourceKey,version,kind:'month',payload:combined,actors:input.actors});
     return {sourceVersionId,kind:'month',files:files.length};
   }
+  if(command==='register-meal-evidence')return store.registerMealEvidence(input);
   if(command==='preview-import')return store.preview(input.importId);
   if(command==='approve-import')return store.approve(input.importId,input.planHash);
   if(command==='register-copy'){

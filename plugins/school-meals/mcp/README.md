@@ -92,3 +92,9 @@ trusted administration, registration of synthetic XLSX sources/copies, separate
 approval, native stdio client configuration and SQLite backup/recovery. The
 optional Dockerfile is non-root and local stdio only; its build and native
 marketplace installation have not been verified. No production deployment.
+
+Trusted register-meal-evidence creates a revision of a verified monthly
+snapshot from explicit evidence updates without recapturing XLSX. The base
+must still be current at staging and commit; earlier journals remain immutable.
+The MCP get_class_summary tool aggregates verified cells by dated membership
+and checks its totals against the existing canonical report.

@@ -30,7 +30,7 @@ test('stdio MCP: initialize, list, schemas, trusted approval, scoped read, real 
     assert.equal((await send(init)).result.protocolVersion,'2025-06-18');
     child.stdin.write(JSON.stringify(initialized)+'\n');
     const list=(await send(request(++seq,'tools/list',{}))).result.tools;
-    assert.ok(list.some(t=>t.name==='commit_import'));assert.ok(!list.some(t=>t.name.includes('approve')));
+    assert.ok(list.some(t=>t.name==='commit_import'));assert.ok(list.some(t=>t.name==='get_class_summary'));assert.ok(!list.some(t=>t.name.includes('approve')));
     assert.equal(value(await call('list_sources',{kind:'roster'})).rows[0].sourceVersionId,sourceVersionId);
     assert.equal((await call('list_sources',{kind:'bad'})).error.code,-32602);
     assert.equal((await call('prepare_roster_import',{sourceVersionId,actor:'approver'})).error.code,-32602);

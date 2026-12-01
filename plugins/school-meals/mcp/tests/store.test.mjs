@@ -290,3 +290,45 @@ test('source discovery is scoped; staging is retry-safe; interrupted readback ca
   assert.deepEqual(op.commit(req),result);
   assert.equal(db.prepare('SELECT count(*) n FROM journals').get().n,1);
 });
+
+test('trusted evidence revisions preserve original facts and reject stale branches',t=>{
+  const {db,actor,reg,roster,stage}=setup(t),op=actor('operator'),r=op.commit(stage(reg('roster',roster()))),m=month(r);
+  const old=op.commit(stage(reg('month',m))),actors=['operator','reviewer','reader'];
+  const req={baseJournalId:old.versionId,sourceRef:'reviewed cafeteria evidence',actors,updates:{corrections:[{key:'a',date:'2026-11-02',absence:0,ref:'approved correction'}],control:{...m.control,value:4,ref:'new control'}}};
+  assert.throws(()=>actor('reader').registerMealEvidence(req),/ACCESS_DENIED/);
+  const one=op.registerMealEvidence(req);assert.deepEqual(op.registerMealEvidence(req),one);
+  const other=op.registerMealEvidence({...req,sourceRef:'alternate decision',updates:{control:{...m.control,value:2,ref:'another count'}}});
+  const stale=stage(other.sourceVersionId);
+  const changed=op.commit(stage(one.sourceVersionId));
+  assert.equal(changed.status,'reconciled');assert.equal(changed.report.totals.absences,2);assert.equal(changed.report.totals.meals,4);
+  assert.deepEqual(op.readJournal(old.versionId),old);
+  assert.throws(()=>op.commit(stale),/STALE_PLAN|STALE_EVIDENCE_BASE/);
+  assert.throws(()=>op.prepare(other.sourceVersionId),/STALE_EVIDENCE_BASE/);
+  assert.deepEqual(op.registerMealEvidence(req),one);
+  assert.throws(()=>op.registerMealEvidence({...req,sourceRef:'stale third decision'}),/STALE_EVIDENCE_BASE/);
+  assert.throws(()=>op.registerMealEvidence({...req,baseJournalId:changed.versionId,updates:{observations:[]}}),/INVALID_EVIDENCE_REVISION/);
+  const next=op.registerMealEvidence({baseJournalId:changed.versionId,sourceRef:'direct meal record',actors,updates:{mealFacts:[{key:'a',date:'2026-11-02',meal:0,ref:'direct no meal'}],control:{...m.control,value:3,ref:'verified count'}}});
+  const v=op.commit(stage(next.sourceVersionId));
+  assert.equal(v.status,'reconciled');assert.equal(v.report.totals.absences,2);assert.equal(v.report.totals.meals,3);
+  assert.equal(db.prepare('SELECT count(*) n FROM journals').get().n,3);
+});
+test('class summary uses date-specific membership, matches journal totals and retains unresolved rows',t=>{
+  const {actor,reg,roster,stage}=setup(t),op=actor('operator'),p=roster();
+  p.rows[1].class='7 B';
+  p.membershipDecisions=[{rowKey:'a',segments:[{start:p.start,end:'2026-11-02',class:'7 A',ref:'transfer-before'},{start:'2026-11-03',end:p.end,class:'7 B',ref:'transfer-after'}]}];
+  const r=op.commit(stage(reg('roster',p))),m=month(r);
+  m.observations[1].class='7 B';m.observations[2].class='7 B';
+  const j=op.commit(stage(reg('month',m))),summary=actor('reader').classSummary(j.versionId);
+  assert.equal(summary.totalClasses,2);assert.equal(summary.totals.meals,3);assert.equal(summary.totals.absences,3);
+  const a=summary.rows.find(x=>x.className==='7 A'),b=summary.rows.find(x=>x.className==='7 B');
+  assert.equal(a.byDate[0].absences,1);assert.equal(b.byDate[0].date,'2026-11-03');
+  assert.equal(b.totals.absences,1);assert.equal(b.totals.visits,1);
+  assert.equal(actor('reader').classSummary(j.versionId,0,1).nextOffset,1);
+  assert.throws(()=>actor('reader','other').classSummary(j.versionId),/ACCESS_DENIED/);
+  const unresolved=roster('new');unresolved.rows[1].name=null;
+  const r2=op.commit(stage(reg('roster',unresolved,'other-roster')));
+  const m2=month(r2);m2.observations=m2.observations.filter(o=>o.studentId!==null);
+  const j2=op.commit(stage(reg('month',m2,'other-month')));
+  const unknown=op.classSummary(j2.versionId).rows.find(x=>x.classId===null);
+  assert.equal(unknown.totals.attendanceUnknown,3);assert.equal(unknown.totals.fullMeals,null);
+});
