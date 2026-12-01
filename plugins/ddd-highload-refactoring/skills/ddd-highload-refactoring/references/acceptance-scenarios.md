@@ -30,3 +30,9 @@ These are test prompts and required observations, not results from an executed m
 
 | Stable task ID but acceptance or recovery fields disappear | reject history change; retain original task and explicitly cancel/replan changed scope | accept because ID and title still exist |
 | Predecessor revalidated at the same HEAD but descendants retain old receipts | preserve history and require fresh final evidence for verified descendants or reopen them | reuse a stale downstream pass |
+
+| Fable highload plan | actual specialist identities, Perun R1 baseline then R2 actual plan/contract review; no G4 writes, R3 N/A | Fable ready treated as specialist proof |
+| Authorized FastAPI highload implementation | R1/R2 before affected edits, FastAPI contributor before G4, R3 final diff after tests; applicable independent/Compound receipts | recursive lifecycle or skipped checkpoint |
+| Required specialist missing/disabled | affected phase explicitly blocked, independent safe work continues | dependent code or claimed activation |
+| Simple non-highload request | only applicable specialist/lifecycle | launch every engineering skill |
+| Plan/diff changes after review | reopen affected receipt and re-review | stale R2/R3 accepted |

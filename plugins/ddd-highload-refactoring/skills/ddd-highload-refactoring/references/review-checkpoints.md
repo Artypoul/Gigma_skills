@@ -1,0 +1,21 @@
+# Three technical review checkpoints (R1, R2, R3)
+
+Apply `perun:deep-code-review` from its actual verified source, not a name or summary. Resolve `backend-workflow:ddd-api-standard` for HTTP/data/domain risk; resolve `fastapi-deep-implementation:fastapi-deep-implementation` before authorized FastAPI implementation. Keep security-sensitive, First Pass Quality and project-specific gates applicable. Resolve `compound-engineering-review:ce-code-review` for substantive multi-risk work when actually available; respect dispatch, permissions and collection. One Fable/Superpowers or project-selected lifecycle, one tracker, no automatic plugin install or external transfer.
+
+## R1 / G1 — technical baseline before G2 design
+
+Select Perun FILE/FULL or risk-scoped review of real affected implementation and consumers, not a DIFF of imaginary changes. Read the actual Perun entrypoint and triggered full-map/domain references; examine auth, data, concurrency, error paths, streaming, resource budgets, tests, infrastructure and contracts as applicable. Record evidence-backed current defects, reproducible inputs, severity and coverage. Distinguish existing defects from future regressions and unverified runtime hypotheses. Feed findings into G2; no speculative architecture changes or scope expansion.
+
+## R2 / G3 — plan review before G4
+
+Apply Perun's evidence/adversarial method to the actual plan AND pinned code, callers, schema/contracts, tests and operational evidence. Review proposed invariants, dependencies/DAG, compatibility, failure windows, security, migration preflight, recovery, workload assumptions and acceptance checks. Use DDD API Standard for domain/data rules and existing plan acceptance. Compound may coordinate risk-based plan review when its mode supports the actual scope. Label this a plan review, not a completed code-diff audit. For blocking findings specify exact plan/source evidence, failure case, proposed correction and required verification. Fix/review affected plan before declaring G3 confirmed or starting dependent implementation; retain explicit owner/product decisions.
+
+## R3 / G6 — final diff after G4–G5
+
+Review exact final diff/base, affected callers and blast radius using Perun; inspect correctness, data/tenant isolation, concurrency, retries, load, recovery, tests and CI. FastAPI contributor returns actual code/test receipts, not an independent review. Collect mandatory independent reviewer with selected Fable model/effort and actual isolated context, and risk-based Compound results where available. Merge distinct mechanisms without losing coverage. Fix authorized defects, rerun affected tests, re-review changed scope. No open blocking findings for claimed completed scope. A self-review is not an independent review.
+
+## Receipt and gating contract
+
+Use existing tracker/evidence ledger, not competing file/schema. For each applicable checkpoint record distinct receipt (R1, R2, R3), exact scope, pinned baseline/candidate SHA and plan identity where relevant, actual resolved skill identity/version/path/blob or content digest, references read, method applied, evidence/findings/coverage, blockers and next action. Use gate G1/G3/G6 as evidence subject and checkpoint ID in claim; manifest checker is structural and cannot infer semantic review quality from labels. Source discovery/read, method application, verified review/test evidence and independent reviewer receipts are different facts. Complete immutable read can be reused; it never replaces another checkpoint's substantive application. Confirm applicable G1/G3/G6 only with checkpoint receipt and other required evidence. Missing required skill or runtime evidence stays unverified/blocked; do not silently substitute. Continue independently authorized source analysis, fixture preparation or ready slices.
+
+Audit-only: R1, R2 N/A unless plan requested; plan-only: R1/R2, R3 and implementation N/A. Implementation: R1/R2/R3 required, including validation of inherited approved plan. Resume: reopen affected receipts on plan, source, requirements, contract or head drift; retain historical results. Simple changes outside highload scope do not force this workflow. No automatic release/production-ready claim.
