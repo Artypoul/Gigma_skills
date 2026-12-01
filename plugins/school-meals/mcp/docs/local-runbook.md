@@ -111,6 +111,5 @@ readback; do not overwrite the active DB automatically.
 
 Real-data legal basis/localization, OS/auth isolation, credential scope,
 encrypted storage and retention/deletion including backups, native client
-installation, live Google read/write, full official templates (protected,
-merged/extension XLSX sheets are rejected), independent technical review and
+installation, live Google read/write, full official templates (protected or extension-bearing XLSX sheets and edits inside merged ranges are rejected), independent technical review and
 actual production rollout. Do not mark the PR production-ready on these tests.

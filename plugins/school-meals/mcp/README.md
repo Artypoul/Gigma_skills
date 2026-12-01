@@ -33,7 +33,7 @@ host functions. Set SCHOOL_MEALS_SYNTHETIC=1, SCHOOL_MEALS_DB (absolute file
 path), SCHOOL_MEALS_SCHOOL and SCHOOL_MEALS_ACTOR in the host process. The
 principal is fixed for the session; no tool argument can override it. The
 server uses bounded newline JSON-RPC on stdio and supports initialize,
-notifications/initialized, tools/list, tools/call and ping. Seven typed tools
+notifications/initialized, tools/list, tools/call and ping. Eight typed tools
 cover registered roster/month sources, trusted evidence, scoped run state,
 paginated reads and idempotent commit. Approval is deliberately not a model
 tool. The child-process acceptance test actually exchanges protocol messages
@@ -78,7 +78,7 @@ structure, actual totals and the stored report are verified after write.
 Google batchUpdate writes only userEnteredValue; the real write credential must
 be scoped to copies. The optional XLSX writer patches only a narrow basic
 worksheet subset on a registered copy using an atomic same-directory replace;
-protected, merged, drawing/table or extension-bearing edited sheets are rejected.
+protected, drawing/table or extension-bearing edited sheets are rejected; edits inside merged ranges are rejected while unaffected merged headings are preserved.
 No formula is replaced or evaluated. Real Google writes, human-edit races,
 crash-proof external settlement, full official templates, and production
 privacy/authorization are not certified by these synthetic tests.

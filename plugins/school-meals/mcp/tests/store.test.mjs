@@ -140,3 +140,10 @@ test('lost response keeps durable lock; no blind retry; separate settled readbac
   assert.equal(recovered.status,'verified');assert.equal(f.writes(),1);
   assert.equal((await f.operator.apply(req)).status,'verified');
 });
+
+test('copy provider identity cannot be shared across schools and original deny-list is global',async t=>{
+  const f=exportFixture(t);
+  assert.throws(()=>registerSyntheticCopy(f.db,{school:'other',provider:'synthetic',fileId:'copy',template:f.template,actors:['operator'],copyOnly:true}),/TARGET_ALREADY_REGISTERED/);
+  forbidExportTarget(f.db,{school:'other',provider:'synthetic',fileId:'copy'});
+  await assert.rejects(f.operator.prepare(f.j.versionId,f.targetId),/TARGET_FORBIDDEN/);
+});

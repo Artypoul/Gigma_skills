@@ -17,6 +17,7 @@ export async function executeAdmin(host,command,input){
   }
   if(command==='register-roster'||command==='register-month'){
     requireRole('operator');check(reader,'XLSX_PROVIDER_NOT_CONFIGURED');
+    check(typeof input.mappingVersion==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(input.mappingVersion),'INVALID_MAPPING_VERSION');
     const workbook=reader.read(input.fileId);
     const kind=command==='register-roster'?'roster':'month';
     const payload=kind==='roster'?rosterFromWorkbook(workbook,input.mapping,input.scope):attendanceFromWorkbook(workbook,input.mapping,store.readRoster(input.scope.rosterId),input.scope);

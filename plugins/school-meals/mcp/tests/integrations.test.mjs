@@ -56,7 +56,7 @@ test('XLSX actual ZIP/XML read: shared strings, formulas, hidden rows, explicit 
     'z.writestr("xl/workbook.xml",\'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Test" sheetId="1" r:id="rId1"/></sheets></workbook>\')',
     'z.writestr("xl/_rels/workbook.xml.rels",\'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>\')',
     'z.writestr("xl/sharedStrings.xml",\'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Synthetic</t></si></sst>\')',
-    'z.writestr("xl/worksheets/sheet1.xml",\'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:C3"/><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><f>1+1</f><v>2</v></c></row><row r="2" hidden="1"><c r="C2"><v>8</v></c></row></sheetData></worksheet>\')',
+    'z.writestr("xl/worksheets/sheet1.xml",\'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:C3"/><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><f>1+1</f><v>2</v></c></row><row r="2" hidden="1"><c r="C2"><v>8</v></c></row></sheetData><mergeCells count="1"><mergeCell ref="A2:B2"/></mergeCells></worksheet>\')',
     'z.close()'
   ].join('\n');
   assert.equal(spawnSync(python,['-c',code,path]).status,0);
@@ -68,7 +68,8 @@ test('XLSX actual ZIP/XML read: shared strings, formulas, hidden rows, explicit 
   const copy=join(dir,'copy.xlsx'),original=readFileSync(path);copyFileSync(path,copy);
   const writer=new XlsxCopyProvider({syntheticOnly:true,allowedCopies:[{id:'copy',path:copy}],forbiddenPaths:[path],pythonExecutable:realpathSync(python)});
   const before=writer.read('copy');writer.writeCells('copy',[{sheetId:'1',row:3,column:3,value:7}],before.version);
-  const after=writer.read('copy');assert.equal(after.sheets[0].rows[2].cells[2].value,7);assert.equal(after.sheets[0].rows[0].cells[1].formula,'=1+1');assert.deepEqual(readFileSync(path),original);
+  const after=writer.read('copy');assert.equal(after.sheets[0].rows[2].cells[2].value,7);assert.equal(after.sheets[0].rows[0].cells[1].formula,'=1+1');assert.deepEqual(readFileSync(path),original);assert.deepEqual(after.sheets[0].structure.mergeCells,before.sheets[0].structure.mergeCells);
+  assert.throws(()=>writer.writeCells('copy',[{sheetId:'1',row:2,column:1,value:4}],after.version),/XLSX_WRITE_FAILED/);
   assert.throws(()=>writer.writeCells('copy',[{sheetId:'1',row:1,column:2,value:4}],after.version),/XLSX_WRITE_FAILED/);
 });
 

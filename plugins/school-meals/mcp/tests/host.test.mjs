@@ -13,7 +13,7 @@ test('local synthetic host config, admin init, SQLite consistent backup and rest
   const host=createSyntheticHost(readHostConfig(cfg));t.after(()=>{host.db.close();rmSync(dir,{recursive:true,force:true});});
   await executeAdmin(host,'init',{actors:[{actor:'reviewer',role:'approver'}],year:'year',start:'2026-09-01',end:'2027-06-30'});
   const receipt=await executeAdmin(host,'backup',{name:'snapshot.sqlite'});
-  assert.equal(receipt.status,'verified');assert.equal(receipt.schemaVersion,3);
+  assert.equal(receipt.status,'verified');assert.equal(receipt.schemaVersion,4);
   const reopened=openDatabase(join(backupDirectory,'snapshot.sqlite'));
   try{assert.equal(reopened.prepare('SELECT id FROM schools').get().id,'synthetic');assert.equal(reopened.prepare('SELECT role FROM roles').get().role,'approver');}finally{reopened.close();}
   await assert.rejects(executeAdmin(host,'backup',{name:'snapshot.sqlite'}));

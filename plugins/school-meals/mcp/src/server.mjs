@@ -17,6 +17,7 @@ export function toolsFor(store,exports){
   const list=[
     tool('prepare_roster_import','Stage a pre-registered synthetic roster; no approved roster is changed.',sourceSchema,a=>store.prepare(a.sourceVersionId,'roster'),false),
     tool('prepare_attendance_import','Stage a pre-registered synthetic monthly attendance snapshot.',sourceSchema,a=>store.prepare(a.sourceVersionId,'month'),false),
+    tool('resolve_issues','Stage a pre-registered corrected source with trusted identity/evidence decisions. Never guesses or writes a correction.',sourceSchema,a=>store.prepare(a.sourceVersionId),false),
     tool('prepare_meal_evidence','Stage a trusted replacement monthly source with meal evidence, control or corrections. Evidence must be registered by the host.',sourceSchema,a=>store.prepare(a.sourceVersionId,'month'),false),
     tool('commit_import','Commit an exact staged import using approval issued by the separate trusted approver. Retry only with identical inputs.',object({importId:str,planHash:hash,approvalId:str,idempotencyKey:retry},['importId','planHash','approvalId','idempotencyKey']),a=>{
       const r=store.commit(a);

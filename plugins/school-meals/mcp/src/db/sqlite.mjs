@@ -21,7 +21,11 @@ export function openDatabase(path) {
       if(v<=2){
         db.exec(readFileSync(new URL('./migrations/003_exports.sql',import.meta.url),'utf8'));
         db.exec('PRAGMA user_version=3');
-      }else if(v!==3)throw new Error('UNSUPPORTED_DATABASE_VERSION');
+      }
+      if(v<=3){
+        db.exec(readFileSync(new URL('./migrations/004_global_target_identity.sql',import.meta.url),'utf8'));
+        db.exec('PRAGMA user_version=4');
+      }else if(v!==4)throw new Error('UNSUPPORTED_DATABASE_VERSION');
     });
     return db;
   }catch(e){db.close();throw e;}

@@ -52,7 +52,9 @@ export function registerSyntheticCopy(db,{school,provider,fileId,template,actors
   check(copyOnly===true&&string(school)&&['google-sheets','xlsx','synthetic'].includes(provider)&&string(fileId)&&Array.isArray(template)&&template.length>0&&template.length<=100000&&Array.isArray(actors)&&actors.every(string),'INVALID_TARGET_REGISTRATION');
   const id=randomUUID();
   return transaction(db,()=>{
-    check(!db.prepare('SELECT 1 FROM forbidden_targets WHERE school_id=? AND provider=? AND file_id=?').get(school,provider,fileId),'TARGET_FORBIDDEN');
+    check(!db.prepare('SELECT 1 FROM forbidden_targets WHERE provider=? AND file_id=?').get(provider,fileId),'TARGET_FORBIDDEN');
+    check(!db.prepare('SELECT 1 FROM export_targets WHERE provider=? AND file_id=?').get(provider,fileId),'TARGET_ALREADY_REGISTERED');
+    check(!db.prepare("SELECT 1 FROM sources WHERE source_key=? OR json_extract(payload,'$.workbook.fileId')=?").get(fileId,fileId),'TARGET_FORBIDDEN');
     db.prepare('INSERT INTO export_targets VALUES(?,?,?,?,?)').run(school,id,provider,fileId,json(template));
     for(const a of new Set(actors)){
       check(db.prepare('SELECT 1 FROM roles WHERE school_id=? AND actor_id=?').get(school,a),'ACCESS_DENIED');
@@ -72,9 +74,9 @@ export class ExportService {
   #target(id,actor=this.#actor){
     const t=this.#one('SELECT t.* FROM export_targets t JOIN export_access a ON a.school_id=t.school_id AND a.target_id=t.id WHERE t.school_id=? AND t.id=? AND a.actor_id=?',id,actor);
     check(t,'ACCESS_DENIED');
-    check(!this.#one('SELECT 1 FROM forbidden_targets WHERE school_id=? AND provider=? AND file_id=?',t.provider,t.file_id),'TARGET_FORBIDDEN');
+    check(!this.#db.prepare('SELECT 1 FROM forbidden_targets WHERE provider=? AND file_id=?').get(t.provider,t.file_id),'TARGET_FORBIDDEN');
     // A captured donor/roster workbook can never become an export target.
-    check(!this.#one("SELECT 1 FROM sources WHERE school_id=? AND (source_key=? OR json_extract(payload,'$.workbook.fileId')=?)",t.file_id,t.file_id),'TARGET_FORBIDDEN');
+    check(!this.#db.prepare("SELECT 1 FROM sources WHERE source_key=? OR json_extract(payload,'$.workbook.fileId')=?").get(t.file_id,t.file_id),'TARGET_FORBIDDEN');
     return t;
   }
   #provider(t){const p=this.#providers.get(t.provider);check(p&&typeof p.read==='function'&&typeof p.writeCells==='function','PROVIDER_NOT_CONFIGURED');return p;}

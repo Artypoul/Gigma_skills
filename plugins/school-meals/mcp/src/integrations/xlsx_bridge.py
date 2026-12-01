@@ -199,16 +199,27 @@ def write_copy(path, request):
             root = xml(zin, part)
             require(not any(root.find(tag(n)) is not None for n in (
                 "sheetProtection", "drawing", "legacyDrawing", "tableParts",
-                "pivotTableParts", "extLst", "mergeCells")))
+                "pivotTableParts", "extLst")))
             # This writer supports only basic main-namespace worksheet markup.
             require(all(n.tag.startswith("{" + NS + "}") and
                         all(not a.startswith("{") or a.startswith("{" + REL + "}") or
                             a.startswith("{http://www.w3.org/XML/1998/namespace}")
                             for a in n.attrib) for n in root.iter()))
+            merged = root.find(tag("mergeCells"))
+            ranges = []
+            if merged is not None:
+                for item in merged.findall(tag("mergeCell")):
+                    parts = item.get("ref", "").split(":")
+                    require(len(parts) == 2)
+                    r1, c1 = address(parts[0])
+                    r2, c2 = address(parts[1])
+                    require(r1 <= r2 and c1 <= c2)
+                    ranges.append((r1,c1,r2,c2))
             data = root.find(tag("sheetData"))
             require(data is not None)
             for e in edits:
                 r, c, v = e["row"], e["column"], e["value"]
+                require(not any(r1 <= r <= r2 and c1 <= c <= c2 for r1,c1,r2,c2 in ranges))
                 rn = next((x for x in data.findall(tag("row")) if int(x.get("r")) == r), None)
                 if rn is None:
                     rn = ET.Element(tag("row"), {"r": str(r)})
