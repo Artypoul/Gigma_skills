@@ -111,6 +111,9 @@ export class SchoolMealsStore {
     const decisions=p.identityDecisions??[];
     check(Array.isArray(decisions)&&decisions.every(d=>d&&str(d.rowKey)&&str(d.studentId)&&str(d.ref)&&p.rows.some(r=>r.rowKey===d.rowKey&&r.kind==='student'))&&unique(decisions,d=>d.rowKey),'INVALID_IDENTITY_MAPPING');
     const decisionsByRow=index(decisions,d=>d.rowKey);
+    const membershipDecisions=p.membershipDecisions??[];
+    check(Array.isArray(membershipDecisions)&&membershipDecisions.every(d=>d&&str(d.rowKey)&&Array.isArray(d.segments)&&d.segments.length>0&&d.segments.length<=366&&p.rows.some(r=>r.rowKey===d.rowKey&&r.kind==='student'))&&unique(membershipDecisions,d=>d.rowKey),'INVALID_MEMBERSHIP_DECISION');
+    const membershipsByRow=index(membershipDecisions,d=>d.rowKey);
     check(p.rows.every(r=>['student','service'].includes(r.kind)),'UNKNOWN_ROW_KIND');
     const rows=p.rows.map((r,i)=>({...r,position:i+1})).filter(r=>r.kind==='student').map(r=>{
       const name=norm(r.name),cls=norm(r.class),ns=str(r.namespace)?r.namespace:null,ext=str(r.externalId)?r.externalId:null;
@@ -118,7 +121,15 @@ export class SchoolMealsStore {
       const decision=decisionsByRow.get(r.rowKey);
       if(decision)check(this.#one('SELECT 1 FROM students WHERE school_id=? AND id=?',decision.studentId)&&(!externalKnown||externalKnown===decision.studentId),'IDENTITY_DECISION_CONFLICT');
       const known=externalKnown??decision?.studentId??null;
-      return {rowKey:r.rowKey,position:r.position,rawName:str(r.name)?r.name:null,rawClass:str(r.class)?r.class:null,name,cls,ns,ext,known,identityRef:decision?.ref??null,issue:null};
+      const membershipDecision=membershipsByRow.get(r.rowKey);
+      let segments=[{start:p.start,end:p.end,cls,rawClass:str(r.class)?r.class:null,ref:null}];
+      if(membershipDecision){
+        const given=membershipDecision.segments;
+        check(given.every(x=>x&&day(x.start)&&day(x.end)&&x.start<=x.end&&str(x.class)&&str(x.ref)),'INVALID_MEMBERSHIP_DECISION');
+        segments=given.map(x=>({start:x.start,end:x.end,cls:norm(x.class),rawClass:x.class,ref:x.ref})).sort((a,b)=>a.start.localeCompare(b.start));
+        check(segments[0].start===p.start&&segments.at(-1).end===p.end&&segments.at(-1).cls===cls&&segments.every((x,i)=>i===0||x.start===nextDate(segments[i-1].end,1)),'INVALID_MEMBERSHIP_DECISION');
+      }
+      return {rowKey:r.rowKey,position:r.position,rawName:str(r.name)?r.name:null,rawClass:str(r.class)?r.class:null,name,cls,ns,ext,known,identityRef:decision?.ref??null,segments,issue:null};
     });
     check(rows.length>0,'EMPTY_ROSTER');
     for(const r of rows){
@@ -126,12 +137,13 @@ export class SchoolMealsStore {
       else if(Boolean(r.ns)!==Boolean(r.ext))r.issue='INCOMPLETE_EXTERNAL_ID';
       else if(r.ext&&rows.filter(x=>x.ns===r.ns&&x.ext===r.ext).length>1)r.issue='DUPLICATE_EXTERNAL_ID';
       else if(r.known&&rows.filter(x=>x.known===r.known).length>1)r.issue='DUPLICATE_STUDENT';
-      else if(!r.known&&(rows.some(x=>x!==r&&x.name===r.name)||this.#one('SELECT 1 FROM students WHERE school_id=? AND normalized=?',r.name)))r.issue='IDENTITY_REVIEW_REQUIRED';
+      else if(!r.known&&(rows.some(x=>x!==r&&x.name===r.name&&!(r.ext&&x.ext&&r.ns===x.ns&&r.ext!==x.ext))||
+        this.#all('SELECT id FROM students WHERE school_id=? AND normalized=?',r.name).some(s=>!r.ext||!this.#one('SELECT 1 FROM external_ids WHERE school_id=? AND student_id=? AND namespace=? AND external_id<>?',s.id,r.ns,r.ext))))r.issue='IDENTITY_REVIEW_REQUIRED';
       else if(r.known){
         const m=this.#all('SELECT m.*,c.normalized,c.year_id FROM memberships m JOIN classes c ON c.school_id=m.school_id AND c.id=m.class_id WHERE m.school_id=? AND m.student_id=? AND m.start<=? AND m.end>=?',r.known,p.end,p.start);
         // A new confirmed interval may extend the same class/entitlement.
         // Overlap with a different class/year must still be reviewed.
-        if(m.some(x=>x.normalized!==r.cls||x.year_id!==p.year))r.issue='MEMBERSHIP_REVIEW_REQUIRED';
+        if(m.some(x=>r.segments.some(seg=>x.start<=seg.end&&x.end>=seg.start&&(x.normalized!==seg.cls||x.year_id!==p.year))))r.issue='MEMBERSHIP_REVIEW_REQUIRED';
       }
     }return rows;
   }
@@ -235,12 +247,14 @@ export class SchoolMealsStore {
         sid=r.known??randomUUID();
         if(!r.known)this.#run('INSERT INTO students VALUES(?,?,?,?)',sid,r.rawName,r.name);
         if(r.ext&&!this.#one('SELECT 1 FROM external_ids WHERE school_id=? AND namespace=? AND external_id=?',r.ns,r.ext))this.#run('INSERT INTO external_ids VALUES(?,?,?,?)',r.ns,r.ext,sid);
-        let c=this.#one('SELECT id FROM classes WHERE school_id=? AND year_id=? AND normalized=?',p.year,r.cls);
-        if(!c){c={id:randomUUID()};this.#run('INSERT INTO classes VALUES(?,?,?,?,?)',c.id,p.year,r.cls,r.rawClass);}
-        cid=c.id;
-        const memberships=this.#all('SELECT * FROM memberships WHERE school_id=? AND student_id=? AND start<=? AND end>=?',sid,p.end,p.start);
-        check(memberships.every(m=>m.class_id===cid),'MEMBERSHIP_REVIEW_REQUIRED');
-        for(const gap of uncoveredIntervals(p.start,p.end,memberships))this.#run('INSERT INTO memberships VALUES(?,?,?,?,?,?,?)',sid,cid,gap.start,gap.end,source.id,r.rowKey);
+        for(const seg of r.segments){
+          let c=this.#one('SELECT id FROM classes WHERE school_id=? AND year_id=? AND normalized=?',p.year,seg.cls);
+          if(!c){c={id:randomUUID()};this.#run('INSERT INTO classes VALUES(?,?,?,?,?)',c.id,p.year,seg.cls,seg.rawClass);}
+          cid=c.id; // final segment is the class displayed in the roster
+          const memberships=this.#all('SELECT * FROM memberships WHERE school_id=? AND student_id=? AND start<=? AND end>=?',sid,seg.end,seg.start);
+          check(memberships.every(m=>m.class_id===cid),'MEMBERSHIP_REVIEW_REQUIRED');
+          for(const gap of uncoveredIntervals(seg.start,seg.end,memberships))this.#run('INSERT INTO memberships VALUES(?,?,?,?,?,?,?)',sid,cid,gap.start,gap.end,source.id,r.rowKey);
+        }
         const rights=this.#all('SELECT * FROM entitlements WHERE school_id=? AND student_id=? AND category=? AND meal_type=? AND start<=? AND end>=?',sid,p.category,p.mealType,p.end,p.start);
         for(const gap of uncoveredIntervals(p.start,p.end,rights))this.#run('INSERT INTO entitlements VALUES(?,?,?,?,?,?,?,?)',sid,p.category,p.mealType,gap.start,gap.end,source.id,r.rowKey);
       }

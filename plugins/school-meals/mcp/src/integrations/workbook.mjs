@@ -88,7 +88,7 @@ export function rosterFromWorkbook(workbook,config,scope){
   const mapped=mapRows(workbook,config,'roster');
   // The trusted mapping may include confirmed identity decisions; the store
   // still checks scope, stable IDs and membership during staging/commit.
-  return {...scope,...mapped,workbook,identityDecisions:config.identityDecisions??[]};
+  return {...scope,...mapped,workbook,identityDecisions:config.identityDecisions??[],membershipDecisions:config.membershipDecisions??[]};
 }
 export function attendanceFromWorkbook(workbook,config,roster,scope){
   const mapped=mapRows(workbook,config,'month');

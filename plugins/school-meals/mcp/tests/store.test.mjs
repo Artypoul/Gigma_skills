@@ -97,13 +97,19 @@ function exportFixture(t){
   const j=op.commit(stage(reg('month',m,'month')));
   let version=1,writeCount=0,mode='ok';
   const columns=8;
-  const book={provider:'synthetic',fileId:'copy',version:'1',sheets:[{id:'sheet',title:'Copy',rowCount:4,columnCount:columns,rows:Array.from({length:4},(_,i)=>({index:i+1,hidden:false,cells:Array.from({length:columns},(_,c)=>({column:c+1,value:null,formula:null,type:'blank',style:'keep'}))}))}]};
-  const template=[];
-  for(const [i,s] of r.entries.entries()){
-    for(const [d,date] of m.calendar.filter(x=>x.rowKey===s.rowKey).map(x=>x.date).entries())template.push({kind:'daily',sheetId:'sheet',row:i+1,column:d+1,rowKey:s.rowKey,date});
-    template.push({kind:'student',sheetId:'sheet',row:i+1,column:4,rowKey:s.rowKey,metric:'absences'},{kind:'student',sheetId:'sheet',row:i+1,column:5,rowKey:s.rowKey,metric:'visits'});
+  const book={provider:'synthetic',fileId:'copy',version:'1',sheets:[{id:'sheet',title:'Copy',rowCount:5,columnCount:columns,rows:Array.from({length:5},(_,i)=>({index:i+1,hidden:false,cells:Array.from({length:columns},(_,c)=>({column:c+1,value:null,formula:null,type:'blank',style:'keep'}))}))}]};
+  const template=[],put=(row,column,value)=>Object.assign(book.sheets[0].rows[row-1].cells[column-1],{value,type:typeof value});
+  for(const [d,date] of m.calendar.filter(x=>x.rowKey===r.entries[0].rowKey).map(x=>x.date).entries()){
+    put(1,d+1,date);template.push({kind:'date-header',sheetId:'sheet',row:1,column:d+1,date});
   }
-  template.push({kind:'report',sheetId:'sheet',row:4,column:1});
+  for(const [i,s] of r.entries.entries()){
+    const row=i+2;
+    put(row,6,s.name);put(row,7,s.class);
+    template.push({kind:'student-name',sheetId:'sheet',row,column:6,rowKey:s.rowKey},{kind:'student-class',sheetId:'sheet',row,column:7,rowKey:s.rowKey});
+    for(const [d,date] of m.calendar.filter(x=>x.rowKey===s.rowKey).map(x=>x.date).entries())template.push({kind:'daily',sheetId:'sheet',row,column:d+1,headerRow:1,rowKey:s.rowKey,date});
+    template.push({kind:'student',sheetId:'sheet',row,column:4,rowKey:s.rowKey,metric:'absences'},{kind:'student',sheetId:'sheet',row,column:5,rowKey:s.rowKey,metric:'visits'});
+  }
+  template.push({kind:'report',sheetId:'sheet',row:5,column:1});
   const provider={async read(){return structuredClone(book);},async writeCells(id,changes,expectedVersion){
     assert.equal(id,'copy');assert.equal(expectedVersion,book.version);writeCount++;
     for(const e of changes){const c=book.sheets[0].rows[e.row-1].cells[e.column-1];c.value=e.value;c.type=e.value===null?'blank':typeof e.value;}
@@ -118,8 +124,8 @@ function exportFixture(t){
 test('export verifies full target, separate approval, retry and immutable historical report',async t=>{
   const f=exportFixture(t),req=await f.prepare(),v=await f.operator.apply(req);
   assert.equal(v.status,'verified');assert.equal(f.writes(),1);assert.deepEqual(await f.operator.apply(req),v);
-  assert.equal(f.book.sheets[0].rows[0].cells[3].value,2);
-  assert.equal(JSON.parse(f.book.sheets[0].rows[3].cells[0].value).totals.meals,3);
+  assert.equal(f.book.sheets[0].rows[1].cells[3].value,2);
+  assert.equal(JSON.parse(f.book.sheets[0].rows[4].cells[0].value).totals.meals,3);
   assert.equal(f.operator.status(v.operationId).status,'verified');
 });
 test('stale copy and forbidden IDs never dispatch writes',async t=>{
@@ -186,4 +192,52 @@ test('duplicate and wrong-class donor are conflicts, not forecastable gaps',t=>{
   const v2=op.commit(stage(reg('month',m,'month','2')));
   assert.equal(v2.status,'reconciled');assert.equal(v2.report.totals.absences,3);
   assert.equal(op.readJournal(v.versionId).status,'partial');
+});
+
+test('approved date segments select donor class at each day and reject retroactive contradictions',t=>{
+  const {db,actor,reg,roster,stage}=setup(t),op=actor('operator'),p=roster();
+  p.rows[1].class='7 B';
+  p.membershipDecisions=[{rowKey:'a',segments:[{start:p.start,end:'2026-11-02',class:'7 A',ref:'transfer-before'},{start:'2026-11-03',end:p.end,class:'7 B',ref:'transfer-after'}]}];
+  const r=op.commit(stage(reg('roster',p)));
+  assert.equal(r.status,'approved');
+  const m=month(r);
+  m.observations[1].class='7 B';m.observations[2].class='7 B';
+  const j=op.commit(stage(reg('month',m)));
+  assert.equal(j.status,'reconciled');assert.equal(j.report.totals.absences,3);
+  assert.deepEqual(db.prepare('SELECT m.start,c.normalized FROM memberships m JOIN classes c ON c.school_id=m.school_id AND c.id=m.class_id WHERE m.student_id=? ORDER BY m.start').all(r.entries[0].studentId).map(x=>[x.start,x.normalized]),[['2026-11-01','7 a'],['2026-11-03','7 b']]);
+  const bad=structuredClone(p);bad.membershipDecisions[0].segments[1].start='2026-11-04';
+  assert.throws(()=>op.prepare(reg('roster',bad,'bad-transfer')),/INVALID_MEMBERSHIP_DECISION/);
+  const retro=roster();const next=op.commit(stage(reg('roster',retro,'roster','2')));
+  assert.equal(next.entries[0].issue,'MEMBERSHIP_REVIEW_REQUIRED');
+  assert.deepEqual(op.readJournal(j.versionId),j);
+});
+test('same names with distinct trusted IDs in the same namespace remain distinct',t=>{
+  const {actor,reg,roster,stage}=setup(t),op=actor('operator'),p=roster();
+  p.rows[2].name=p.rows[1].name;
+  const r=op.commit(stage(reg('roster',p)));
+  assert.equal(r.status,'approved');assert.notEqual(r.entries[0].studentId,r.entries[1].studentId);
+  const replay=op.commit(stage(reg('roster',p,'roster','2')));
+  assert.deepEqual(replay.entries.map(e=>e.studentId),r.entries.map(e=>e.studentId));
+});
+test('export rejects shifted recipient or date before staging and never clears conflicting old marks',async t=>{
+  const f=exportFixture(t),rows=f.book.sheets[0].rows;
+  const a=rows[1].cells[5],b=rows[2].cells[5],old=a.value;
+  a.value=b.value;
+  await assert.rejects(f.operator.prepare(f.j.versionId,f.targetId),/EXPORT_ROW_IDENTITY_MISMATCH/);
+  a.value=old;
+  const date=rows[0].cells[0],saved=date.value;date.value='2026-11-04';
+  await assert.rejects(f.operator.prepare(f.j.versionId,f.targetId),/EXPORT_DATE_ANCHOR_MISMATCH/);
+  date.value=saved;
+  rows[1].cells[1].value=1; // source says P, but target has a manual absence
+  await assert.rejects(f.operator.prepare(f.j.versionId,f.targetId),/EXPORT_EXISTING_DAILY_CONFLICT/);
+  assert.equal(f.writes(),0);
+  assert.equal(rows[1].cells[1].value,1);
+});
+test('export requires physical anchors, not just trusted coordinates',async t=>{
+  const f=exportFixture(t);
+  const other='unanchored';
+  const target=registerSyntheticCopy(f.db,{school:'school',provider:'synthetic',fileId:other,template:f.template.filter(m=>m.kind!=='student-name'),actors:['operator','reviewer'],copyOnly:true});
+  const provider={read:async()=>({...structuredClone(f.book),fileId:other}),writeCells:async()=>assert.fail('write forbidden')};
+  const op=new ExportService(f.db,{school:'school',actor:'operator'},new Map([['synthetic',provider]]));
+  await assert.rejects(op.prepare(f.j.versionId,target),/EXPORT_ROW_ANCHOR_REQUIRED/);
 });

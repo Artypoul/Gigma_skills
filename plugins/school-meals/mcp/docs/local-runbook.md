@@ -62,9 +62,22 @@ hardcoded column numbers. See workbook.mjs and integrations.test.mjs for
 the synthetic mapping and full-date examples. Calendar, legend, identities
 and evidence are trusted input, not guesses. Source versions are immutable.
 Template mapping contains exact sheetId/row/column plus semantic kind daily,
-student, date, total, or report. Every non-excluded logical day and every
-student's absence/visit totals must be representable, and one report cell is
-required. See store.test.mjs for an executable example.
+student, date, total, report, student-name, student-class, optional student-id,
+and date-header. Every daily/student field must be on the physical row
+identified by both name and class anchors; indistinguishable name/class
+pairs require a namespaced student-id anchor. Every daily/date metric
+must reference its date-header by headerRow in the same sheet/column.
+A date header accepts an ISO date, explicitly configured serial=true,
+or a day-of-month with monthCell {row,column} containing exact YYYY-MM.
+Anchors are read-only and independently checked against the roster/dates.
+Every non-excluded logical day and every student's absence/visit totals
+must be representable, and one report cell is required. Existing nonblank
+daily conflicts are blocked unless an individual approved correction
+authorizes the change; unknown totals cannot clear a populated total.
+Legacy staged plans without contract 2 are blocked before dispatch; use
+a newly registered anchored copy and fresh approval. Recovery of previously
+dispatched operations still follows their original stored evidence.
+See store.test.mjs for an executable example.
 
 ## Native MCP client configuration (manual, not marketplace activation)
 
@@ -120,3 +133,14 @@ by uncovered date intervals only. Conflicting overlapping classes remain
 unresolved; an academic year is registered separately by the approver.
 The trusted import lookup matches namespaced external IDs before aliases;
 a duplicate or wrong-class donor is a conflict, not a forecastable gap.
+
+For an explicitly confirmed class transfer, provide mapping.membershipDecisions:
+[{rowKey,segments:[{start,end,class,ref}, ...]}]. Segments must partition the
+whole roster interval with no gaps or overlaps; the last class must match
+the displayed roster class. A conflicting historical membership cannot be
+rewritten. Use stable source IDs or an explicit identity decision to match
+donor rows from the earlier class. The admin source version now binds the
+physical revision, mapping version and semantic scope; a semester workbook
+can be imported for separate months. Legacy captures remain readable;
+re-registering an old physical snapshot under the scoped version is a new
+synthetic source, so inspect its staged version before approval.

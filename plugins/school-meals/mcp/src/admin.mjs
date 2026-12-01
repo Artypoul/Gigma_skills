@@ -6,6 +6,7 @@ import { rosterFromWorkbook, attendanceFromWorkbook } from './integrations/workb
 import { registerSyntheticCopy, forbidExportTarget } from './exports/service.mjs';
 import { backupDatabase } from './db/backup.mjs';
 import { resolve } from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const check=(x,code)=>{if(!x)throw Error(code);};
 export async function executeAdmin(host,command,input){
@@ -24,7 +25,11 @@ export async function executeAdmin(host,command,input){
     const workbook=reader.read(input.fileId);
     const kind=command==='register-roster'?'roster':'month';
     const payload=kind==='roster'?rosterFromWorkbook(workbook,input.mapping,input.scope):attendanceFromWorkbook(workbook,input.mapping,store.readRosterForImport(input.scope.rosterId),input.scope);
-    const sourceVersionId=registerSyntheticSource(db,{school,sourceKey:input.fileId,version:workbook.version+':'+input.mappingVersion,kind,payload,actors:input.actors});
+    // A quarter/semester workbook can legitimately be imported for several
+    // different periods without pretending that its physical revision changed.
+    const scopeKey=kind==='roster'?[kind,payload.year,payload.category,payload.mealType,payload.start,payload.end]:[kind,payload.rosterId,payload.start,payload.end];
+    const scopedVersion=createHash('sha256').update(JSON.stringify([workbook.version,input.mappingVersion,scopeKey])).digest('hex');
+    const sourceVersionId=registerSyntheticSource(db,{school,sourceKey:input.fileId,version:scopedVersion,kind,payload,actors:input.actors});
     // Source ID deny-list persists even if subsequent host configuration changes.
     forbidExportTarget(db,{school,provider:'xlsx',fileId:input.fileId});
     return {sourceVersionId,kind};

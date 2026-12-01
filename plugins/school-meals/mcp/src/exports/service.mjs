@@ -9,6 +9,9 @@ const json=JSON.stringify,parse=JSON.parse;
 const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
 const hash=x=>createHash('sha256').update(json(stable(x))).digest('hex');
 const coord=(s,r,c)=>json([s,r,c]);
+const normalized=x=>string(x)?x.trim().normalize('NFC').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '):null;
+const empty=x=>x===null||x==='';
+const rowLocation=(s,r)=>json([s,r]);
 const dayKey=(r,d)=>json([r,d]);
 function cells(w){
   check(w&&string(w.fileId)&&string(w.version)&&Array.isArray(w.sheets)&&w.sheets.length>0,'INVALID_TARGET_SNAPSHOT');
@@ -81,9 +84,13 @@ export class ExportService {
   }
   #provider(t){const p=this.#providers.get(t.provider);check(p&&typeof p.read==='function'&&typeof p.writeCells==='function','PROVIDER_NOT_CONFIGURED');return p;}
   #journal(id,actor=this.#actor){
-    const result=(actor===this.#actor?this.#store:new SchoolMealsStore(this.#db,{school:this.#school,actor})).readJournal(id);
+    const store=actor===this.#actor?this.#store:new SchoolMealsStore(this.#db,{school:this.#school,actor});
+    const result=store.readJournal(id);
     check(result.report,'JOURNAL_NOT_VERIFIED');
-    return {result,grid:this.#all('SELECT * FROM journal_cells WHERE school_id=? AND journal_id=?',id)};
+    const period=this.#one('SELECT p.roster_id FROM journals j JOIN periods p ON p.school_id=j.school_id AND p.id=j.period_id WHERE j.school_id=? AND j.id=?',id);
+    check(period,'JOURNAL_NOT_VERIFIED');
+    const roster=store.readRoster(period.roster_id);
+    return {result,roster,grid:this.#all('SELECT * FROM journal_cells WHERE school_id=? AND journal_id=?',id)};
   }
   #plan(id){
     const p=this.#one('SELECT * FROM export_plans WHERE school_id=? AND id=?',id);check(p,'ACCESS_DENIED');return p;
@@ -92,6 +99,56 @@ export class ExportService {
     const source=cells(before),seen=new Set(),mappedDays=new Set(),metrics=new Set(),effects=[],report=journal.result.report;
     const grid=new Map(journal.grid.map(c=>[dayKey(c.row_key,c.day),c]));
     const students=new Map(report.byStudent.map(s=>[s.key,s])),dates=new Map(report.byDate.map(d=>[d.date,d]));
+    const roster=new Map(journal.roster.entries.map(e=>[e.rowKey,e]));
+    const rowAnchors=new Map(),usedRows=new Map(),dateAnchors=new Map(),monthCells=new Set();
+    const sheetById=new Map(before.sheets.map(s=>[s.id,s]));
+    // First bind immutable semantic anchors to the actual recipient and date.
+    // The map's coordinates alone are not evidence of correct row identity.
+    for(const m of template){
+      if(!['student-name','student-class','student-id','date-header'].includes(m?.kind))continue;
+      check(string(m.sheetId)&&Number.isSafeInteger(m.row)&&m.row>0&&Number.isSafeInteger(m.column)&&m.column>0,'INVALID_TEMPLATE');
+      const c=source.get(coord(m.sheetId,m.row,m.column));
+      check(c&&c.formula===null&&c.type!=='error','EXPORT_ANCHOR_MISMATCH');
+      if(m.kind==='date-header'){
+        check(dates.has(m.date),'EXPORT_DATE_ANCHOR_MISMATCH');
+        const sheet=sheetById.get(m.sheetId),h=c.value;
+        let matched=h===m.date||typeof h==='string'&&h.startsWith(m.date+'T');
+        if(m.serial===true&&typeof h==='number'&&Number.isSafeInteger(h)&&h>60&&h<2958466){
+          const epoch=sheet.date1904?Date.UTC(1904,0,1):Date.UTC(1899,11,30);
+          matched ||= new Date(epoch+h*86400000).toISOString().slice(0,10)===m.date;
+        }
+        if(m.monthCell){
+          const {row,column}=m.monthCell,k=coord(m.sheetId,row,column),mc=source.get(k);
+          check(Number.isSafeInteger(row)&&Number.isSafeInteger(column)&&mc&&mc.formula===null&&mc.value===m.date.slice(0,7),'EXPORT_DATE_ANCHOR_MISMATCH');
+          monthCells.add(k);
+          const n=typeof h==='number'?h:typeof h==='string'&&/^\d{1,2}$/.test(h.trim())?Number(h):null;
+          matched ||= n===Number(m.date.slice(8));
+        }
+        const k=coord(m.sheetId,m.row,m.column);
+        check(matched&&!dateAnchors.has(k),'EXPORT_DATE_ANCHOR_MISMATCH');
+        dateAnchors.set(k,m.date);
+      }else{
+        const entry=roster.get(m.rowKey);
+        check(entry?.studentId,'EXPORT_ROW_IDENTITY_MISMATCH');
+        const location=rowLocation(m.sheetId,m.row),old=rowAnchors.get(m.rowKey)??{location,kinds:new Set()};
+        check(old.location===location&&!old.kinds.has(m.kind)&&(!usedRows.has(location)||usedRows.get(location)===m.rowKey),'EXPORT_ROW_IDENTITY_MISMATCH');
+        if(m.kind==='student-id'){
+          check(string(m.namespace)&&!empty(c.value)&&this.#one('SELECT 1 FROM external_ids WHERE school_id=? AND student_id=? AND namespace=? AND external_id=?',entry.studentId,m.namespace,String(c.value)),'EXPORT_ROW_IDENTITY_MISMATCH');
+        }else{
+          const expected=normalized(m.kind==='student-name'?entry.name:entry.class);
+          check(expected!==null&&normalized(c.value)===expected,'EXPORT_ROW_IDENTITY_MISMATCH');
+        }
+        old.kinds.add(m.kind);rowAnchors.set(m.rowKey,old);usedRows.set(location,m.rowKey);
+      }
+    }
+    const identityCounts=new Map();
+    for(const e of roster.values()){const k=json([normalized(e.name),normalized(e.class)]);identityCounts.set(k,(identityCounts.get(k)??0)+1);}
+    const requireRow=m=>{
+      const a=rowAnchors.get(m.rowKey),e=roster.get(m.rowKey);
+      check(a&&a.location===rowLocation(m.sheetId,m.row)&&a.kinds.has('student-name')&&a.kinds.has('student-class'),'EXPORT_ROW_ANCHOR_REQUIRED');
+      check(identityCounts.get(json([normalized(e.name),normalized(e.class)]))===1||a.kinds.has('student-id'),'EXPORT_STABLE_ID_ANCHOR_REQUIRED');
+    };
+    const requireDate=m=>check(Number.isSafeInteger(m.headerRow)&&m.headerRow>0&&m.headerRow<m.row&&dateAnchors.get(coord(m.sheetId,m.headerRow,m.column))===m.date,'EXPORT_DATE_ANCHOR_REQUIRED');
     const count=(row,metric)=>{
       check(row&&['absences','visits','meals','marksInGrid','attendanceUnknown','attendanceConflicts','mealUnknown','mealConflicts','directMeals','attendanceBasedMeals'].includes(metric)&&Object.hasOwn(row,metric),'INVALID_METRIC_MAPPING');
       if(metric==='absences'&&(row.attendanceUnknown||row.attendanceConflicts))return null;
@@ -105,24 +162,33 @@ export class ExportService {
       const k=coord(m.sheetId,m.row,m.column),c=source.get(k);
       check(c&&!seen.has(k),'INVALID_OR_DUPLICATE_TARGET_CELL');seen.add(k);
       let value;
-      if(m.kind==='daily'){
+      if(['student-name','student-class','student-id','date-header'].includes(m.kind)){
+        value=c.value; // immutable anchors are verified but never written
+      }else if(m.kind==='daily'){
+        requireRow(m);requireDate(m);
         const d=dayKey(m.rowKey,m.date),g=grid.get(d);check(g&&!mappedDays.has(d),'INVALID_DAILY_MAPPING');mappedDays.add(d);
         // Unknown, conflicting, or excluded cells are not overwritten.
         value=['A','P'].includes(g.attendance)?parse(g.value):c.value;
+        if(['A','P'].includes(g.attendance)&&g.reason!=='confirmed correction'&&!empty(c.value)&&!Object.is(c.value,value)){
+          check(g.attendance==='A'&&typeof c.value==='string'&&c.value.trim()==='1','EXPORT_EXISTING_DAILY_CONFLICT');
+        }
       }else if(m.kind==='student'){
+        requireRow(m);
         const s=students.get(m.rowKey),k=json([m.rowKey,m.metric]);check(!metrics.has(k),'DUPLICATE_METRIC_MAPPING');metrics.add(k);value=count(s,m.metric);
       }else if(m.kind==='date'){
-        value=count(dates.get(m.date),m.metric);
+        requireDate(m);value=count(dates.get(m.date),m.metric);
       }else if(m.kind==='total'){
         value=count(report.totals,m.metric);
       }else if(m.kind==='report'){
         reportCount++;value=json(report);
       }else throw Error('INVALID_TEMPLATE_FIELD');
+      if(['student','date','total'].includes(m.kind)&&value===null)check(empty(c.value),'EXPORT_EXISTING_TOTAL_UNVERIFIED');
       check(scalar(value),'UNSUPPORTED_EXPORT_VALUE');
       // A template formula may be checked, never replaced. XLSX cached
       // formula results may remain stale; that is a verification blocker.
       effects.push({sheetId:m.sheetId,row:m.row,column:m.column,value,formula:c.formula,write:c.formula===null&&!Object.is(c.value,value)});
     }
+    check(!effects.some(e=>e.write&&monthCells.has(coord(e.sheetId,e.row,e.column))),'EXPORT_DATE_ANCHOR_MISMATCH');
     check(reportCount===1,'REPORT_MAPPING_REQUIRED');
     for(const g of journal.grid)if(g.eligible!==0)check(mappedDays.has(dayKey(g.row_key,g.day)),'UNREPRESENTABLE_JOURNAL_DAY');
     for(const s of report.byStudent)for(const metric of ['absences','visits'])check(metrics.has(json([s.key,metric])),'MISSING_STUDENT_TOTAL_MAPPING');
@@ -131,7 +197,7 @@ export class ExportService {
   async prepare(journalId,targetId){
     this.#role(['operator']);const t=this.#target(targetId),j=this.#journal(journalId);
     const before=await this.#provider(t).read(t.file_id);check(before.fileId===t.file_id&&before.provider===t.provider,'TARGET_ID_MISMATCH');
-    const effects=this.#build(before,parse(t.template),j),payload={before,effects,journalStatus:j.result.status};
+    const effects=this.#build(before,parse(t.template),j),payload={contract:2,before,effects,journalStatus:j.result.status};
     check(Buffer.byteLength(json(payload))<=16*1024*1024,'EXPORT_PLAN_TOO_LARGE');
     return transaction(this.#db,()=>{
       this.#role(['operator']);this.#target(targetId);this.#journal(journalId);
@@ -144,6 +210,7 @@ export class ExportService {
     return transaction(this.#db,()=>{
       this.#role(['approver']);const p=this.#plan(planId);this.#target(p.target_id);this.#journal(p.journal_id);
       check(p.actor_id!==this.#actor,'SEPARATE_APPROVER_REQUIRED');check(p.hash===planHash,'PLAN_HASH_MISMATCH');
+      check(parse(p.payload).contract===2,'EXPORT_PLAN_UPGRADE_REQUIRED');
       const approvalId=randomUUID();this.#run('INSERT INTO export_approvals VALUES(?,?,?,?,?,?,NULL)',approvalId,planId,this.#actor,planHash,Date.now()+900000);
       return {approvalId};
     });
@@ -177,6 +244,7 @@ export class ExportService {
       const target=this.#target(p.target_id);this.#journal(p.journal_id);
       const old=this.#one('SELECT * FROM export_operations WHERE school_id=? AND actor_id=? AND retry_key=?',this.#actor,idempotencyKey);
       if(old){check(old.plan_id===planId&&old.hash===planHash&&old.approval_id===approvalId,'IDEMPOTENCY_CONFLICT');return {old};}
+      check(parse(p.payload).contract===2,'EXPORT_PLAN_UPGRADE_REQUIRED');
       this.#approval(p,approvalId,planHash);
       check(!this.#one('SELECT 1 FROM export_locks WHERE school_id=? AND target_id=?',p.target_id),'TARGET_LOCKED');
       const id=randomUUID();this.#run('INSERT INTO export_operations VALUES(?,?,?,?,?,?,?,?,?,NULL)',id,this.#actor,idempotencyKey,planId,approvalId,planHash,p.target_id,'preflight');
@@ -194,7 +262,9 @@ export class ExportService {
         return {operationId:op.id,status:'stale',code:'STALE_TARGET'};
       }
       transaction(this.#db,()=>{
-        this.#role(['operator']);this.#lock(op);this.#target(target.id);this.#journal(p.journal_id);this.#approval(p,approvalId,planHash);
+        this.#role(['operator']);this.#lock(op);this.#target(target.id);
+        const journal=this.#journal(p.journal_id);this.#approval(p,approvalId,planHash);
+        check(hash(this.#build(current,parse(target.template),journal))===hash(payload.effects),'EXPORT_PLAN_CHANGED');
         check(this.#one('SELECT state FROM export_operations WHERE school_id=? AND id=?',op.id)?.state==='preflight','EXPORT_STATE_CHANGED');
         this.#db.prepare("UPDATE export_operations SET state='effect_unknown' WHERE school_id=? AND id=?").run(this.#school,op.id);
         this.#db.prepare('UPDATE export_approvals SET consumed=? WHERE school_id=? AND id=?').run(Date.now(),this.#school,approvalId);
