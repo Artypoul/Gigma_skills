@@ -10,6 +10,8 @@ from pathlib import Path
 GATES = tuple(f"G{i}" for i in range(8))
 STATUSES = ("confirmed", "unverified", "blocked", "failed")
 TASK_STATES = ("pending", "in_progress", "blocked", "verified", "cancelled")
+TASK_KINDS = ("work", "data_change", "cutover", "contract")
+DATA_KINDS = TASK_KINDS[1:]
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -118,8 +120,8 @@ def validate_manifest(manifest, actual_head=None):
         require(record.get("status") in STATUSES, f"{label} has an invalid status")
         require(sha(record.get("revision")), f"{label} needs an exact revision")
 
-    def check_refs(record, subject, expected=None):
-        refs = ids(record.get("evidence_ids"), f"{subject}.evidence_ids")
+    def check_refs(record, subject, expected=None, field="evidence_ids"):
+        refs = ids(record.get(field), f"{subject}.{field}")
         if expected is not None:
             require(bool(refs), f"{subject} needs {expected} evidence")
         for key in refs:
@@ -143,7 +145,7 @@ def validate_manifest(manifest, actual_head=None):
     dependencies = {}
     for key, task in tasks.items():
         fields(task, ("title",), f"task {key}")
-        require(task.get("kind") in ("work", "cutover", "contract"), f"{key} has an invalid kind")
+        require(task.get("kind") in TASK_KINDS, f"{key} has an invalid kind")
         status = task.get("status")
         require(status in TASK_STATES, f"{key} has an invalid status")
         deps = ids(task.get("depends_on"), f"{key}.depends_on")
@@ -162,9 +164,21 @@ def validate_manifest(manifest, actual_head=None):
         if status == "cancelled":
             fields(task, ("cancellation_reason", "decision_id"), key)
             require(task["decision_id"] in decisions, f"{key} needs a recorded cancellation decision")
-        if task["kind"] in ("cutover", "contract") and status in ("in_progress", "verified"):
-            fields(task, ("decision_id", "data_preservation_record"), key)
-            require(task["decision_id"] in decisions, f"{key} needs a recorded owner decision")
+        if task["kind"] in DATA_KINDS:
+            # References alone do not prove safety or authorize a write.
+            # Preflight receipts are distinct from final verification receipts.
+            if status in ("in_progress", "verified"):
+                fields(task, ("decision_id", "data_preservation_record"), key)
+                require(task["decision_id"] in decisions, f"{key} needs a recorded owner decision")
+                preflight = check_refs(task, key, "confirmed", "preflight_evidence_ids")
+                if status == "verified":
+                    require(not set(preflight).intersection(task["evidence_ids"]),
+                            f"{key} needs distinct preflight and final evidence")
+            elif "preflight_evidence_ids" in task:
+                check_refs(task, key, field="preflight_evidence_ids")
+        else:
+            require(not task.get("preflight_evidence_ids") and not task.get("data_preservation_record"),
+                    f"{key} must classify data-affecting operations as data_change/cutover/contract")
         if status in ("in_progress", "verified"):
             for dep in deps:
                 require(tasks[dep].get("status") == "verified",
@@ -184,6 +198,7 @@ def validate_manifest(manifest, actual_head=None):
 
     # G7 can report an incomplete implementation; it is not a readiness gate.
     # Work candidates require the planning gates and an explicitly observed HEAD.
+    # Data-changing candidates always remain separately owner-gated.
     ready, owner_gated = [], []
     head_checked = actual_head is not None
     planning_confirmed = all(gates[g]["status"] == "confirmed" for g in GATES[:4])
@@ -233,6 +248,9 @@ def validate_history(previous, current):
                             f"dependency change for {key} requires reopening the task")
                 if record["status"] == "cancelled":
                     require(new["status"] == "cancelled", f"cancelled task {key} must remain in history")
+                    require(new["decision_id"] == record["decision_id"]
+                            and new["cancellation_reason"] == record["cancellation_reason"],
+                            f"cancelled task {key} decision/reason changed")
 
 
 def main(argv=None):

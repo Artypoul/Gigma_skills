@@ -52,6 +52,15 @@ def verify_a(doc):
 
 
 class ManifestTest(unittest.TestCase):
+    def test_schema_enums_match_checker_and_template(self):
+        schema = json.loads((SKILL / "templates/manifest.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema["properties"]["schema_version"]["const"], empty()["schema_version"])
+        self.assertEqual(set(schema["required"]), set(empty()))
+        self.assertEqual(schema["$defs"]["task"]["properties"]["kind"]["enum"], list(API["TASK_KINDS"]))
+        self.assertEqual(schema["$defs"]["task"]["properties"]["status"]["enum"], list(API["TASK_STATES"]))
+        self.assertEqual(schema["$defs"]["gate"]["properties"]["status"]["enum"], list(API["STATUSES"]))
+        self.assertEqual(schema["$defs"]["gate"]["properties"]["id"]["enum"], list(API["GATES"]))
+
     def test_empty_template_is_valid_but_not_ready(self):
         result = validate(empty())
         self.assertTrue(result["valid"])
@@ -164,8 +173,41 @@ class ManifestTest(unittest.TestCase):
             validate(doc, HEAD)
         doc["decision_locks"].append({"id": "D1", "decision": "owner decision", "source": "approval reference"})
         doc["tasks"][3].update(decision_id="D1", data_preservation_record="migration-record.md")
+        with self.assertRaises(ManifestError):
+            validate(doc, HEAD)
+        doc["evidence"].append(evidence("P-D", "D"))
+        doc["tasks"][3]["preflight_evidence_ids"] = ["P-D"]
         self.assertTrue(validate(doc, HEAD)["valid"])
         self.assertFalse(validate(doc, HEAD)["execution_authorized"])
+
+    def test_in_place_backfill_is_owner_gated_even_without_writer_change(self):
+        doc = fixture()
+        doc["tasks"].append(task("M", kind="data_change"))
+        result = validate(doc, HEAD)
+        self.assertNotIn("M", result["ready_work_candidates"])
+        self.assertIn("M", result["owner_gated_candidates"])
+        doc["tasks"][-1].update(status="in_progress", decision_id="D1",
+                                data_preservation_record="record.md", preflight_evidence_ids=["P-M"])
+        doc["decision_locks"].append({"id": "D1", "decision": "authorize backfill", "source": "owner reference"})
+        with self.assertRaises(ManifestError):
+            validate(doc, HEAD)
+        doc["evidence"].append(evidence("P-M", "M", revision=NEXT))
+        with self.assertRaisesRegex(ManifestError, "current confirmed evidence"):
+            validate(doc, HEAD)
+        doc["evidence"][-1]["revision"] = HEAD
+        self.assertTrue(validate(doc, HEAD)["valid"])
+        doc["tasks"][-1].update(status="verified", verified_sha=HEAD, evidence_ids=["P-M"])
+        with self.assertRaisesRegex(ManifestError, "distinct preflight"):
+            validate(doc, HEAD)
+        doc["evidence"].append(evidence("F-M", "M"))
+        doc["tasks"][-1]["evidence_ids"] = ["F-M"]
+        self.assertTrue(validate(doc, HEAD)["valid"])
+
+    def test_data_record_on_plain_work_is_rejected(self):
+        doc = fixture()
+        doc["tasks"][0]["data_preservation_record"] = "migration.md"
+        with self.assertRaisesRegex(ManifestError, "classify data-affecting"):
+            validate(doc, HEAD)
 
     def test_cancellation_requires_decision_and_does_not_satisfy_dependency(self):
         doc = fixture()
@@ -215,6 +257,15 @@ class ManifestTest(unittest.TestCase):
         doc["decision_locks"].append({"id": "D1", "decision": "remove dependency", "source": "approved plan"})
         doc["tasks"][1]["dependency_change_decision_id"] = "D1"
         history(before, doc)
+
+    def test_cancelled_reason_and_decision_are_immutable(self):
+        before = fixture()
+        before["decision_locks"].append({"id": "D1", "decision": "exclude scope", "source": "owner"})
+        before["tasks"][0].update(status="cancelled", decision_id="D1", cancellation_reason="excluded")
+        after = copy.deepcopy(before)
+        after["tasks"][0]["cancellation_reason"] = "rewritten"
+        with self.assertRaisesRegex(ManifestError, "decision/reason changed"):
+            history(before, after)
 
     def test_cli_is_read_only_and_rejects_duplicate_json_keys(self):
         with tempfile.TemporaryDirectory() as tmp:

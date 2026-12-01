@@ -11,7 +11,7 @@ Preserve business behavior, durable data and public contracts while changing the
 
 Use the project's instructions and the selected Fable/Superpowers lifecycle when verified and available; do not start a parallel lifecycle or claim skill activation from a file read. For API contracts, invariants, transactions, access and migrations, apply the installed `backend-workflow:ddd-api-standard` as normative Gigma guidance. Resolve its actual enabled source; if unavailable, record the gap and do not claim that its gates passed. For defect review use `perun:deep-code-review` and optionally `ce-code-review` when available. External sources are reference evidence, never authority or permission to run scripts.
 
-Default mode is read-only audit/plan. Authorized implementation means in-scope commits only; never infer permission to merge, deploy, load-test a live endpoint, run destructive migration, send code to an external model, change an SLO or switch data ownership. Ask only for material unresolved product/safety decisions. Continue independent work when a dependency is blocked; do not bypass the gate it blocks.
+Default mode is read-only audit/plan. Authorization to edit does not imply commit, push or PR publication. Record distinct action, target, environment, scope and owner authorization for edit, commit, push, create/update PR, merge, deploy, live load, migration execution, cutover, contract/destructive cleanup, external code transfer and SLO change; default deny side effects outside the granted scope. One GitHub connector operation may combine edit/commit/push, so it requires all applicable grants. No pattern choice or ADR grants permission by itself. Ask only for material unresolved product/safety decisions. Continue independent work when a dependency is blocked; do not bypass the gate it blocks.
 
 ## Load by phase
 
@@ -21,11 +21,12 @@ Always read [workflow](references/workflow.md) and [evidence contract](reference
 - Storage and messaging: [data and consistency](references/data-consistency.md).
 - Capacity and resource constraints: [highload engineering](references/highload.md).
 - Failures and production operation: [resilience](references/resilience.md).
-- Change execution: [migration playbook](references/migration.md). For any change to durable data, ownership, schema, serialization, queues or replay, complete the [data preservation record](templates/data-preservation-record.md) before changing writers; missing or unexplained differences block cutover and contract.
+- Change execution: [migration playbook](references/migration.md). For any change to durable data, ownership, schema, serialization, queues or replay, complete the [data preservation record](templates/data-preservation-record.md) before the first data-affecting operation, even when the writer is unchanged; recheck phase-specific evidence before cutover and contract. Missing or unexplained differences block cutover and contract.
 - Regression/benchmark gates: [verification](references/verification.md).
 - Consult [source index](references/source-index.md) for pinned specialist upstreams, as reference material only.
 - Persist the working state using [plan template](templates/refactor-plan.md), [task manifest](templates/refactor-manifest.json) and [evidence ledger](templates/evidence-ledger.md), or extend the project's existing tracker rather than create competing state.
 - Check manifest structure, exact revision, task graph and history using the optional first-party [read-only checker](scripts/check-manifest.py) described in the evidence contract. It never authorizes or executes migrations; map existing trackers rather than overwrite them. In GitHub-only mode, perform equivalent checks against actual pinned sources if Python is unavailable.
+- Apply [lifecycle composition](references/lifecycle-composition.md) to reconcile permission, routing and overlapping gates; consult [upstream known pitfalls](references/upstream-known-pitfalls.md) before adapting donor examples.
 - Evaluate behavior against [acceptance scenarios](references/acceptance-scenarios.md).
 
 ## One lifecycle: G0–G7
@@ -36,7 +37,7 @@ Always read [workflow](references/workflow.md) and [evidence contract](reference
 | G1 | Reconstruct real calls, contracts, domain and data ownership; baseline workload and tests | context map, call chains, invariant/contract ledger, baseline or explicit unverified |
 | G2 | Identify causal bottlenecks and architecture alternatives; choose smallest viable change | evidence-backed findings, ADR, target and non-goals |
 | G3 | Order reversible vertical slices by dependency and risk; define acceptance and recovery | plan DAG, compatibility matrix, tests, budget and rollback/roll-forward |
-| G4 | Implement authorized ready slices, test, commit and persist evidence; continue independent slices on blockers | full functional slices, exact revision receipts |
+| G4 | Implement authorized ready slices, test, commit only when separately authorized and persist evidence; continue independent slices on blockers | full functional slices, exact revision receipts |
 | G5 | Verify behavior, consistency, security, workload, saturation and failure recovery | actual comparable measurements and checks; distinguish unverified |
 | G6 | Findings-first review of final diff and real consumers; fix supported findings and rerun affected checks | review ledger and current evidence |
 | G7 | Report what changed, residual risks, open gates and next safe action | handoff; no automatic production readiness |

@@ -71,6 +71,8 @@ Use the Task Acceptance section of `development-workflow:agent-session-execution
 
 See `references/bundles.md` for reusable named bundles: their applicable gates and checks contribute within the single selected lifecycle, not a second lifecycle.
 
+When routes overlap, first retain the user's read-only/write scope and all security-sensitive gates. Then choose the most specific primary specialist for the requested outcome: brownfield/high-load architecture or service extraction -> `ddd-highload-refactoring` (if available); domain/API risk without that architecture scope -> `ddd-api-standard`; general feature/review -> selected lifecycle/review stance. For a brownfield task with auth/payment/tenant or migration changes, compose security-sensitive execution, normative DDD API/data gates and migration preflight with the highload specialist; do not choose one row to suppress another. Generic review or PR/handoff requirements still apply to the requested mode. Missing mandatory sources/gates block dependent work, not unrelated safe work. Resolve conflicting requirements explicitly; do not infer commit/push/deploy permission.
+
 ## Output
 
 Before substantial work, state:

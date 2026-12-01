@@ -10,6 +10,9 @@ Use one record per migration/refactor scope, with repeatable dataset and checkpo
 - Source snapshot or checkpoint / target checkpoint / capture mechanism and catch-up boundary:
 - Backup identifier, encryption/access/retention, tested restore procedure, recovery point and recovery time targets:
 - Compatibility window / stop conditions / reversible routing or forward recovery / owner decision reference:
+- Per-operation action, environment, scope and explicit approval (including in-place DDL/backfill/replay):
+- Preflight evidence IDs and expiry/drift conditions (baseline snapshot/log continuity, restore rehearsal, compatibility, lock/lag/space budget, stop/resume):
+- Snapshot log position, capture start/retention headroom, atomic checkpoint/idempotency mechanism, stale writer epoch and durable fencing boundary:
 
 | Authoritative dataset or durable operation | Tenant / stable partition | Source and target | Keys / relationships / versions / tombstones | Concurrent writes/deletes and pending work | Evidence ID |
 | --- | --- | --- | --- | --- | --- |
@@ -33,6 +36,7 @@ Use deterministic canonicalization of payloads and stable key ordering; preserve
 
 | Check | Evidence ID | Status |
 | --- | --- | --- |
+| Preflight approval and safety checks before first data-affecting operation | | unverified |
 | Consistent checkpoint and complete capture, including deletes | | unverified |
 | Idempotent backfill and restart after partial batch | | unverified |
 | Concurrent updates/deletes and duplicate/reordered replay | | unverified |
@@ -48,4 +52,4 @@ Use deterministic canonicalization of payloads and stable key ordering; preserve
 - Rollback/roll-forward/restore boundary; acknowledged writes preserved or explicit approved loss:
 - Open discrepancies / blocked gates / next safe action:
 
-Do not proceed to cutover with an unverified applicable safety check or unresolved discrepancy. Do not retire data until the contract gate and recovery window are satisfied. If a business decision accepts intentional deletion or nonzero data loss, record the exact scope and authorization separately; do not report no loss. If runtime is inaccessible, the plan can be completed but actual parity/recovery remain unverified.
+Do not apply any data-affecting operation with missing operation-specific authorization or preflight evidence, including in-place migrations. Before cutover require all applicable safety checks at the current checkpoint; before contract recheck compatibility, retention, recovery and explicit cleanup approval. Do not proceed to cutover with an unverified applicable safety check or unresolved discrepancy. Do not retire data until the contract gate and recovery window are satisfied. If a business decision accepts intentional deletion or nonzero data loss, record the exact scope and authorization separately; do not report no loss. If runtime is inaccessible, the plan can be completed but actual parity/recovery remain unverified.

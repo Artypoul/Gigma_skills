@@ -63,7 +63,7 @@ Use for brownfield domain decomposition, FastAPI/high-load architecture, service
 Chain:
 `project-context-bootstrap` -> `ddd-highload-refactoring` when available (composes `ddd-api-standard` for API/data invariants) -> one selected implementation lifecycle if authorized -> actual correctness/capacity/recovery evidence -> `deep-code-review` (Perun) when available -> handoff.
 
-Default audit/plan only. Do not force service extraction, CQRS or event sourcing; keep runtime/CI checks unverified when unavailable. No deployment, destructive migration or live load testing by implication.
+Default audit/plan only. Do not force service extraction, CQRS or event sourcing; keep runtime/CI checks unverified when unavailable. For overlapping auth, tenant, payment or migration tasks retain security-sensitive execution and DDD API/data gates inside this lifecycle; see the highload specialist's lifecycle-composition reference when installed. Preflight is mandatory before any data-affecting operation, even under an unchanged writer. No commit/push/publication, deployment, migration, cutover, destructive cleanup or live load testing by implication.
 
 ## data-flow-change
 
