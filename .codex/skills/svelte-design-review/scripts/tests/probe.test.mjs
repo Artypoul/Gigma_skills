@@ -23,16 +23,21 @@ test('request allowlist denies egress, writes, frames and redirects to other pat
   for(const [url,method,frame,nav] of [['http://localhost:5173/write','GET',true,false],['http://localhost:5173/','POST',true,false],['http://localhost:5173/assets/a','GET',false,false],['https://example.com/a','GET',true,false],['http://localhost:5173/assets/a','GET',true,true],['http://localhost:5173/assets/%2fwrite','GET',true,false]])assert.equal(allowedFixtureRequest(o,url,method,frame,nav),false);
 });
 test('exit statuses separate complete diagnostics from incomplete and errors',()=>{
-  assert.equal(exitCodeFor({status:'measured',results:[{status:'measured'}]}),0);
-  assert.equal(exitCodeFor({status:'incomplete',results:[{status:'incomplete'}]}),2);
-  assert.equal(exitCodeFor({status:'incomplete',results:[{status:'incomplete'},{status:'error'}]}),1);
+  const a={sha256:'b'.repeat(64),bytes:10};
+  const full={caseId:'x',status:'measured',appReady:true,stable:true,fontsReady:true,imagesReady:true,beforeHash:'same',afterHash:'same',artifacts:[{kind:'geometry',...a},{kind:'screenshot',...a}]};
+  const base={schemaVersion:2,matrix:[{caseId:'x'}],status:'measured',results:[full]};
+  assert.equal(exitCodeFor(base),0);
+  assert.equal(exitCodeFor({...base,results:[]}),2);
+  assert.equal(exitCodeFor({...base,results:[{...full,status:'incomplete'}]}),2);
+  assert.equal(exitCodeFor({...base,results:[{...full,status:'error'}]}),1);
+  assert.equal(exitCodeFor({...base,matrix:[],results:[]}),1);
 });
 async function fixture(handler,fn){
   const server=createServer(handler);await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok)});
   try{await fn('http://127.0.0.1:'+server.address().port)}finally{await new Promise(ok=>server.close(ok))}
 }
 const html=(res,body)=>{res.setHeader('content-type','text/html');res.end(body)};
-const layout='<!doctype html><meta name="viewport" content="width=device-width"><style>body{margin:0}main{width:500px;padding:13px}.scroll{width:120px;overflow-x:auto}.child{width:220px}.stack{position:relative;height:100px}.stack span{position:absolute;width:60px;height:60px;left:0;top:0}</style><main><div class="scroll"><div class="child">long</div></div><div class="stack"><span>A</span><span>B</span></div></main>';
+const layout='<!doctype html><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width"><style>body{margin:0}main{width:500px;padding:13px}.scroll{width:120px;overflow-x:auto}.child{width:220px}.stack{position:relative;height:100px}.stack span{position:absolute;width:60px;height:60px;left:0;top:0}</style><main><div class="scroll"><div class="child">long</div></div><div class="stack"><span>A</span><span>B</span></div></main>';
 test('Chromium: overflow, overlap, spacing and deny POST, GET side effects, iframe, redirect and WS',browserTest,async()=>{
   let writes=0,egress=0;
   await fixture((req,res)=>{if(req.url!=='/'){egress++;res.end('unexpected');return}

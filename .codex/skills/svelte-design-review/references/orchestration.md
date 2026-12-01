@@ -9,3 +9,5 @@ One Project Workflow Router lifecycle, Scope Lock and Route Lock. Design Review 
 5. Produce one score and separate gates; report blocked tools honestly. No external review or execution without authorization.
 
 See [schema](findings-schema.json), [conflicts](conflict-resolution.md), [routing](skill-routing.md), [severity](severity-mapping.md), [evidence](evidence-contract.md), [ownership](fix-ownership.md), [gates](quality-gates.md).
+
+Raw probe artifacts are geometry/screenshot evidence, not a critique, interaction or accessibility verdict. For other source observations use normalizeObservation with explicit impact rationale; native integrations not available must use this validated manual adapter and preserve raw observation fields. Record checks and review independence before evaluation.

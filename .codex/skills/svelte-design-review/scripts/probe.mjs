@@ -295,7 +295,29 @@ async function writeExclusive(path,bytes){
   await writeFile(path,bytes,{flag:'wx',mode:0o600});return {sha256:sha(bytes),bytes:Buffer.byteLength(bytes)};
 }
 export function exitCodeFor(report){
-  return report.fatal||report.results.some(r=>r.status==='error')?1:report.status!=='measured'||report.results.some(r=>r.status!=='measured')?2:0;
+  if(report.schemaVersion!==2||!Array.isArray(report.results)||!Array.isArray(report.matrix)||!report.matrix.length)return 1;
+  if(report.fatal||report.results.some(r=>r.status==='error'))return 1;
+  const planned=new Set(report.matrix.map(x=>x.caseId)),seen=new Set(report.results.map(x=>x.caseId));
+  if(planned.size!==report.matrix.length||seen.size!==report.results.length||[...seen].some(id=>!planned.has(id)))return 1;
+  if(report.status!=='measured'||report.results.length!==report.matrix.length||report.results.some(r=>r.status!=='measured'))return 2;
+  for(const result of report.results){
+    if(!result.appReady||!result.stable||!result.fontsReady||!result.imagesReady||result.beforeHash!==result.afterHash||
+       !['geometry','screenshot'].every(kind=>result.artifacts?.some(a=>a.kind===kind&&/^[a-f0-9]{64}$/.test(a.sha256)&&a.bytes>0)))return 2;
+  }
+  return 0;
+}
+export async function verifyManifestArtifacts(report,runDir){
+  if(exitCodeFor(report)!==0)throw Error('Incomplete manifest');
+  const root=await existingSafeDirectory(runDir);
+  for(const result of report.results)for(const artifact of result.artifacts){
+    const expected=report.phase+'/'+result.caseId+'/'+(artifact.kind==='geometry'?'geometry.json':artifact.kind==='screenshot'?'screenshot.png':'invalid');
+    if(artifact.path!==expected||artifact.kind!=='geometry'&&artifact.kind!=='screenshot')throw Error('Artifact identity mismatch');
+    const path=join(root,artifact.path);
+    if(await realpath(path)!==path||!(await lstat(path)).isFile())throw Error('Unsafe evidence file');
+    const bytes=await readFile(path);
+    if(bytes.length!==artifact.bytes||sha(bytes)!==artifact.sha256)throw Error('Evidence hash mismatch');
+  }
+  return true;
 }
 const stringify=v=>JSON.stringify(v,null,2)+'\n';
 export async function run(mode,args=process.argv.slice(2)){
@@ -305,7 +327,7 @@ export async function run(mode,args=process.argv.slice(2)){
   const report={schemaVersion:2,runId:options.runId,phase:options.phase,revision:options.revision,fixture:options.fixtureId,mode,route:options.routePath,matrix,matrixSignature:signature,
     baselineRun:options.baselineRun,comparison:'not-requested',browser:null,startedAt:new Date().toISOString(),status:'incomplete',results:[],
     redaction:'geometry only; screenshots may contain fixture data; local use only',note:'Diagnostic geometry; not a visual, accessibility, interaction or technical gate.'};
-  let runDir,phaseDir,browser;
+  let runDir,phaseDir,browser,baseline;
   if(options.out){
     const root=await existingSafeDirectory(options.out);
     runDir=join(root,options.runId);
@@ -320,19 +342,20 @@ export async function run(mode,args=process.argv.slice(2)){
       const baseDir=await existingSafeDirectory(join(options.out,options.baselineRun));
       const baselinePath=join(baseDir,'manifest.json');
       if(await realpath(baselinePath)!==baselinePath)throw Error('Unsafe baseline manifest');
-      const baseline=JSON.parse(await readFile(baselinePath,'utf8'));
-      report.comparison=baseline.phase==='before'&&baseline.status==='measured'&&baseline.matrixSignature===signature?'comparable':'non-comparable';
+      baseline=JSON.parse(await readFile(baselinePath,'utf8'));
+      await verifyManifestArtifacts(baseline,baseDir);
+      report.comparison=baseline.runId===options.baselineRun&&baseline.phase==='before'&&baseline.status==='measured'&&baseline.matrixSignature===signature?'comparable':'non-comparable';
     }
     browser=await loadChromium().launch({headless:true});
     report.browser=browser.version();
+    if(baseline&&baseline.browser!==report.browser)report.comparison='non-comparable';
     for(const c of matrix){
-      let dir;
+      let dir,artifacts=[],capturedAt=null;
       try{
         if(phaseDir){dir=join(phaseDir,c.caseId);await mkdir(dir,{mode:0o700})}
-        const capturedAt=new Date().toISOString();
+        capturedAt=new Date().toISOString();
         const result=await inspectWidth(browser,options,c.width);
         const {screenshotBytes,...geometry}=result;
-        const artifacts=[];
         if(dir){
           const geometryPath=join(dir,'geometry.json');
           artifacts.push({kind:'geometry',path:relative(runDir,geometryPath).split(sep).join('/'),...await writeExclusive(geometryPath,stringify(geometry))});
@@ -343,14 +366,17 @@ export async function run(mode,args=process.argv.slice(2)){
         }
         report.results.push({caseId:c.caseId,capturedAt,artifacts,...geometry});
       }catch(error){
-        report.results.push({caseId:c.caseId,requestedWidth:c.width,status:'error',errorType:error?.name||'Error',message:'Fixture navigation, measurement or capture failed; inspect authorized fixture locally'});
+        report.results.push({caseId:c.caseId,requestedWidth:c.width,status:'error',capturedAt,artifacts,errorType:error?.name||'Error',message:'Fixture navigation, measurement or capture failed; inspect authorized fixture locally'});
       }
     }
   }catch(error){report.fatal={type:error?.name||'Error',message:'Fixture/browser initialization failed'}}
   finally{if(browser)try{await browser.close()}catch{report.fatal={type:'BrowserCloseError',message:'Browser cleanup failed'}}}
   report.finishedAt=new Date().toISOString();
   report.status=report.fatal||report.results.some(x=>x.status==='error')?'error':report.results.length===matrix.length&&report.results.every(x=>x.status==='measured')&&report.comparison!=='non-comparable'?'measured':'incomplete';
-  if(runDir)await writeExclusive(join(runDir,'manifest.json'),stringify(report));
+  if(runDir){
+    if(report.status==='measured')try{await verifyManifestArtifacts(report,runDir)}catch{report.status='error';report.fatal={type:'ArtifactIntegrityError',message:'Evidence artifact verification failed'}}
+    await writeExclusive(join(runDir,'manifest.json'),stringify(report));
+  }
   else process.stdout.write(stringify(report));
   return report;
 }

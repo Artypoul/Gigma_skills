@@ -396,6 +396,20 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "geometry",
+              "screenshot",
+              "critique",
+              "interaction",
+              "accessibility",
+              "source",
+              "test",
+              "provenance",
+              "review"
+            ]
           }
         },
         "required": [
@@ -411,7 +425,8 @@
           "artifact",
           "sha256",
           "result",
-          "limitations"
+          "limitations",
+          "kind"
         ],
         "additionalProperties": false
       }
@@ -782,12 +797,56 @@
                 "minLength": 1,
                 "pattern": "^[A-Za-z0-9._:-]+$"
               }
+            },
+            "checks": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "check_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._:-]+$"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "PASS",
+                      "FAIL",
+                      "BLOCKED",
+                      "NOT_RUN",
+                      "NOT_APPLICABLE",
+                      "INCOMPLETE"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z0-9._:-]+$"
+                    }
+                  }
+                },
+                "required": [
+                  "check_id",
+                  "status",
+                  "reason",
+                  "evidence_ids"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
             "status",
             "reason",
-            "evidence_ids"
+            "evidence_ids",
+            "checks"
           ],
           "additionalProperties": false
         },
@@ -816,12 +875,25 @@
                 "minLength": 1,
                 "pattern": "^[A-Za-z0-9._:-]+$"
               }
+            },
+            "independent_required": {
+              "type": "boolean"
+            },
+            "review_kind": {
+              "type": "string",
+              "enum": [
+                "independent",
+                "self-review",
+                "not-run"
+              ]
             }
           },
           "required": [
             "status",
             "reason",
-            "evidence_ids"
+            "evidence_ids",
+            "independent_required",
+            "review_kind"
           ],
           "additionalProperties": false
         }

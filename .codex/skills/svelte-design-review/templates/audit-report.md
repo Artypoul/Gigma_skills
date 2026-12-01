@@ -44,3 +44,9 @@ Confirmed / candidate / intentional / blocked; intentional exceptions and user d
 ## Shared integration contract
 
 Session/registry ID, scope/effects, source observations, evidence IDs, causal owner, current revision, independent visual/technical/provenance/review gates: ../references/orchestration.md. A blocked check is not PASS.
+
+- Shared session/registry ID, authorized effects, matrix signature, source observations and artifact hashes:
+- Required technical checks and current revision:
+- Review kind and independent_required:
+- Provenance gate, technical gate, visual gate, review gate (distinct):
+- Verified / accepted / open / blocked IDs and rationale:

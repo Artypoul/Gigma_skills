@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync, lstatSync } from 'node:fs';
+import { resolve, dirname, sep } from 'node:path';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 const schema=JSON.parse(readFileSync(new URL('../references/findings-schema.json',import.meta.url),'utf8'));
 const mapping=JSON.parse(readFileSync(new URL('../references/severity-mapping.json',import.meta.url),'utf8'));
@@ -33,7 +35,7 @@ const union=(a,b)=>[...new Set([...a,...b])];
 const canonical=v=>v===undefined?'undefined':v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(canonical).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';
 const same=(a,b)=>canonical(a)===canonical(b);
 export function routeSpecialists({visual=false,technical=false,visited=[]}={}){
-  return {owner:visual?'design':technical?'deep':null,next:(visual?['design','deep']:technical?['deep']:[]).filter(s=>!visited.includes(s)),shared:true};
+  return {owner:visual?'design':technical?'deep':null,next:(visual?technical?['design','deep']:['design']:technical?['deep']:[]).filter(s=>!visited.includes(s)),shared:true};
 }
 export function mergeFindings(a,b){
   if(a.confidence!=='confirmed'||b.confidence!=='confirmed'||a.disposition!=='defect'||b.disposition!=='defect'||
@@ -51,7 +53,8 @@ export function evaluate(s){
   const safeRoute=v=>!/[?#]/.test(v)&&!(/^[a-z]+:\/\/[^/]*@/i.test(v));
   for(const e of s.evidence){
     if(!cases.has(e.case_id)||!same(e.condition,cases.get(e.case_id).condition))fail('Evidence condition mismatch');
-    if(!safeRoute(e.condition.route)||/^(?:[/\\]|[A-Za-z]:)|(?:^|[/\\])\.\.(?:[/\\]|$)/.test(e.artifact))fail('Unsafe evidence metadata');
+    if(!safeRoute(e.condition.route)||!safeArtifact(e.artifact))fail('Unsafe evidence metadata');
+    if(e.method==='browser'?!['geometry','screenshot','critique','interaction','accessibility'].includes(e.kind):e.kind!==e.method)fail('Evidence method/kind mismatch');
   }
   for(const c of s.matrix){get(c.evidence_ids);if(!safeRoute(c.condition.route))fail('Unsafe matrix route')}
   const casePass=c=>!c.stale&&c.status==='PASS'&&get(c.evidence_ids).some(e=>fresh(e)&&e.case_id===c.case_id&&e.method==='browser');
@@ -61,17 +64,30 @@ export function evaluate(s){
     const relevant=s.matrix.filter(c=>c.dimensions.includes(name)&&c.status!=='NOT_APPLICABLE');
     if(d.status==='NOT_APPLICABLE'){if(relevant.length||d.grade!==null)fail('N/A cannot hide applicable cases');continue}
     applicable+=weight;
-    if(d.status==='PASS'&&d.grade!==null&&relevant.length&&relevant.every(c=>casePass(c)&&refs.some(e=>fresh(e)&&e.case_id===c.case_id&&e.method==='browser'))){points+=weight*d.grade/4;evaluated+=weight}
+    if(d.status==='PASS'&&d.grade!==null&&relevant.length&&relevant.every(c=>casePass(c)&&mapping.dimension_evidence[name].every(kind=>refs.some(e=>fresh(e)&&e.case_id===c.case_id&&e.method==='browser'&&e.kind===kind)))){points+=weight*d.grade/4;evaluated+=weight}
     else if(d.grade!==null)fail('Grade without complete applicable evidence');
   }
-  const resolved=f=>f.status==='accepted'&&!!f.exception||f.status==='verified'&&f.verification.some(v=>v.revision===s.revision&&v.outcome==='not_reproduced'&&get(v.evidence_ids).some(fresh));
+  const resolved=f=>{
+    if(f.status==='accepted')return !!f.exception&&!(f.severity==='P0'&&f.domain!=='visual');
+    if(f.status!=='verified')return false;
+    const history=f.verification.filter(v=>v.revision===s.revision);
+    if(history.some(v=>['introduced','persistent','stale','out_of_scope','reproduced'].includes(v.outcome)))return false;
+    const refs=history.filter(v=>v.outcome==='not_reproduced').flatMap(v=>get(v.evidence_ids)).filter(fresh);
+    const affected=union(f.affected_cases,f.regression_cases);
+    return affected.length>0&&affected.every(id=>{
+      const current=refs.filter(e=>e.case_id===id);
+      const visual=current.some(e=>e.method==='browser'&&['geometry','screenshot','interaction','accessibility'].includes(e.kind));
+      const technical=current.some(e=>e.method==='test');
+      return f.domain==='visual'?visual:f.domain==='technical'?technical:visual&&technical;
+    });
+  };
   for(const f of s.findings){
     if(f.severity!==mapImpact(f.impact))fail('Impact priority mismatch');
     if(f.status==='accepted'&&!f.exception)fail('Missing exception');
     const refs=get(f.evidence_ids);
     for(const c of [...f.affected_cases,...f.regression_cases])if(!cases.has(c))fail('Unknown affected case');
     for(const v of f.verification)get(v.evidence_ids);
-    if(f.confidence==='confirmed'&&f.disposition==='defect'&&(!refs.length||f.domain==='visual'&&!refs.some(e=>e.method==='browser')))fail('Confirmed defect needs evidence');
+    if(f.confidence==='confirmed'&&f.disposition==='defect'&&(!f.affected_cases.length||!refs.length||f.domain==='visual'&&!refs.some(e=>e.method==='browser'&&f.affected_cases.includes(e.case_id))))fail('Confirmed defect needs evidence');
     if(f.status==='verified'&&!resolved(f))fail('Unverified fix marked verified');
   }
   const defects=s.findings.filter(f=>f.confidence==='confirmed'&&f.disposition==='defect');
@@ -85,10 +101,33 @@ export function evaluate(s){
     const refs=get(g.evidence_ids),method={provenance:'provenance',technical:'test',review:'review'}[k];
     gates[k]=g.status==='PASS'&&!refs.some(e=>fresh(e)&&e.method===method)?'INCOMPLETE':g.status;
   }
+  const required=unique(s.gates.technical.checks,'check_id');
+  for(const c of required.values()){
+    const refs=get(c.evidence_ids);
+    if(c.status==='FAIL')gates.technical='FAIL';
+    else if(c.status!=='NOT_APPLICABLE'&&(c.status!=='PASS'||!refs.some(e=>fresh(e)&&e.method==='test'))&&gates.technical==='PASS')gates.technical='INCOMPLETE';
+  }
   if(severe.some(f=>f.domain!=='visual')||introduced.some(f=>f.domain!=='visual'))gates.technical='FAIL';
-  return {points,evaluated_weight:evaluated,applicable_weight:applicable,score,complete,gates,ready:Object.values(gates).every(v=>v==='PASS'),unresolved:defects.filter(f=>!resolved(f)).map(f=>f.finding_id)};
+  if(s.gates.review.review_kind==='not-run'&&gates.review==='PASS'||s.gates.review.independent_required&&s.gates.review.review_kind!=='independent'&&gates.review==='PASS')gates.review='BLOCKED';
+  return {points,evaluated_weight:evaluated,applicable_weight:applicable,score,complete,gates,metadata_ready:Object.values(gates).every(v=>v==='PASS'),unresolved:defects.filter(f=>!resolved(f)).map(f=>f.finding_id)};
+}
+function safeArtifact(path){
+  return /^[A-Za-z0-9][A-Za-z0-9_.\/-]*$/.test(path)&&!path.split('/').some(x=>!x||x==='.'||x==='..');
+}
+export function verifyArtifacts(s,root){
+  validateShape(s);
+  const base=resolve(root);
+  if(realpathSync(base)!==base||!lstatSync(base).isDirectory())fail('Artifact root must be a real trusted directory');
+  for(const e of s.evidence){
+    if(!safeArtifact(e.artifact))fail('Unsafe artifact path');
+    const path=resolve(base,e.artifact);
+    if(!path.startsWith(base+sep)||realpathSync(path)!==path||!lstatSync(path).isFile())fail('Unsafe or absent artifact');
+    const actual=createHash('sha256').update(readFileSync(path)).digest('hex');
+    if(actual!==e.sha256)fail('Artifact hash mismatch');
+  }
+  return true;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  try{const result=evaluate(JSON.parse(readFileSync(process.argv[2],'utf8')));console.log(JSON.stringify(result,null,2));process.exitCode=result.ready?0:2}
+  try{const path=resolve(process.argv[2]);const session=JSON.parse(readFileSync(path,'utf8'));const result=evaluate(session);verifyArtifacts(session,process.argv[3]??dirname(path));const ready=result.metadata_ready;console.log(JSON.stringify({...result,artifacts_verified:true,ready},null,2));process.exitCode=ready?0:2}
   catch{console.error('Invalid review contract; inspect local redacted input.');process.exitCode=1}
 }

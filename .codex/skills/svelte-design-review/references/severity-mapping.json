@@ -18,5 +18,45 @@
     "accessibility": 5,
     "interaction": 5
   },
-  "minimum_score": 90
+  "minimum_score": 90,
+  "dimension_evidence": {
+    "layout": [
+      "geometry",
+      "screenshot",
+      "critique"
+    ],
+    "spacing": [
+      "geometry",
+      "screenshot"
+    ],
+    "responsive": [
+      "geometry",
+      "screenshot"
+    ],
+    "typography": [
+      "geometry",
+      "screenshot",
+      "critique"
+    ],
+    "alignment": [
+      "geometry",
+      "screenshot"
+    ],
+    "consistency": [
+      "geometry",
+      "screenshot",
+      "critique"
+    ],
+    "hierarchy": [
+      "screenshot",
+      "critique"
+    ],
+    "accessibility": [
+      "accessibility",
+      "interaction"
+    ],
+    "interaction": [
+      "interaction"
+    ]
+  }
 }
