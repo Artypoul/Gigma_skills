@@ -1,0 +1,20 @@
+# Strategic and tactical DDD for existing systems
+
+## Discover the real domain
+Reconstruct ubiquitous language from business rules, user workflows, product documentation and code, not directory names. For each scenario collect actor, command, preconditions, decisions, success/failure, emitted domain events and consequences. Event-storming output: ordered business events, triggering commands, policies, external actors, invariants, read models and ambiguity/hotspots. Keep hypotheses separate from owner-confirmed rules.
+Classify core, supporting and generic subdomains by business differentiation and change pressure. Propose bounded contexts where terms, rules, authority or change lifecycle differ. A bounded context is a model boundary, not automatically a process/database. Map upstream/downstream integration, published language/versioned contracts and anti-corruption layer where translation is needed.
+
+## Boundaries and data ownership
+For each context document purpose, invariants, commands/queries, owner, state, public API/events, dependencies, trust/tenant boundary, expected traffic and failure modes. Identify cyclic dependencies and cross-context joins/writes; choose an explicit collaboration rather than direct repository or table mutation. Never allow two services to independently authorize or update the same aggregate. Read-model copies are not ownership. Use IDs and contracts rather than importing another context's internals.
+Record actual consistency boundary for each invariant: one aggregate transaction, database constraint, or cross-context process with intermediate states and compensation. Keep transactionally coupled invariants together until there is an explicit business agreement to relax consistency.
+
+## Tactical design
+- Entity: identity and lifecycle; Value Object: immutable semantics and validation; Aggregate Root: owns transitions/invariants; Domain Service: behavior not naturally owned by one aggregate; Application Use Case: orchestration/authorization/transaction boundary; Repository/port: domain-oriented persistence or external capability when it improves testability and isolation.
+- Domain code does not import framework/router/ORM session, HTTP status or broker clients. Application layer depends on domain and needed ports; infrastructure adapters implement ports; composition root wires dependencies. Keep simple read-only queries optimized and explicitly scoped rather than hydrating large aggregates.
+- Avoid anemic models when business behavior warrants invariants; do not invent rich models for simple CRUD. Keep aggregates small enough for contention and consistency requirements. Encode invariants both in domain transitions and DB constraints where concurrent processes could violate them.
+- Use domain events for meaningful completed state transitions; map to versioned integration events only when crossing boundaries. Do not publish uncommitted changes. Distinguish commands (request) from events (facts). Use synchronous response where required by user-visible guarantee.
+
+## Candidate designs and fitness checks
+Modular monolith: context-local packages and public interfaces, same deployment, optionally separate schemas; verify import cycles, write ownership and transaction boundaries. Extraction only with independent scaling/deploy/ownership or failure-isolation evidence and migration plan. Microservices increase network, operational and consistency overhead.
+CQRS: start by separating command and query code only if useful; split databases or projections only with read/write asymmetry or isolation evidence, defined staleness budget, rebuild and reconciliation. Event sourcing only for event-history-as-source-of-truth requirements with schema evolution, snapshots, replay, privacy/deletion and recovery addressed; it is not the same as an outbox.
+Fitness tests: forbid inward dependency violations and cross-context private imports, prove ownership and invariant tests, verify compatibility and contract version, measure latency/coupling and independent deployment where actually required. Architecture tests alone do not prove behavior or capacity.

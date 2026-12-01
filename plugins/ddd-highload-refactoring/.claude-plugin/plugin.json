@@ -1,0 +1,10 @@
+{
+  "name": "ddd-highload-refactoring",
+  "version": "1.2.3",
+  "description": "DDD Highload Refactoring — evidence-based brownfield refactoring of backend and distributed services: domain boundaries, FastAPI, data integrity, concurrency, capacity, resilience and safe migration.",
+  "author": {
+    "name": "Gigma Skills contributors"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/Artypoul/Gigma_skills"
+}

@@ -1,0 +1,16 @@
+# Refactor plan — <system>
+- Mode / target repo / baseline SHA / scope / per-action authorization (action, exact target/environment, scope, owner reference):
+- Decisions to preserve / non-goals:
+- Tool and environment capabilities / gaps:
+- Workload and approved SLO/capacity targets (observed vs estimated):
+- Existing call chains, domain context map, write ownership and invariants:
+- Baseline tests and measurements (ledger IDs):
+- Findings (ID, evidence, impact, severity, hypothesis):
+- Options and ADR (why least-cost solution; rejected alternatives):
+- Target architecture / dependency rules / data compatibility:
+- Functional slices (ID, kind: work/data_change/cutover/contract, prerequisites, owner, files, behavior, tests, rollback, status, preflight and final evidence):
+- Migration matrix / reconciliation / cutover stop conditions:
+- [Data preservation record](data-preservation-record.md) for affected authoritative datasets, durable operations, checkpoint and restore evidence (or evidence-backed not applicable):
+- Verification matrix / review gate / current revision:
+- Previous tracker snapshot / current-head manifest check / structural work candidates and owner-gated tasks:
+- Blocked branches / independent ready work / next safe action:

@@ -101,6 +101,11 @@
 - Канон: `plugins/svelte-design-review/skills/svelte-design-review/`; зеркало: `.codex/skills/svelte-design-review/`. 375 исходных файлов восьми лицензированных доноров (134 исходных сохранены, добавлены полный UI Design и UI Audit) в справочном архиве; точные SHA, размеры, режимы, лицензии и границы переноса в sources.json и inventory.json. Архивные команды не запускаются автоматически, внешний runtime не устанавливается.
 - Проверка: 100-балльная шкала с coverage и NOT_RUN, Playwright/DOM/computed styles, отдельные read-only layout/spacing/responsive probes, отчёт с evidence и before/after. GitHub-only не подменяет реальную браузерную проверку. Не заменяет `svelte-deep-review`, Perun и Compound Engineering.
 
+### DDD Highload Refactoring
+
+- Вход: `ddd-highload-refactoring` — рефакторинг существующих backend/distributed систем: DDD, FastAPI, нагрузка, конкурентность, стриминг, data ownership, безопасные миграции, восстановление и измеримые verification gates. По умолчанию аудит/план, реализация только по запросу.
+- Канон: `plugins/ddd-highload-refactoring/skills/ddd-highload-refactoring/`; зеркало: `.codex/skills/ddd-highload-refactoring/`. Дополняет `ddd-api-standard`, не заменяет его; подключает Perun и выбранный Fable/Superpowers lifecycle при доступности. Без обязательного дробления на микросервисы. Источники закреплены по SHA; runtime evidence не имитировать.
+
 ### Frontend workflow
 Generic frontend engineering skills for reusable project work, not tied to Gigma-only business logic.
 - Вход: **`frontend-plan`** — планирует frontend-задачу до кода: читает правила репо, текущий контекст и живой код, затем возвращает scope, контракты, риски и verification.

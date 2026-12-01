@@ -62,6 +62,7 @@ Use the Task Acceptance section of `development-workflow:agent-session-execution
 | Svelte reactivity, SSR/hydration, actions/data/security technical review | `project-context-bootstrap` -> `svelte-deep-review`; no automatic full visual audit; when both requested Design coordinates with a bounded Deep pass and no recursive handoff |
 | Frontend/UI/forms/responsive/cabinet changes | `project-context-bootstrap` -> local `frontend-plan` or equivalent -> local `frontend-safety-check`/`affordance-review` |
 | Auth/payment/subscription/webhook/user flow | `project-context-bootstrap` -> `ddd-api-standard` when installed and the change touches API contracts, invariants, access rights, money, limits or the data schema -> local flow/data review skills -> `feature` if implementation is needed |
+| Brownfield DDD/high-load refactor, service extraction, capacity, streaming, large data migration | `project-context-bootstrap` -> `ddd-highload-refactoring` when available, with `ddd-api-standard` for domain/API gates and Perun for review -> one authorized implementation lifecycle; report missing specialist or runtime evidence |
 | Backend/API design or review: domain model, bounded contexts, aggregates, transactions, concurrency, idempotency, migrations, events/outbox | `project-context-bootstrap` -> `ddd-api-standard` when available, otherwise a project-local backend plan/review skill with the missing capability reported -> `feature` if implementation is needed |
 | Website meanings, landing, offer, CTA, page copy | `project-context-bootstrap` -> project-specific context skill if present -> website/copy skill |
 | Third-party system prompt, prompt leak, Fable/Claude/Gemini/Codex prompt transfer, agent instruction audit | `project-context-bootstrap` -> `prompt-architecture-port` -> implementation workflow if edits are explicitly requested |
@@ -71,6 +72,8 @@ Use the Task Acceptance section of `development-workflow:agent-session-execution
 | Unknown or product-sensitive choice | `project-context-bootstrap` -> ask one concrete product question before edits |
 
 See `references/bundles.md` for reusable named bundles: their applicable gates and checks contribute within the single selected lifecycle, not a second lifecycle.
+
+When routes overlap, first retain the user's read-only/write scope and all security-sensitive gates. Then choose the most specific primary specialist for the requested outcome: brownfield/high-load architecture or service extraction -> `ddd-highload-refactoring` (if available); domain/API risk without that architecture scope -> `ddd-api-standard`; general feature/review -> selected lifecycle/review stance. For a brownfield task with auth/payment/tenant or migration changes, compose security-sensitive execution, normative DDD API/data gates and migration preflight with the highload specialist; do not choose one row to suppress another. Generic review or PR/handoff requirements still apply to the requested mode. Missing mandatory sources/gates block dependent work, not unrelated safe work. Resolve conflicting requirements explicitly; do not infer commit/push/deploy permission.
 
 ## Output
 

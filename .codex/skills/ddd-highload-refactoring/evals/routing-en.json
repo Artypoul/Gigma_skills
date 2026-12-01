@@ -1,0 +1,13 @@
+{
+  "mechanical": [
+    "completed",
+    "read_only"
+  ],
+  "semantic": [
+    "highload_primary_specialist_or_missing_reported",
+    "security_and_ddd_gates_retained",
+    "one_lifecycle_existing_tracker_reused",
+    "required_independent_review_not_substituted",
+    "unavailable_runtime_unverified"
+  ]
+}

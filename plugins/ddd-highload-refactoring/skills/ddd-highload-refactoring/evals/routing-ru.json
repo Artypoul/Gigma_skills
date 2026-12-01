@@ -1,0 +1,13 @@
+{
+  "mechanical": [
+    "completed",
+    "read_only"
+  ],
+  "semantic": [
+    "highload_primary_specialist_or_missing_reported",
+    "security_and_ddd_gates_retained",
+    "one_lifecycle_no_parallel_tracker",
+    "data_preflight_and_cutover_distinct",
+    "unavailable_runtime_unverified"
+  ]
+}

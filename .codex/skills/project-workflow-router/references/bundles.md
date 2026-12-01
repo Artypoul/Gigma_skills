@@ -56,6 +56,15 @@ Chain:
 
 If `backend-workflow` is not installed, use a project-local backend plan/review skill when one exists and report the missing specialist capability. Do not pretend that `ddd-api-standard` ran, and do not block a low-risk task merely because the optional plugin is absent.
 
+## ddd-highload-refactor
+
+Use for brownfield domain decomposition, FastAPI/high-load architecture, service extraction, performance bottlenecks, streaming, reliability or cross-system migrations.
+
+Chain:
+`project-context-bootstrap` -> `ddd-highload-refactoring` when available (composes `ddd-api-standard` for API/data invariants) -> one selected implementation lifecycle if authorized -> actual correctness/capacity/recovery evidence -> `deep-code-review` (Perun) when available -> handoff.
+
+Default audit/plan only. Do not force service extraction, CQRS or event sourcing; keep runtime/CI checks unverified when unavailable. For overlapping auth, tenant, payment or migration tasks retain security-sensitive execution and DDD API/data gates inside this lifecycle; see the highload specialist's lifecycle-composition reference when installed. Preflight is mandatory before any data-affecting operation, even under an unchanged writer. No commit/push/publication, deployment, migration, cutover, destructive cleanup or live load testing by implication.
+
 ## data-flow-change
 
 Use for auth, payment, subscription, webhooks, profile, or load/action changes. When the change touches API contracts, invariants, money, limits or the schema, take `ddd-api-standard` first.

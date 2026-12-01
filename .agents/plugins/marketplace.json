@@ -334,6 +334,22 @@
       "interface": {
         "displayName": "Svelte Design Review — глубокое визуальное ревью"
       }
+    },
+    {
+      "name": "ddd-highload-refactoring",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ddd-highload-refactoring"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools",
+      "description": "DDD Highload Refactoring — evidence-based brownfield refactoring of backend and distributed services: domain boundaries, FastAPI, data integrity, concurrency, capacity, resilience and safe migration.",
+      "interface": {
+        "displayName": "DDD Highload Refactoring"
+      }
     }
   ]
 }
