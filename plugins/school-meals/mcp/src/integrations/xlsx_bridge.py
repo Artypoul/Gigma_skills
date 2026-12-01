@@ -88,7 +88,11 @@ def plain_file(st):
             and not getattr(st, "st_file_attributes", 0) & 0x400)
 
 def file_state(st):
-    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    # CPython 3.12 Windows lstat exposes birth time as legacy st_ctime,
+    # while fstat exposes the actual metadata change time. Compare the same
+    # fields across path/handle; compare change time separately on the handle.
+    epoch = getattr(st, "st_birthtime_ns", st.st_ctime_ns) if os.name == "nt" else st.st_ctime_ns
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, epoch)
 
 def read_blob(path):
     # Reject aliases/reparse points, special files and replacement during a
@@ -104,6 +108,7 @@ def read_blob(path):
         current = os.lstat(path)
         require(plain_file(after) and plain_file(current)
                 and file_state(after) == file_state(opened) == file_state(current)
+                and after.st_ctime_ns == opened.st_ctime_ns
                 and len(blob) == opened.st_size <= MAX_FILE)
     return blob
 

@@ -358,3 +358,24 @@ test('a matched class cannot hide a contradictory stable-ID observation from ano
   assert.equal(v.report.comparison.difference,null);
   assert.equal(op.journalPage(v.versionId).sourceIssues[0].code,'WRONG_CLASS_DONOR');
 });
+
+
+test('error cells and formulas without cached values cannot pass as empty export cells',async t=>{
+  const f=exportFixture(t),c=f.book.sheets[0].rows[1].cells[1],saved=structuredClone(c);
+  c.type='error';c.value=null;
+  await assert.rejects(f.operator.prepare(f.j.versionId,f.targetId),/EXPORT_UNVERIFIED_CELL/);
+  Object.assign(c,saved,{formula:'=MISSING()',value:null});
+  await assert.rejects(f.operator.prepare(f.j.versionId,f.targetId),/EXPORT_UNVERIFIED_CELL/);
+  Object.assign(c,saved);
+  f.book.sheets[0].rows[0].cells[0].value='2026-11-02Tgarbage';
+  await assert.rejects(f.operator.prepare(f.j.versionId,f.targetId),/EXPORT_DATE_ANCHOR_MISMATCH/);
+  assert.equal(f.writes(),0);
+});
+
+test('export readback refuses provider errors with a deceptively matching null value',async t=>{
+  const f=exportFixture(t),provider=f.providers.get('synthetic'),original=provider.writeCells;
+  provider.writeCells=async(...args)=>{await original(...args);const c=f.book.sheets[0].rows[1].cells[1];c.type='error';c.value=null;};
+  const v=await f.operator.apply(await f.prepare());
+  assert.equal(v.status,'effect_unknown');assert.equal(f.writes(),1);
+  assert.equal(f.operator.status(v.operationId).status,'effect_unknown');
+});

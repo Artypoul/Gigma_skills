@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { GoogleSheetsReader } from '../src/integrations/google-sheets.mjs';
 import { GoogleSheetsCopyProvider } from '../src/exports/google-copy.mjs';
 import { XlsxReader, XlsxCopyProvider } from '../src/integrations/xlsx.mjs';
-import { rosterFromWorkbook, attendanceFromWorkbook } from '../src/integrations/workbook.mjs';
+import { rosterFromWorkbook, attendanceFromWorkbook, matchesDateHeader } from '../src/integrations/workbook.mjs';
 function book(rows){
   const width=rows[0].length;
   return {fileId:'fake',version:'1',sheets:[{id:'7',title:'Synthetic',rowCount:rows.length,columnCount:width,rows:rows.map((values,i)=>({index:i+1,hidden:i===2,cells:values.map((value,j)=>({column:j+1,value,formula:null,type:typeof value}))}))}]};
@@ -195,4 +195,14 @@ test('local XLSX registrations refuse hardlink aliases and refuse newly linked f
   assert.throws(()=>reader.read('source'),/SOURCE_PATH_CHANGED/);
   assert.throws(()=>new XlsxCopyProvider({syntheticOnly:true,allowedCopies:[{id:'copy',path:alias}],forbiddenPaths:[path],pythonExecutable:python}),/TARGET_FORBIDDEN/);
   unlinkSync(alias);
+});
+
+
+test('literal date-time headers must contain a real time; serial and explicit month mapping are shared',()=>{
+  assert.equal(matchesDateHeader('2026-11-02Tgarbage','2026-11-02'),false);
+  assert.equal(matchesDateHeader('2026-11-02T25:00','2026-11-02'),false);
+  assert.equal(matchesDateHeader('2026-11-02T08:30:00Z','2026-11-02'),true);
+  assert.equal(matchesDateHeader(2,'2026-11-02'),false);
+  assert.equal(matchesDateHeader(2,'2026-11-02',{monthAnchor:'2026-11'}),true);
+  assert.equal(matchesDateHeader(0,'1904-01-01',{serial:true,date1904:true}),true);
 });

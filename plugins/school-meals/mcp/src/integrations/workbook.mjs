@@ -5,6 +5,18 @@ const string=x=>typeof x==='string'&&x.trim().length>0;
 const normal=x=>string(x)?x.trim().normalize('NFC').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '):'';
 const iso=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const unique=(xs,fn)=>new Set(xs.map(fn)).size===xs.length;
+// One literal date interpretation for both source mapping and export anchors.
+export function matchesDateHeader(h,date,{serial=false,date1904=false,monthAnchor=null}={}){
+  if(!iso(date))return false;
+  if(h===date)return true;
+  if(typeof h==='string'&&h.startsWith(date+'T')&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/.test(h)&&Number.isFinite(Date.parse(h)))return true;
+  if(serial&&typeof h==='number'&&Number.isSafeInteger(h)&&h<=(date1904?2957003:2958465)&&(date1904?h>=0:h>=1&&h!==60)){
+    const epoch=Date.UTC(date1904?1904:1899,date1904?0:11,date1904?1:h<60?31:30);
+    if(new Date(epoch+h*86400000).toISOString().slice(0,10)===date)return true;
+  }
+  const n=typeof h==='number'&&Number.isSafeInteger(h)?h:typeof h==='string'&&/^\d{1,2}$/.test(h.trim())?Number(h):null;
+  return monthAnchor===date.slice(0,7)&&n===Number(date.slice(8));
+}
 const nonblank=c=>c.formula!==null||c.type==='error'||c.value!==null&&c.value!=='';
 const literal=c=>c.formula===null&&c.type!=='error';
 const rowKey=(sheet,row)=>String(sheet.id)+':'+row.index;
@@ -53,12 +65,7 @@ function mapRows(workbook,config,kind){
           const headerCell=cell(header,d.column);
           check(literal(headerCell),'UNVERIFIED_HEADER');
           const h=headerCell.value;
-          // Accept exact ISO dates or day-of-month only under explicit month mapping.
-          const explicitDay=typeof h==='number'&&Number.isSafeInteger(h)?h:typeof h==='string'&&/^\d{1,2}$/.test(h.trim())?Number(h):null;
-          // Excel's 1900 system contains the fictitious 1900-02-29 (serial 60).
-          // Reject it, respect the 1904 epoch, and bound before converting.
-          const serial=b.excelSerialDates===true&&typeof h==='number'&&Number.isSafeInteger(h)&&h<=(sheet.date1904?2957003:2958465)&&(sheet.date1904?h>=0:h>=1&&h!==60)?new Date(Date.UTC(sheet.date1904?1904:1899,sheet.date1904?0:11,sheet.date1904?1:h<60?31:30)+h*86400000).toISOString().slice(0,10):null;
-          check(h===d.date||typeof h==='string'&&h.startsWith(d.date+'T')||serial===d.date||b.monthAnchor===d.date.slice(0,7)&&explicitDay===Number(d.date.slice(8)),'DATE_HEADER_MISMATCH');
+          check(matchesDateHeader(h,d.date,{serial:b.excelSerialDates===true,date1904:sheet.date1904===true,monthAnchor:b.monthAnchor}),'DATE_HEADER_MISMATCH');
         }
         check(['complete','blankIsPresent','nIsAbsence'].every(k=>typeof b[k]==='boolean'),'MISSING_SOURCE_LEGEND');
       }

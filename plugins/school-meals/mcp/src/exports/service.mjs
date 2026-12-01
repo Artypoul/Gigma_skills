@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { SchoolMealsStore } from '../store.mjs';
 import { transaction } from '../db/sqlite.mjs';
+import { matchesDateHeader } from '../integrations/workbook.mjs';
 const check=(x,code)=>{if(!x)throw Error(code);};
 const string=x=>typeof x==='string'&&x.trim().length>0&&x.length<=512;
 const scalar=x=>x===null||typeof x==='number'&&Number.isFinite(x)||typeof x==='string'&&x.length<=32767;
@@ -130,17 +131,13 @@ export class ExportService {
       if(m.kind==='date-header'){
         check(dates.has(m.date),'EXPORT_DATE_ANCHOR_MISMATCH');
         const sheet=sheetById.get(m.sheetId),h=c.value;
-        let matched=h===m.date||typeof h==='string'&&h.startsWith(m.date+'T');
-        if(m.serial===true&&typeof h==='number'&&Number.isSafeInteger(h)&&h>60&&h<2958466){
-          const epoch=sheet.date1904?Date.UTC(1904,0,1):Date.UTC(1899,11,30);
-          matched ||= new Date(epoch+h*86400000).toISOString().slice(0,10)===m.date;
-        }
+        const options={serial:m.serial===true,date1904:sheet.date1904===true};
+        let matched=matchesDateHeader(h,m.date,options);
         if(m.monthCell){
           const {row,column}=m.monthCell,k=coord(m.sheetId,row,column),mc=source.get(k);
           check(Number.isSafeInteger(row)&&Number.isSafeInteger(column)&&mc&&mc.formula===null&&mc.value===m.date.slice(0,7),'EXPORT_DATE_ANCHOR_MISMATCH');
           monthCells.add(k);
-          const n=typeof h==='number'?h:typeof h==='string'&&/^\d{1,2}$/.test(h.trim())?Number(h):null;
-          matched ||= n===Number(m.date.slice(8));
+          matched ||= matchesDateHeader(h,m.date,{...options,monthAnchor:mc.value});
         }
         const k=coord(m.sheetId,m.row,m.column);
         check(matched&&!dateAnchors.has(k),'EXPORT_DATE_ANCHOR_MISMATCH');
@@ -193,6 +190,9 @@ export class ExportService {
       check(m&&string(m.sheetId)&&Number.isSafeInteger(m.row)&&m.row>0&&Number.isSafeInteger(m.column)&&m.column>0,'INVALID_TEMPLATE');
       const k=coord(m.sheetId,m.row,m.column),c=source.get(k);
       check(c&&!seen.has(k),'INVALID_OR_DUPLICATE_TARGET_CELL');seen.add(k);
+      // Error cells and formulas without a cached observation are not blank
+      // cells, even when the provider exposes their scalar value as null.
+      check(c.type!=='error'&&(c.formula===null||c.value!==null),'EXPORT_UNVERIFIED_CELL');
       let value;
       if(['student-name','student-class','student-id','date-header'].includes(m.kind)){
         value=c.value; // immutable anchors are verified but never written
@@ -216,8 +216,10 @@ export class ExportService {
       }else throw Error('INVALID_TEMPLATE_FIELD');
       if(['student','date','total'].includes(m.kind)&&value===null)check(empty(c.value),'EXPORT_EXISTING_TOTAL_UNVERIFIED');
       check(scalar(value),'UNSUPPORTED_EXPORT_VALUE');
-      // A template formula may be checked, never replaced. XLSX cached
-      // formula results may remain stale; that is a verification blocker.
+      // The OOXML writer does not recalculate formulas. If the cached value
+      // already differs from the intended output, block before any mutation.
+      if(before.provider==='xlsx'&&c.formula!==null)check(Object.is(c.value,value),'EXPORT_UNVERIFIED_CELL');
+      // A template formula may be checked, never replaced.
       effects.push({sheetId:m.sheetId,row:m.row,column:m.column,value,formula:c.formula,write:c.formula===null&&!Object.is(c.value,value)});
     }
     check(!effects.some(e=>e.write&&monthCells.has(coord(e.sheetId,e.row,e.column))),'EXPORT_DATE_ANCHOR_MISMATCH');
@@ -265,7 +267,8 @@ export class ExportService {
     for(const [k,c] of a){
       const read=b.get(k),e=map.get(k);check(read,'EXPORT_COVERAGE_MISMATCH');
       if(!e){check(isDeepStrictEqual(stable(c),stable(read)),'UNAUTHORIZED_CELL_CHANGE');continue;}
-      check(Object.is(read.value,e.value)&&read.formula===e.formula&&isDeepStrictEqual(stable(cellStructure(c)),stable(cellStructure(read))),'EXPORT_READBACK_MISMATCH');
+      check(read.type!=='error'&&(read.formula===null||read.value!==null)&&Object.is(read.value,e.value)&&read.formula===e.formula&&isDeepStrictEqual(stable(cellStructure(c)),stable(cellStructure(read))),'EXPORT_READBACK_MISMATCH');
+      if(!e.write&&c.formula===null)check(isDeepStrictEqual(stable(c),stable(read)),'EXPORT_READBACK_MISMATCH');
     }
     return {verifiedFields:effects.length,version:after.version};
   }

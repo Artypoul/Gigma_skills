@@ -193,3 +193,17 @@ UTF-16 code units; unused slots are cleared and each value is checked on
 readback. Concatenate parts in order to recover the exact report. The single
 unnumbered report cell is supported for small reports only. Insufficient
 capacity or too many changed cells blocks staging before any provider write.
+
+
+### XLSX integrity hardening
+
+The reader rejects hardlinked/symbolic/reparse-point files, repeated physical
+worksheet parts, oversized expanded JSON snapshots, and files whose identity
+or metadata changes during a read. Use private, administrator-controlled
+local parent directories: these checks are not a guarantee against arbitrary
+concurrent filesystem mutation or external Excel processes during export.
+Formula caches and spreadsheet errors are not evidence of pupil identity,
+class or date anchors. An XLSX export blocks an error cell or a formula with
+an absent or nonmatching cached result before writing; the writer does not
+recalculate Excel formulas. A conflicting stable-ID observation from another
+class blocks reconciliation even if a matching class observation exists.
