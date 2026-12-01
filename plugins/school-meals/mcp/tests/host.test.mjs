@@ -69,3 +69,25 @@ test('private database rejects dangling symbolic links and unsafe sidecar paths'
   chmodSync(database,0o644);
   assert.throws(()=>createSyntheticHost(config),/PRIVATE_DATABASE_REQUIRED/);
 });
+
+test('v4 legacy donor binding requires original configuration before copy operations',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'school-migration-')),database=join(dir,'school.sqlite');
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const source=join(dir,'source.xlsx'),copy=join(dir,'copy.xlsx');
+  for(const path of [source,copy])writeFileSync(path,'synthetic placeholder');
+  const config={syntheticOnly:true,database,school:'school',actor:'reviewer'};
+  const host=createSyntheticHost(config);
+  await executeAdmin(host,'init',{actors:[{actor:'reviewer',role:'approver'}],year:'year',start:'2026-09-01',end:'2027-06-30'});
+  host.db.prepare("INSERT INTO forbidden_targets VALUES(?, 'xlsx', ?)").run('school','source');
+  host.db.exec('DROP TABLE xlsx_file_bindings; PRAGMA user_version=4;');
+  host.db.close();
+  const xlsx={pythonExecutable:realpathSync(process.env.SCHOOL_MEALS_TEST_PYTHON),sources:[],copies:[{id:'copy',path:copy}]};
+  assert.throws(()=>createSyntheticHost({...config,xlsx}),/LEGACY_XLSX_BINDING_REQUIRED/);
+  const reopened=createSyntheticHost({...config,xlsx:{...xlsx,sources:[{id:'source',path:source}]}});
+  try{
+    assert.equal(reopened.db.prepare('PRAGMA user_version').get().user_version,5);
+    assert.equal(reopened.db.prepare('SELECT count(*) n FROM xlsx_file_bindings').get().n,2);
+    assert.equal(reopened.db.prepare('SELECT id FROM schools').get().id,'school');
+    assert.throws(()=>reopened.db.exec('DELETE FROM xlsx_file_bindings'),/IMMUTABLE_HISTORY/);
+  }finally{reopened.db.close();}
+});

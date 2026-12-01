@@ -57,9 +57,14 @@ export async function executeAdmin(host,command,input){
     const roster=store.readRosterForImport(input.scope.rosterId);
     // Canonical batch ordering makes the same logical capture idempotent.
     const files=[...input.files].sort((a,b)=>a.fileId<b.fileId?-1:a.fileId>b.fileId?1:0);
+    let captureBytes=0,observationCount=0;
     const captures=files.map(f=>{
-      const workbook=reader.read(f.fileId);
-      return attendanceFromWorkbook(workbook,f.mapping,roster,input.scope);
+      const workbook=reader.read(f.fileId),capture=attendanceFromWorkbook(workbook,f.mapping,roster,input.scope);
+      observationCount+=capture.observations.length;
+      captureBytes+=Buffer.byteLength(JSON.stringify(capture));
+      check(observationCount<=100000,'GRID_TOO_LARGE');
+      check(captureBytes<=8*1024*1024,'SOURCE_TOO_LARGE');
+      return capture;
     });
     const combined={...input.scope,
       observations:captures.flatMap(c=>c.observations.map(o=>({...o,ref:JSON.stringify([c.workbook.fileId,o.ref])}))),

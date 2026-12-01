@@ -100,20 +100,28 @@ export function attendanceFromWorkbook(workbook,config,roster,scope){
   check(!bounded||iso(scope.start)&&iso(scope.end)&&scope.start<=scope.end,'INVALID_PERIOD');
   const classAt=(e,date)=>Array.isArray(e.memberships)?e.memberships.find(m=>m.start<=date&&m.end>=date)?.class:e.class;
   const donorRows=new Set(mapped.rows.filter(r=>r.kind==='student').map(r=>r.rowKey));
-  check(identities.every(x=>donorRows.has(x.rowKey)&&roster.entries.some(e=>e.studentId===x.studentId)),'INVALID_IDENTITY_MAPPING');
+  const decisions=new Map(identities.map(x=>[x.rowKey,x])),byId=new Map(),byName=new Map(),byExternal=new Map();
+  const add=(m,k,v)=>{const a=m.get(k)??[];a.push(v);m.set(k,a);};
+  for(const entry of roster.entries){
+    if(!entry.studentId)continue;
+    add(byId,entry.studentId,entry);add(byName,normal(entry.name),entry);
+    for(const e of entry.externalIds??[])add(byExternal,JSON.stringify([e.namespace,e.externalId]),entry);
+  }
+  check(identities.every(x=>donorRows.has(x.rowKey)&&byId.get(x.studentId)?.length===1),'INVALID_IDENTITY_MAPPING');
+  const push=o=>{check(observations.length<100000,'GRID_TOO_LARGE');observations.push(o);};
   for(const r of mapped.rows){
     if(r.kind!=='student')continue;
-    const decision=identities.find(x=>x.rowKey===r.rowKey);
-    const stable=r.externalId&&string(r.namespace)?roster.entries.filter(e=>e.studentId&&e.externalIds?.some(x=>x.namespace===r.namespace&&x.externalId===r.externalId)):[];
+    const decision=decisions.get(r.rowKey);
+    const stable=r.externalId&&string(r.namespace)?byExternal.get(JSON.stringify([r.namespace,r.externalId]))??[]:[];
     check(stable.length<=1,'INVALID_IDENTITY_MAPPING');
     if(decision&&stable.length)check(stable[0].studentId===decision.studentId,'IDENTITY_DECISION_CONFLICT');
-    const names=roster.entries.filter(e=>e.studentId&&string(r.name)&&normal(e.name)===normal(r.name));
+    const names=string(r.name)?byName.get(normal(r.name))??[]:[];
     let issue=null;
     for(const d of r.days){
       if(bounded&&(d.date<scope.start||d.date>scope.end))continue;
-      const candidates=decision?roster.entries.filter(e=>e.studentId===decision.studentId):r.externalId?stable:names.filter(e=>string(r.class)&&normal(classAt(e,d.date))===normal(r.class));
+      const candidates=decision?byId.get(decision.studentId):r.externalId?stable:names.filter(e=>string(r.class)&&normal(classAt(e,d.date))===normal(r.class));
       if(candidates.length===1&&string(r.class)){
-        observations.push({...d,studentId:candidates[0].studentId,class:r.class});continue;
+        push({...d,studentId:candidates[0].studentId,class:r.class});continue;
       }
       const code=candidates.length>1?'AMBIGUOUS_DONOR':'UNMATCHED_DONOR';
       if(issue===null||code==='AMBIGUOUS_DONOR')issue=code;
@@ -121,7 +129,7 @@ export function attendanceFromWorkbook(workbook,config,roster,scope){
       // with a wrong-class candidate alongside another matched donor.
       const possible=candidates.length?candidates:names;
       for(const e of possible){
-        observations.push({...d,studentId:e.studentId,class:string(r.class)?r.class:classAt(e,d.date)??'unresolved-class',raw:null,complete:false,identityConflict:true,originRef:d.ref,ref:JSON.stringify(['identity-candidate',d.ref,e.studentId])});
+        push({...d,studentId:e.studentId,class:string(r.class)?r.class:classAt(e,d.date)??'unresolved-class',raw:null,complete:false,identityConflict:true,originRef:d.ref,ref:JSON.stringify(['identity-candidate',d.ref,e.studentId])});
       }
     }
     if(issue)unmatched.push({rowKey:r.rowKey,code:issue});

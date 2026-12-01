@@ -113,13 +113,14 @@ export class SchoolMealsStore {
   }
   #classify(p){
     this.#scope(p);inventory(p.inventory,p.rows);
+    check(p.rows.every(r=>['student','service'].includes(r.kind)),'UNKNOWN_ROW_KIND');
+    const studentKeys=new Set(p.rows.filter(r=>r.kind==='student').map(r=>r.rowKey));
     const decisions=p.identityDecisions??[];
-    check(Array.isArray(decisions)&&decisions.every(d=>d&&str(d.rowKey)&&str(d.studentId)&&str(d.ref)&&p.rows.some(r=>r.rowKey===d.rowKey&&r.kind==='student'))&&unique(decisions,d=>d.rowKey),'INVALID_IDENTITY_MAPPING');
+    check(Array.isArray(decisions)&&decisions.every(d=>d&&str(d.rowKey)&&str(d.studentId)&&str(d.ref)&&studentKeys.has(d.rowKey))&&unique(decisions,d=>d.rowKey),'INVALID_IDENTITY_MAPPING');
     const decisionsByRow=index(decisions,d=>d.rowKey);
     const membershipDecisions=p.membershipDecisions??[];
-    check(Array.isArray(membershipDecisions)&&membershipDecisions.every(d=>d&&str(d.rowKey)&&Array.isArray(d.segments)&&d.segments.length>0&&d.segments.length<=366&&p.rows.some(r=>r.rowKey===d.rowKey&&r.kind==='student'))&&unique(membershipDecisions,d=>d.rowKey),'INVALID_MEMBERSHIP_DECISION');
+    check(Array.isArray(membershipDecisions)&&membershipDecisions.every(d=>d&&str(d.rowKey)&&Array.isArray(d.segments)&&d.segments.length>0&&d.segments.length<=366&&studentKeys.has(d.rowKey))&&unique(membershipDecisions,d=>d.rowKey),'INVALID_MEMBERSHIP_DECISION');
     const membershipsByRow=index(membershipDecisions,d=>d.rowKey);
-    check(p.rows.every(r=>['student','service'].includes(r.kind)),'UNKNOWN_ROW_KIND');
     const rows=p.rows.map((r,i)=>({...r,position:i+1})).filter(r=>r.kind==='student').map(r=>{
       const name=norm(r.name),cls=norm(r.class),ns=str(r.namespace)?r.namespace:null,ext=str(r.externalId)?r.externalId:null;
       const externalKnown=ns&&ext?this.#one('SELECT student_id FROM external_ids WHERE school_id=? AND namespace=? AND external_id=?',ns,ext)?.student_id??null:null;
@@ -137,13 +138,26 @@ export class SchoolMealsStore {
       return {rowKey:r.rowKey,position:r.position,rawName:str(r.name)?r.name:null,rawClass:str(r.class)?r.class:null,name,cls,ns,ext,known,identityRef:decision?.ref??null,segments,issue:null};
     });
     check(rows.length>0,'EMPTY_ROSTER');
+    const externalCounts=new Map(),knownCounts=new Map(),nameCounts=new Map(),namespaceCounts=new Map(),nameExternalCounts=new Map();
+    const inc=(m,k)=>m.set(k,(m.get(k)??0)+1),count=(m,k)=>m.get(k)??0;
+    for(const r of rows){
+      if(r.ext)inc(externalCounts,key(r.ns,r.ext));
+      if(r.known)inc(knownCounts,r.known);
+      inc(nameCounts,r.name);
+      if(r.ext){inc(namespaceCounts,key(r.name,r.ns));inc(nameExternalCounts,json([r.name,r.ns,r.ext]));}
+    }
+    const ambiguousName=r=>{
+      const distinctExternal=r.ext?count(namespaceCounts,key(r.name,r.ns))-count(nameExternalCounts,json([r.name,r.ns,r.ext])):0;
+      return count(nameCounts,r.name)-1>distinctExternal;
+    };
     for(const r of rows){
       if(!r.name||!r.cls)r.issue='MISSING_NAME_OR_CLASS';
       else if(Boolean(r.ns)!==Boolean(r.ext))r.issue='INCOMPLETE_EXTERNAL_ID';
-      else if(r.ext&&rows.filter(x=>x.ns===r.ns&&x.ext===r.ext).length>1)r.issue='DUPLICATE_EXTERNAL_ID';
-      else if(r.known&&rows.filter(x=>x.known===r.known).length>1)r.issue='DUPLICATE_STUDENT';
-      else if(!r.known&&(rows.some(x=>x!==r&&x.name===r.name&&!(r.ext&&x.ext&&r.ns===x.ns&&r.ext!==x.ext))||
-        this.#all('SELECT id FROM students WHERE school_id=? AND normalized=?',r.name).some(s=>!r.ext||!this.#one('SELECT 1 FROM external_ids WHERE school_id=? AND student_id=? AND namespace=? AND external_id<>?',s.id,r.ns,r.ext))))r.issue='IDENTITY_REVIEW_REQUIRED';
+      else if(r.ext&&count(externalCounts,key(r.ns,r.ext))>1)r.issue='DUPLICATE_EXTERNAL_ID';
+      else if(r.known&&count(knownCounts,r.known)>1)r.issue='DUPLICATE_STUDENT';
+      else if(!r.known&&(ambiguousName(r)||
+        this.#one(`SELECT 1 FROM students s WHERE s.school_id=? AND s.normalized=? AND (? IS NULL OR NOT EXISTS(
+          SELECT 1 FROM external_ids e WHERE e.school_id=s.school_id AND e.student_id=s.id AND e.namespace=? AND e.external_id<>?)) LIMIT 1`,r.name,r.ext,r.ns,r.ext)))r.issue='IDENTITY_REVIEW_REQUIRED';
       else if(r.known){
         const m=this.#all('SELECT m.*,c.normalized,c.year_id FROM memberships m JOIN classes c ON c.school_id=m.school_id AND c.id=m.class_id WHERE m.school_id=? AND m.student_id=? AND m.start<=? AND m.end>=?',r.known,p.end,p.start);
         // A new confirmed interval may extend the same class/entitlement.
