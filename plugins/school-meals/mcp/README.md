@@ -17,7 +17,9 @@ calculation canon and is not changed here.
   `psql -v ON_ERROR_STOP=1 -f src/db/migrations/001_synthetic_roster.sql`
   then `psql -v ON_ERROR_STOP=1 -f tests/integration/roster.sql`.
   The migration is forward-only, transactional and deliberately rejects reruns;
-  the regression fixture rolls back. Never run on production school data.
+  the SQL regression fixture rolls back. The separate Node integration test inserts
+  synthetic data into the disposable database and uses the psql executable as a
+  test-only adapter. Run npm run test:integration; never run on production school data.
 
 ## Boundaries
 
@@ -28,9 +30,10 @@ step checks exact inventory coverage, does not mutate the registry and returns
 aggregate issues. Only a separate approver can approve an exact plan. Commit
 serializes at school scope, checks the base version after the lock, binds the
 retry key and creates the version/entries/evidence/audit in a single transaction.
-Unresolved rows remain in the version with partial status. The read operation
-is a separate SQL query; clients must use it after commit rather than copying the
-preview. Source scope dates are bounded by the academic year; no benefit interval
+Unresolved rows remain in the version with partial status. The service reads the immutable staged rows before commit, then reads the
+persisted version using a separate query and verifies physical row keys, order,
+original names/classes, issues, known identities and counters. A failed
+readback is not a failed write: retry only with the identical payload and key. Source scope dates are bounded by the academic year; no benefit interval
 is inferred outside those dates.
 
 The host must authenticate the principal; neither actor nor school may come from
@@ -47,6 +50,7 @@ administrative fixture writes are outside the runtime contract.
 
 Google Sheets/XLSX adapters with independent enumeration, trusted source
 registration/approval and identity resolution, concrete driver, migration
-runner, role grants and live database/parallel/restart tests. Later iterations
+runner, role grants and restart tests. SQL and true competing-commit regression tests
+are provided; their execution on PostgreSQL must be confirmed. Later iterations
 cover monthly grids, the existing validator, meal reconciliation and safe
 export. Do not publish manifests or enable the MCP transport until gates pass.

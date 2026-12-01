@@ -33,3 +33,9 @@ export interface RosterRead extends CommitReceipt {
   entries: Array<{rowKey: string; position: number; rawName: string | null;
     rawClass: string | null; studentId: string | null; issue: string | null}>;
 }
+
+export interface StagedRoster {
+  planHash: string;
+  entries: Array<{rowKey: string; position: number; rawName: string | null;
+    rawClass: string | null; knownId: string | null; issue: string | null}>;
+}

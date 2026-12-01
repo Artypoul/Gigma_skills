@@ -22,10 +22,35 @@ test("reject arbitrary input and malformed approval before database call",()=>{
   assert.throws(()=>service.commit({importId:source,approvalId:source,planHash:digest,idempotencyKey:"bad key"}),/INVALID_IDEMPOTENCY_KEY/);
   assert.equal(calls.length,0);
 });
-test("commit binds approval, plan and retry key to trusted context",async()=>{
-  const {calls,service}=make({versionId:source,version:1,status:"approved",rows:2,unresolved:0});
-  await service.commit({importId:source,approvalId:actor,planHash:digest,idempotencyKey:"retry_1"});
-  assert.deepEqual(calls[0].params,[school,actor,source,digest,actor,"retry_1"]);
+function commitHarness(mutate) {
+  const calls=[];
+  const staged={planHash:digest,entries:[{rowKey:"sheet:2",position:2,rawName:"Synthetic Alpha",
+    rawClass:"7 A",knownId:actor,issue:null}]};
+  const receipt={versionId:source,version:1,status:"approved",rows:1,unresolved:0};
+  const actual={...receipt,entries:[{rowKey:"sheet:2",position:2,rawName:"Synthetic Alpha",
+    rawClass:"7 A",studentId:actor,issue:null}]};
+  if(mutate) mutate(actual);
+  const responses=[staged,receipt,actual];
+  const db={async query(sql,params){calls.push({sql,params});return {rows:[{value:responses.shift()}]};}};
+  return {calls,receipt,service:new SyntheticRosterService(db,{actorId:actor,schoolId:school})};
+}
+const request={importId:source,approvalId:actor,planHash:digest,idempotencyKey:"retry_1"};
+test("commit binds approval and retry key, then independently reads persisted rows",async()=>{
+  const {calls,service,receipt}=commitHarness();
+  assert.deepEqual(await service.commit(request),receipt);
+  assert.match(calls[0].sql,/read_staged_roster/);
+  assert.deepEqual(calls[1].params,[school,actor,source,digest,actor,"retry_1"]);
+  assert.match(calls[2].sql,/read_roster/);
+  assert.deepEqual(calls[2].params,[school,actor,source]);
+});
+test("readback detects correct totals attached to the wrong physical row",async()=>{
+  const {calls,service}=commitHarness(actual=>actual.entries[0].rowKey="sheet:3");
+  await assert.rejects(service.commit(request),/COMMIT_READBACK_UNVERIFIED/);
+  assert.equal(calls.filter(c=>c.sql.includes("commit_roster")).length,1);
+});
+test("readback detects the wrong known identity",async()=>{
+  const {service}=commitHarness(actual=>actual.entries[0].studentId=source);
+  await assert.rejects(service.commit(request),/COMMIT_READBACK_UNVERIFIED/);
 });
 test("read and approval use fixed functions, not arbitrary SQL",async()=>{
   const {calls,service}=make();

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "node --experimental-strip-types --test tests/unit/*.test.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:integration": "node --experimental-strip-types --test tests/integration/service.test.mjs"
   }
 }
