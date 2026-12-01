@@ -47,6 +47,7 @@ operator and approver host configs; actor/school are not MCP arguments.
 | Command | Required JSON fields |
 |---|---|
 | init | actors [{actor,role}], year, start, end |
+| register-academic-year | year, start, end (separate approver; no overlap) |
 | register-roster | fileId, mappingVersion, mapping, scope {year,category,mealType,start,end}, actors |
 | register-month | fileId, mappingVersion, mapping, scope {rosterId,start,end,calendar,attendanceDrivesMeal,attendanceRuleRef,optional control/facts/corrections/forecasts}, actors |
 | preview-import | importId |
@@ -113,3 +114,9 @@ Real-data legal basis/localization, OS/auth isolation, credential scope,
 encrypted storage and retention/deletion including backups, native client
 installation, live Google read/write, full official templates (protected or extension-bearing XLSX sheets and edits inside merged ranges are rejected), independent technical review and
 actual production rollout. Do not mark the PR production-ready on these tests.
+
+A later trusted roster may extend an existing same-class membership/entitlement
+by uncovered date intervals only. Conflicting overlapping classes remain
+unresolved; an academic year is registered separately by the approver.
+The trusted import lookup matches namespaced external IDs before aliases;
+a duplicate or wrong-class donor is a conflict, not a forecastable gap.

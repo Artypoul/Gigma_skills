@@ -96,10 +96,15 @@ export function attendanceFromWorkbook(workbook,config,roster,scope){
   const identities=config.identities??[];
   check(Array.isArray(identities)&&identities.every(x=>string(x.rowKey)&&string(x.studentId)&&string(x.ref))&&unique(identities,x=>x.rowKey),'INVALID_IDENTITY_MAPPING');
   const observations=[],unmatched=[];
+  const donorRows=new Set(mapped.rows.filter(r=>r.kind==='student').map(r=>r.rowKey));
+  check(identities.every(x=>donorRows.has(x.rowKey)&&roster.entries.some(e=>e.studentId===x.studentId)),'INVALID_IDENTITY_MAPPING');
   for(const r of mapped.rows){
     if(r.kind!=='student')continue;
     const decision=identities.find(x=>x.rowKey===r.rowKey);
-    let candidates=decision?roster.entries.filter(e=>e.studentId===decision.studentId):r.externalId?[]:roster.entries.filter(e=>e.studentId&&normal(e.name)===normal(r.name)&&normal(e.class)===normal(r.class));
+    const stable=r.externalId&&string(r.namespace)?roster.entries.filter(e=>e.studentId&&e.externalIds?.some(x=>x.namespace===r.namespace&&x.externalId===r.externalId)):[];
+    check(stable.length<=1,'INVALID_IDENTITY_MAPPING');
+    if(decision&&stable.length)check(stable[0].studentId===decision.studentId,'IDENTITY_DECISION_CONFLICT');
+    const candidates=decision?roster.entries.filter(e=>e.studentId===decision.studentId):r.externalId?stable:roster.entries.filter(e=>e.studentId&&normal(e.name)===normal(r.name)&&normal(e.class)===normal(r.class));
     if(candidates.length!==1||!string(r.class)){unmatched.push({rowKey:r.rowKey,code:candidates.length>1?'AMBIGUOUS_DONOR':'UNMATCHED_DONOR'});continue;}
     for(const d of r.days)observations.push({...d,studentId:candidates[0].studentId,class:r.class});
   }

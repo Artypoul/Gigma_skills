@@ -68,8 +68,17 @@ function auditMealJournal(doc, mode = "verify") {
       for(const f of ["complete","blankIsPresent","nIsAbsence"])assert(typeof d[f]==="boolean",`source day ${f} required`);
       if(d.date<doc.scope.start||d.date>doc.scope.end)continue;
       assert(!dates.has(d.date),`duplicate source student/date ${s.key}/${d.date}`);
+      let conflict=null;
+      if(own(d,"sourceConflict")){
+        const c=object(d.sourceConflict,"source conflict");
+        assert(["DUPLICATE_DONOR","WRONG_CLASS_DONOR"].includes(c.code)&&d.complete===false&&d.raw===null,"invalid source conflict");
+        const refs=array(c.refs,"source conflict references");
+        assert(refs.length>=(c.code==="DUPLICATE_DONOR"?2:1)&&refs[0]===d.ref&&refs.every(nonempty)&&new Set(refs).size===refs.length,"invalid source conflict references");
+        for(const ref of refs.slice(1)){assert(!sourceAddresses.has(ref),"duplicate source conflict reference");sourceAddresses.add(ref);}
+        conflict=c.code;
+      }
       const mark=d.complete?lesson(d.raw,d.blankIsPresent,d.nIsAbsence):null;
-      dates.set(d.date,{mark,ref:d.ref});normalizedCount++;if(mark===1)sourceAbsenceCount++;
+      dates.set(d.date,{mark,ref:d.ref,conflict});normalizedCount++;if(mark===1)sourceAbsenceCount++;
     }
     normalized.set(s.key,dates);
   }
@@ -129,6 +138,8 @@ function auditMealJournal(doc, mode = "verify") {
       else if(d.eligible===null){reason="unknown calendar";}
       else if(correction){
         attendance=correction.absence?"A":"P";reason="confirmed correction";evidence=correction.evidence;value=correction.absence?1:null;
+      }else if(donor?.conflict){
+        attendance="C";reason=donor.conflict==="DUPLICATE_DONOR"?"duplicate donor":"wrong class donor";
       }else if(raw===1){
         if(empty(old)||oldMark===1){attendance="A";reason="source absence";value=1;}
         else{attendance="C";reason="conflicting target code";}

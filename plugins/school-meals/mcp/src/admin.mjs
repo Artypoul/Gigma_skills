@@ -1,7 +1,7 @@
 // Trusted LOCAL host administration, never an MCP tool. Run only on a
 // synthetic database, with a principal/config supplied by the administrator.
 import { readHostConfig, createSyntheticHost } from './host.mjs';
-import { provisionSchool, registerSyntheticSource } from './store.mjs';
+import { provisionSchool, registerAcademicYear, registerSyntheticSource } from './store.mjs';
 import { rosterFromWorkbook, attendanceFromWorkbook } from './integrations/workbook.mjs';
 import { registerSyntheticCopy, forbidExportTarget } from './exports/service.mjs';
 import { backupDatabase } from './db/backup.mjs';
@@ -15,12 +15,15 @@ export async function executeAdmin(host,command,input){
   if(command==='init'){
     provisionSchool(db,{...input,school});return {status:'initialized'};
   }
+  if(command==='register-academic-year'){
+    requireRole('approver');return registerAcademicYear(db,{school,year:input.year,start:input.start,end:input.end});
+  }
   if(command==='register-roster'||command==='register-month'){
     requireRole('operator');check(reader,'XLSX_PROVIDER_NOT_CONFIGURED');
     check(typeof input.mappingVersion==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(input.mappingVersion),'INVALID_MAPPING_VERSION');
     const workbook=reader.read(input.fileId);
     const kind=command==='register-roster'?'roster':'month';
-    const payload=kind==='roster'?rosterFromWorkbook(workbook,input.mapping,input.scope):attendanceFromWorkbook(workbook,input.mapping,store.readRoster(input.scope.rosterId),input.scope);
+    const payload=kind==='roster'?rosterFromWorkbook(workbook,input.mapping,input.scope):attendanceFromWorkbook(workbook,input.mapping,store.readRosterForImport(input.scope.rosterId),input.scope);
     const sourceVersionId=registerSyntheticSource(db,{school,sourceKey:input.fileId,version:workbook.version+':'+input.mappingVersion,kind,payload,actors:input.actors});
     // Source ID deny-list persists even if subsequent host configuration changes.
     forbidExportTarget(db,{school,provider:'xlsx',fileId:input.fileId});

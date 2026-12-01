@@ -83,3 +83,14 @@ test('Google copy write uses only userEnteredValue field mask and literal string
   assert.equal(edit.fields,'userEnteredValue');assert.deepEqual(edit.rows[0].values[0].userEnteredValue,{stringValue:'=do not execute'});
   await assert.rejects(writer.writeCells('copy',[],'wrong'),/STALE_TARGET/);
 });
+
+test('trusted stable donor IDs are namespace-scoped and override name changes, not conflicting decisions',()=>{
+  const workbook=book([['ФИО','ID',2],['Renamed Student','a',8]]);
+  const cfg={sheets:[{sheetId:'7',blocks:[{header:1,first:2,last:2,className:'7 A',externalIdLabels:['ID'],externalIdNamespace:'test',dateHeaders:[{column:3,date:'2026-11-02'}],monthAnchor:'2026-11',complete:true,blankIsPresent:true,nIsAbsence:true}]}]};
+  const roster={versionId:'r',entries:[{name:'Synthetic A',class:'7 A',studentId:'a',externalIds:[{namespace:'test',externalId:'a'}]},{name:'Synthetic B',class:'7 A',studentId:'b',externalIds:[{namespace:'other',externalId:'a'}]}]};
+  assert.equal(attendanceFromWorkbook(workbook,cfg,roster,{rosterId:'r'}).observations[0].studentId,'a');
+  cfg.identities=[{rowKey:'7:2',studentId:'b',ref:'conflicting'}];
+  assert.throws(()=>attendanceFromWorkbook(workbook,cfg,roster,{rosterId:'r'}),/IDENTITY_DECISION_CONFLICT/);
+  delete cfg.identities;cfg.sheets[0].blocks[0].externalIdNamespace='unknown';
+  assert.equal(attendanceFromWorkbook(workbook,cfg,roster,{rosterId:'r'}).observations.length,0);
+});

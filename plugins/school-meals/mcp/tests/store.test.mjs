@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ExportService, registerSyntheticCopy, forbidExportTarget } from '../src/exports/service.mjs';
 import { openDatabase } from '../src/db/sqlite.mjs';
-import { SchoolMealsStore, provisionSchool, registerSyntheticSource } from '../src/store.mjs';
+import { SchoolMealsStore, provisionSchool, registerAcademicYear, registerSyntheticSource } from '../src/store.mjs';
 function setup(t){
   const dir=mkdtempSync(join(tmpdir(),'school-meals-')),file=join(dir,'school.sqlite'),db=openDatabase(file);
   const actors=[{actor:'operator',role:'operator'},{actor:'reviewer',role:'approver'},{actor:'reader',role:'reader'}];
@@ -146,4 +146,44 @@ test('copy provider identity cannot be shared across schools and original deny-l
   assert.throws(()=>registerSyntheticCopy(f.db,{school:'other',provider:'synthetic',fileId:'copy',template:f.template,actors:['operator'],copyOnly:true}),/TARGET_ALREADY_REGISTERED/);
   forbidExportTarget(f.db,{school:'other',provider:'synthetic',fileId:'copy'});
   await assert.rejects(f.operator.prepare(f.j.versionId,f.targetId),/TARGET_FORBIDDEN/);
+});
+
+test('registry extends overlapping same-class entitlement without changing history and supports next academic year',t=>{
+  const {db,actor,reg,roster,stage}=setup(t),op=actor('operator'),first=roster();
+  first.end='2026-11-15';
+  const r1=op.commit(stage(reg('roster',first)));
+  const p=roster();p.start='2026-11-10';
+  const r2=op.commit(stage(reg('roster',p,'roster','2')));
+  assert.equal(r2.status,'approved');
+  assert.deepEqual(r2.entries.map(e=>e.studentId),r1.entries.map(e=>e.studentId));
+  for(const table of ['memberships','entitlements']){
+    assert.deepEqual(db.prepare('SELECT start,end FROM '+table+' WHERE student_id=? ORDER BY start').all(r1.entries[0].studentId).map(x=>[x.start,x.end]),[['2026-11-01','2026-11-15'],['2026-11-16','2026-11-30']]);
+  }
+  assert.deepEqual(op.readRoster(r1.versionId),r1);
+  const conflict=roster();conflict.rows[1].class='7 B';
+  const r3=op.commit(stage(reg('roster',conflict,'roster','3')));
+  assert.equal(r3.entries[0].issue,'MEMBERSHIP_REVIEW_REQUIRED');
+  registerAcademicYear(db,{school:'school',year:'2027',start:'2027-09-01',end:'2028-06-30'});
+  assert.throws(()=>registerAcademicYear(db,{school:'school',year:'bad',start:'2027-06-01',end:'2027-10-01'}),/ACADEMIC_YEAR_OVERLAP/);
+  const next=roster();Object.assign(next,{year:'2027',start:'2027-09-01',end:'2027-09-30'});
+  for(const row of next.rows.slice(1))row.class='8 A';
+  const r4=op.commit(stage(reg('roster',next,'roster','4')));
+  assert.equal(r4.status,'approved');assert.deepEqual(r4.entries.map(e=>e.studentId),r1.entries.map(e=>e.studentId));
+  assert.deepEqual(op.readRosterForImport(r4.versionId).entries[0].externalIds.map(x=>[x.namespace,x.externalId]),[['test','a']]);
+  assert.throws(()=>actor('reader').readRosterForImport(r4.versionId),/ACCESS_DENIED/);
+});
+test('duplicate and wrong-class donor are conflicts, not forecastable gaps',t=>{
+  const {actor,reg,roster,stage}=setup(t),op=actor('operator'),r=op.commit(stage(reg('roster',roster()))),m=month(r);
+  m.observations.push({...m.observations[1],raw:8,ref:'duplicate'});
+  m.observations[2].class='7 B';
+  m.forecasts=[{date:'2026-11-03',from:'2026-11-02',ref:'forecast'},{date:'2026-11-04',from:'2026-11-02',ref:'forecast2'}];
+  const v=op.commit(stage(reg('month',m)));
+  assert.equal(v.status,'partial');assert.equal(v.report.totals.attendanceConflicts,2);
+  assert.equal(v.report.totals.attendanceUnknown,0);assert.equal(v.report.totals.mealConflicts,2);
+  assert.equal(v.report.forecast.cells.length,0);assert.equal(v.report.comparison.difference,null);
+  assert.deepEqual(op.journalPage(v.versionId).sourceIssues.map(i=>i.code),['DUPLICATE_DONOR','WRONG_CLASS_DONOR']);
+  m.corrections=[{key:'a',date:'2026-11-03',absence:0,ref:'reviewed-donor'},{key:'a',date:'2026-11-04',absence:1,ref:'reviewed-class'}];
+  const v2=op.commit(stage(reg('month',m,'month','2')));
+  assert.equal(v2.status,'reconciled');assert.equal(v2.report.totals.absences,3);
+  assert.equal(op.readJournal(v.versionId).status,'partial');
 });

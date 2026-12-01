@@ -23,6 +23,20 @@ const dateList=(start,end)=>{
     list.push(new Date(t).toISOString().slice(0,10));
   }return list;
 };
+// Append only uncovered intervals. Existing historical evidence is immutable.
+const nextDate=(value,offset)=>new Date(Date.parse(value)+offset*86400000).toISOString().slice(0,10);
+function uncoveredIntervals(start,end,existing){
+  const gaps=[];let cursor=start;
+  for(const interval of [...existing].sort((a,b)=>a.start.localeCompare(b.start))){
+    if(interval.end<cursor)continue;
+    if(interval.start>end)break;
+    if(interval.start>cursor)gaps.push({start:cursor,end:nextDate(interval.start,-1)});
+    if(interval.end>=end)return gaps;
+    cursor=nextDate(interval.end,1);
+  }
+  if(cursor<=end)gaps.push({start:cursor,end});
+  return gaps;
+}
 const scalar=v=>v===null||typeof v==='string'||typeof v==='number'&&Number.isFinite(v);
 const inventory=(expected,rows)=>{
   check(Array.isArray(expected)&&Array.isArray(rows)&&expected.length>0&&expected.length<=10000&&expected.every(str)&&unique(expected,x=>x)&&rows.every(r=>r&&str(r.rowKey))&&isDeepStrictEqual(expected,rows.map(r=>r.rowKey)),'INCOMPLETE_SOURCE_INVENTORY');
@@ -35,6 +49,17 @@ export function provisionSchool(db,{school,actors,year,start,end}){
     db.prepare('INSERT INTO schools(id,name) VALUES(?,?)').run(school,'Synthetic school');
     db.prepare('INSERT INTO academic_years VALUES(?,?,?,?)').run(school,year,start,end);
     for(const a of actors){check(str(a.actor)&&['operator','approver','reader'].includes(a.role),'INVALID_ROLE');db.prepare('INSERT INTO roles VALUES(?,?,?)').run(school,a.actor,a.role);}
+  });
+}
+export function registerAcademicYear(db,{school,year,start,end}){
+  check(str(school)&&str(year)&&day(start)&&day(end)&&start<=end,'INVALID_ACADEMIC_YEAR');
+  return transaction(db,()=>{
+    check(db.prepare('SELECT 1 FROM schools WHERE id=?').get(school),'ACCESS_DENIED');
+    const old=db.prepare('SELECT * FROM academic_years WHERE school_id=? AND id=?').get(school,year);
+    if(old){check(old.start===start&&old.end===end,'ACADEMIC_YEAR_CONFLICT');return {year,start,end};}
+    check(!db.prepare('SELECT 1 FROM academic_years WHERE school_id=? AND start<=? AND end>=?').get(school,end,start),'ACADEMIC_YEAR_OVERLAP');
+    db.prepare('INSERT INTO academic_years VALUES(?,?,?,?)').run(school,year,start,end);
+    return {year,start,end};
   });
 }
 export function registerSyntheticSource(db,{school,sourceKey,version,kind,payload,actors}){
@@ -104,9 +129,9 @@ export class SchoolMealsStore {
       else if(!r.known&&(rows.some(x=>x!==r&&x.name===r.name)||this.#one('SELECT 1 FROM students WHERE school_id=? AND normalized=?',r.name)))r.issue='IDENTITY_REVIEW_REQUIRED';
       else if(r.known){
         const m=this.#all('SELECT m.*,c.normalized,c.year_id FROM memberships m JOIN classes c ON c.school_id=m.school_id AND c.id=m.class_id WHERE m.school_id=? AND m.student_id=? AND m.start<=? AND m.end>=?',r.known,p.end,p.start);
-        const e=this.#all('SELECT * FROM entitlements WHERE school_id=? AND student_id=? AND category=? AND meal_type=? AND start<=? AND end>=?',r.known,p.category,p.mealType,p.end,p.start);
-        if(m.length&&!m.some(x=>x.start<=p.start&&x.end>=p.end&&x.normalized===r.cls&&x.year_id===p.year))r.issue='MEMBERSHIP_REVIEW_REQUIRED';
-        else if(e.length&&!e.some(x=>x.start<=p.start&&x.end>=p.end))r.issue='ENTITLEMENT_REVIEW_REQUIRED';
+        // A new confirmed interval may extend the same class/entitlement.
+        // Overlap with a different class/year must still be reviewed.
+        if(m.some(x=>x.normalized!==r.cls||x.year_id!==p.year))r.issue='MEMBERSHIP_REVIEW_REQUIRED';
       }
     }return rows;
   }
@@ -140,9 +165,14 @@ export class SchoolMealsStore {
         row.dates.push({date,eligible,evidence:source.id+'/'+(c?.ref??'unresolved-calendar')});
         row.cells.push({date,ref:'db/'+source.id+'/'+encodeURIComponent(e.row_key)+'/'+date,value:null});
         if(e.student_id&&m){
-          const ds=(obs.get(key(e.student_id,date))??[]).filter(o=>norm(o.class)===m.normalized);
+          const all=obs.get(key(e.student_id,date))??[],ds=all.filter(o=>norm(o.class)===m.normalized);
           if(ds.length===1){const o=ds[0];donor.days.push({date,ref:source.id+'/'+o.ref,raw:o.raw,complete:o.complete,blankIsPresent:o.blankIsPresent,nIsAbsence:o.nIsAbsence});}
-          else if(ds.length>1)issues.push({rowKey:e.row_key,date,code:'DUPLICATE_DONOR'});
+          else if(ds.length>1||all.length){
+            const conflict=ds.length>1?ds:all,code=ds.length>1?'DUPLICATE_DONOR':'WRONG_CLASS_DONOR';
+            const refs=conflict.map(o=>source.id+'/'+o.ref);
+            issues.push({rowKey:e.row_key,date,code});
+            donor.days.push({date,ref:refs[0],raw:null,complete:false,blankIsPresent:false,nIsAbsence:false,sourceConflict:{code,refs}});
+          }
         }
       }
       doc.target.rows.push(row);if(e.student_id)doc.sources.push(donor);
@@ -208,8 +238,11 @@ export class SchoolMealsStore {
         let c=this.#one('SELECT id FROM classes WHERE school_id=? AND year_id=? AND normalized=?',p.year,r.cls);
         if(!c){c={id:randomUUID()};this.#run('INSERT INTO classes VALUES(?,?,?,?,?)',c.id,p.year,r.cls,r.rawClass);}
         cid=c.id;
-        if(!this.#one('SELECT 1 FROM memberships WHERE school_id=? AND student_id=? AND class_id=? AND start<=? AND end>=?',sid,cid,p.start,p.end))this.#run('INSERT INTO memberships VALUES(?,?,?,?,?,?,?)',sid,cid,p.start,p.end,source.id,r.rowKey);
-        if(!this.#one('SELECT 1 FROM entitlements WHERE school_id=? AND student_id=? AND category=? AND meal_type=? AND start<=? AND end>=?',sid,p.category,p.mealType,p.start,p.end))this.#run('INSERT INTO entitlements VALUES(?,?,?,?,?,?,?,?)',sid,p.category,p.mealType,p.start,p.end,source.id,r.rowKey);
+        const memberships=this.#all('SELECT * FROM memberships WHERE school_id=? AND student_id=? AND start<=? AND end>=?',sid,p.end,p.start);
+        check(memberships.every(m=>m.class_id===cid),'MEMBERSHIP_REVIEW_REQUIRED');
+        for(const gap of uncoveredIntervals(p.start,p.end,memberships))this.#run('INSERT INTO memberships VALUES(?,?,?,?,?,?,?)',sid,cid,gap.start,gap.end,source.id,r.rowKey);
+        const rights=this.#all('SELECT * FROM entitlements WHERE school_id=? AND student_id=? AND category=? AND meal_type=? AND start<=? AND end>=?',sid,p.category,p.mealType,p.end,p.start);
+        for(const gap of uncoveredIntervals(p.start,p.end,rights))this.#run('INSERT INTO entitlements VALUES(?,?,?,?,?,?,?,?)',sid,p.category,p.mealType,gap.start,gap.end,source.id,r.rowKey);
       }
       this.#run('INSERT INTO roster_entries VALUES(?,?,?,?,?,?,?,?,?)',id,r.rowKey,r.position,r.rawName,r.rawClass,sid,cid,r.issue);
     }return id;
@@ -262,6 +295,12 @@ export class SchoolMealsStore {
   readRoster(id){
     this.#role(['reader','operator','approver']);const r=this.#roster(id);
     return {versionId:r.id,version:r.revision,status:r.status,rows:r.entries.length,unresolved:r.entries.filter(e=>e.issue).length,entries:r.entries.map(e=>({rowKey:e.row_key,position:e.position,name:e.name,class:e.class_name,studentId:e.student_id,issue:e.issue}))};
+  }
+  // Trusted adapter only: external identifiers are never returned by MCP.
+  readRosterForImport(id){
+    this.#role(['operator']);
+    const roster=this.readRoster(id);
+    return {...roster,entries:roster.entries.map(e=>({...e,externalIds:e.studentId?this.#all('SELECT namespace,external_id AS externalId FROM external_ids WHERE school_id=? AND student_id=? ORDER BY namespace,external_id',e.studentId):[]}))};
   }
   #journal(id){
     const j=this.#one('SELECT j.*,p.roster_id FROM journals j JOIN periods p ON p.school_id=j.school_id AND p.id=j.period_id WHERE j.school_id=? AND j.id=?',id);
