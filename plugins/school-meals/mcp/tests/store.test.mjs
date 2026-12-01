@@ -81,3 +81,12 @@ test('approval revocation and payload binding',t=>{
   assert.throws(()=>op.commit(req),/ACCESS_DENIED/);
   assert.equal(db.prepare('SELECT count(*) n FROM rosters').get().n,0);
 });
+
+test('trusted roster identity decision reuses student without inventing a stable external ID',t=>{
+  const {db,actor,reg,roster,stage}=setup(t),op=actor('operator'),r=op.commit(stage(reg('roster',roster())));
+  const p=roster();for(const row of p.rows.slice(1)){delete row.namespace;delete row.externalId;}
+  p.identityDecisions=r.entries.map(e=>({rowKey:e.rowKey,studentId:e.studentId,ref:'trusted-confirmation/'+e.rowKey}));
+  const next=op.commit(stage(reg('roster',p,'roster','2')));
+  assert.equal(next.status,'approved');assert.deepEqual(next.entries.map(e=>e.studentId),r.entries.map(e=>e.studentId));
+  assert.equal(db.prepare('SELECT count(*) n FROM students').get().n,2);
+});

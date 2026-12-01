@@ -1,0 +1,108 @@
+// Trusted host maps semantic headers; the model cannot supply these mappings.
+// A snapshot enumerates complete selected grids, including hidden/blank rows.
+const check=(x,code)=>{if(!x)throw Error(code);};
+const string=x=>typeof x==='string'&&x.trim().length>0;
+const normal=x=>string(x)?x.trim().normalize('NFC').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '):'';
+const iso=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
+const unique=(xs,fn)=>new Set(xs.map(fn)).size===xs.length;
+const nonblank=c=>c.formula!==null||c.value!==null&&c.value!=='';
+const rowKey=(sheet,row)=>String(sheet.id)+':'+row.index;
+const cellRef=(sheet,row,col)=>rowKey(sheet,row)+':'+col;
+const cell=(row,col)=>row.cells[col-1];
+function validateWorkbook(w){
+  check(w&&string(w.fileId)&&string(w.version)&&Array.isArray(w.sheets)&&w.sheets.length>0&&unique(w.sheets,s=>s.id),'INVALID_WORKBOOK');
+  let total=0;
+  for(const s of w.sheets){
+    check(string(s.id)&&string(s.title)&&Number.isSafeInteger(s.rowCount)&&s.rowCount>0&&s.rowCount<=10000&&Number.isSafeInteger(s.columnCount)&&s.columnCount>0&&s.columnCount<=256&&Array.isArray(s.rows)&&s.rows.length===s.rowCount,'INCOMPLETE_WORKBOOK');
+    total+=s.rowCount*s.columnCount;check(total<=100000,'WORKBOOK_TOO_LARGE');
+    for(let i=0;i<s.rows.length;i++){
+      const r=s.rows[i];check(r.index===i+1&&typeof r.hidden==='boolean'&&Array.isArray(r.cells)&&r.cells.length===s.columnCount&&r.cells.every((c,j)=>c.column===j+1&&Object.hasOwn(c,'value')&&(c.formula===null||typeof c.formula==='string')),'INCOMPLETE_WORKBOOK');
+    }
+  }
+}
+function headerColumn(row,labels,required){
+  if(labels===undefined&&!required)return null;
+  check(Array.isArray(labels)&&labels.length>0&&labels.every(string),'INVALID_HEADER_MAPPING');
+  const normalized=new Set(labels.map(normal));
+  const cols=row.cells.filter(c=>normalized.has(normal(c.value))).map(c=>c.column);
+  check(cols.length===1,'MISSING_OR_AMBIGUOUS_HEADER');return cols[0];
+}
+function mapRows(workbook,config,kind){
+  validateWorkbook(workbook);
+  check(config&&Array.isArray(config.sheets)&&config.sheets.length===workbook.sheets.length&&unique(config.sheets,s=>s.sheetId),'INVALID_SHEET_MAPPING');
+  const inventory=[],rows=[];
+  for(const sheet of workbook.sheets){
+    const map=config.sheets.find(s=>s.sheetId===sheet.id);
+    check(map&&Array.isArray(map.blocks)&&map.blocks.length>0&&Array.isArray(map.serviceRows??[]),'INVALID_SHEET_MAPPING');
+    const service=new Set(map.serviceRows??[]),blockRows=new Map();
+    for(const n of service)check(Number.isSafeInteger(n)&&n>=1&&n<=sheet.rowCount,'INVALID_SERVICE_ROW');
+    for(const b of map.blocks){
+      check([b.header,b.first,b.last].every(Number.isSafeInteger)&&b.header>=1&&b.header<b.first&&b.first<=b.last&&b.last<=sheet.rowCount,'INVALID_BLOCK_MAPPING');
+      const header=sheet.rows[b.header-1];
+      const fields={name:headerColumn(header,b.nameLabels??['ФИО','Фамилия Имя Отчество'],true),class:headerColumn(header,b.classLabels,!string(b.className)),external:headerColumn(header,b.externalIdLabels,false)};
+      check(unique(Object.values(fields).filter(x=>x!==null),x=>x),'OVERLAPPING_HEADER_FIELDS');
+      service.add(b.header);
+      let dates=[];
+      if(kind==='month'){
+        check(Array.isArray(b.dateHeaders)&&b.dateHeaders.length>0&&b.dateHeaders.every(x=>Number.isSafeInteger(x.column)&&x.column>=1&&x.column<=sheet.columnCount&&iso(x.date))&&unique(b.dateHeaders,x=>x.column)&&unique(b.dateHeaders,x=>x.date),'INVALID_DATE_MAPPING');
+        dates=b.dateHeaders;
+        for(const d of dates){
+          check(!Object.values(fields).includes(d.column),'OVERLAPPING_HEADER_FIELDS');
+          const h=cell(header,d.column).value;
+          // Accept exact ISO dates or day-of-month only under explicit month mapping.
+          const explicitDay=typeof h==='number'&&Number.isSafeInteger(h)?h:typeof h==='string'&&/^\d{1,2}$/.test(h.trim())?Number(h):null;
+          const serial=b.excelSerialDates===true&&typeof h==='number'&&Number.isSafeInteger(h)&&h>60?new Date(Date.UTC(sheet.date1904?1904:1899,sheet.date1904?0:11,sheet.date1904?1:30)+h*86400000).toISOString().slice(0,10):null;
+          check(h===d.date||typeof h==='string'&&h.startsWith(d.date+'T')||serial===d.date||b.monthAnchor===d.date.slice(0,7)&&explicitDay===Number(d.date.slice(8)),'DATE_HEADER_MISMATCH');
+        }
+        check(['complete','blankIsPresent','nIsAbsence'].every(k=>typeof b[k]==='boolean'),'MISSING_SOURCE_LEGEND');
+      }
+      for(let n=b.first;n<=b.last;n++){
+        check(!blockRows.has(n),'OVERLAPPING_BLOCKS');blockRows.set(n,{b,fields,dates});
+      }
+    }
+    for(const r of sheet.rows){
+      const k=rowKey(sheet,r);inventory.push(k);
+      const mapped=blockRows.get(r.index),has=r.cells.some(nonblank);
+      if(service.has(r.index)||!has){rows.push({rowKey:k,kind:'service'});continue;}
+      // All nonblank physical rows must be classified; never silently drop a
+      // second block, hidden student, or unknown lower control area.
+      check(mapped,'UNCLASSIFIED_PHYSICAL_ROW');
+      const {b,fields,dates}=mapped;
+      const name=cell(r,fields.name).value,cls=fields.class===null?b.className:cell(r,fields.class).value,external=fields.external===null?null:cell(r,fields.external).value;
+      const raw={rowKey:k,kind:'student',name:string(name)?name:null,class:string(cls)?cls:null};
+      if(external!==null&&external!==''){
+        raw.externalId=String(external);raw.namespace=b.externalIdNamespace??null;
+      }
+      if(kind==='month')raw.days=dates.map(d=>{
+        const c=cell(r,d.column);
+        return {date:d.date,ref:cellRef(sheet,r,d.column),raw:typeof c.value==='number'||typeof c.value==='string'||c.value===null?c.value:String(c.value),complete:b.complete&&c.formula===null&&c.type!=='error',blankIsPresent:b.blankIsPresent,nIsAbsence:b.nIsAbsence};
+      });
+      rows.push(raw);
+    }
+  }
+  check(unique(inventory,x=>x)&&rows.length===inventory.length,'INCOMPLETE_SOURCE_INVENTORY');
+  return {inventory,rows};
+}
+export function rosterFromWorkbook(workbook,config,scope){
+  const mapped=mapRows(workbook,config,'roster');
+  // The trusted mapping may include confirmed identity decisions; the store
+  // still checks scope, stable IDs and membership during staging/commit.
+  return {...scope,...mapped,workbook,identityDecisions:config.identityDecisions??[]};
+}
+export function attendanceFromWorkbook(workbook,config,roster,scope){
+  const mapped=mapRows(workbook,config,'month');
+  check(roster&&Array.isArray(roster.entries)&&roster.versionId===scope.rosterId,'ROSTER_SCOPE_MISMATCH');
+  const identities=config.identities??[];
+  check(Array.isArray(identities)&&identities.every(x=>string(x.rowKey)&&string(x.studentId)&&string(x.ref))&&unique(identities,x=>x.rowKey),'INVALID_IDENTITY_MAPPING');
+  const observations=[],unmatched=[];
+  for(const r of mapped.rows){
+    if(r.kind!=='student')continue;
+    const decision=identities.find(x=>x.rowKey===r.rowKey);
+    let candidates=decision?roster.entries.filter(e=>e.studentId===decision.studentId):r.externalId?[]:roster.entries.filter(e=>e.studentId&&normal(e.name)===normal(r.name)&&normal(e.class)===normal(r.class));
+    if(candidates.length!==1||!string(r.class)){unmatched.push({rowKey:r.rowKey,code:candidates.length>1?'AMBIGUOUS_DONOR':'UNMATCHED_DONOR'});continue;}
+    for(const d of r.days)observations.push({...d,studentId:candidates[0].studentId,class:r.class});
+  }
+  // Source rows not in the benefit roster are retained in the trusted raw
+  // snapshot, not inserted as recipients. Missing observations stay unknown.
+  return {...scope,observations,workbook,physicalInventory:mapped.inventory,unmatchedSourceRows:unmatched};
+}

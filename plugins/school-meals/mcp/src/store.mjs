@@ -83,11 +83,17 @@ export class SchoolMealsStore {
   }
   #classify(p){
     this.#scope(p);inventory(p.inventory,p.rows);
+    const decisions=p.identityDecisions??[];
+    check(Array.isArray(decisions)&&decisions.every(d=>d&&str(d.rowKey)&&str(d.studentId)&&str(d.ref)&&p.rows.some(r=>r.rowKey===d.rowKey&&r.kind==='student'))&&unique(decisions,d=>d.rowKey),'INVALID_IDENTITY_MAPPING');
+    const decisionsByRow=index(decisions,d=>d.rowKey);
     check(p.rows.every(r=>['student','service'].includes(r.kind)),'UNKNOWN_ROW_KIND');
     const rows=p.rows.map((r,i)=>({...r,position:i+1})).filter(r=>r.kind==='student').map(r=>{
       const name=norm(r.name),cls=norm(r.class),ns=str(r.namespace)?r.namespace:null,ext=str(r.externalId)?r.externalId:null;
-      const known=ns&&ext?this.#one('SELECT student_id FROM external_ids WHERE school_id=? AND namespace=? AND external_id=?',ns,ext)?.student_id??null:null;
-      return {rowKey:r.rowKey,position:r.position,rawName:str(r.name)?r.name:null,rawClass:str(r.class)?r.class:null,name,cls,ns,ext,known,issue:null};
+      const externalKnown=ns&&ext?this.#one('SELECT student_id FROM external_ids WHERE school_id=? AND namespace=? AND external_id=?',ns,ext)?.student_id??null:null;
+      const decision=decisionsByRow.get(r.rowKey);
+      if(decision)check(this.#one('SELECT 1 FROM students WHERE school_id=? AND id=?',decision.studentId)&&(!externalKnown||externalKnown===decision.studentId),'IDENTITY_DECISION_CONFLICT');
+      const known=externalKnown??decision?.studentId??null;
+      return {rowKey:r.rowKey,position:r.position,rawName:str(r.name)?r.name:null,rawClass:str(r.class)?r.class:null,name,cls,ns,ext,known,identityRef:decision?.ref??null,issue:null};
     });
     check(rows.length>0,'EMPTY_ROSTER');
     for(const r of rows){
@@ -197,7 +203,8 @@ export class SchoolMealsStore {
       let sid=null,cid=null;
       if(!r.issue){
         sid=r.known??randomUUID();
-        if(!r.known){this.#run('INSERT INTO students VALUES(?,?,?,?)',sid,r.rawName,r.name);if(r.ext)this.#run('INSERT INTO external_ids VALUES(?,?,?,?)',r.ns,r.ext,sid);}
+        if(!r.known)this.#run('INSERT INTO students VALUES(?,?,?,?)',sid,r.rawName,r.name);
+        if(r.ext&&!this.#one('SELECT 1 FROM external_ids WHERE school_id=? AND namespace=? AND external_id=?',r.ns,r.ext))this.#run('INSERT INTO external_ids VALUES(?,?,?,?)',r.ns,r.ext,sid);
         let c=this.#one('SELECT id FROM classes WHERE school_id=? AND year_id=? AND normalized=?',p.year,r.cls);
         if(!c){c={id:randomUUID()};this.#run('INSERT INTO classes VALUES(?,?,?,?,?)',c.id,p.year,r.cls,r.rawClass);}
         cid=c.id;

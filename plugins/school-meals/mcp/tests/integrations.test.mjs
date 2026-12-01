@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { GoogleSheetsReader } from '../src/integrations/google-sheets.mjs';
+import { XlsxReader } from '../src/integrations/xlsx.mjs';
+import { rosterFromWorkbook, attendanceFromWorkbook } from '../src/integrations/workbook.mjs';
+function book(rows){
+  const width=rows[0].length;
+  return {fileId:'fake',version:'1',sheets:[{id:'7',title:'Synthetic',rowCount:rows.length,columnCount:width,rows:rows.map((values,i)=>({index:i+1,hidden:i===2,cells:values.map((value,j)=>({column:j+1,value,formula:null,type:typeof value}))}))}]};
+}
+const scope={year:'2026',category:'benefit',mealType:'lunch',start:'2026-11-01',end:'2026-11-30'};
+test('dynamic semantic headers, repeated blocks, hidden pupils and physical coverage',()=>{
+  const workbook=book([['Класс','ФИО','ID'],['7 A','Synthetic A','a'],['7 A','Synthetic B','b'],['Класс','ФИО','ID'],['7 B','Synthetic C','c'],['Итого',null,null]]);
+  const mapping={sheets:[{sheetId:'7',serviceRows:[6],blocks:[{header:1,first:2,last:3,classLabels:['Класс'],externalIdLabels:['ID'],externalIdNamespace:'test'},{header:4,first:5,last:5,classLabels:['Класс'],externalIdLabels:['ID'],externalIdNamespace:'test'}]}]};
+  const p=rosterFromWorkbook(workbook,mapping,scope);
+  assert.equal(p.inventory.length,6);assert.deepEqual(p.rows.filter(r=>r.kind==='student').map(r=>r.name),['Synthetic A','Synthetic B','Synthetic C']);
+  assert.throws(()=>rosterFromWorkbook(workbook,{sheets:[{...mapping.sheets[0],blocks:[mapping.sheets[0].blocks[0]]}]},scope),/UNCLASSIFIED_PHYSICAL_ROW/);
+  const broken=structuredClone(workbook);broken.sheets[0].rows.pop();assert.throws(()=>rosterFromWorkbook(broken,mapping,scope),/INCOMPLETE_WORKBOOK/);
+});
+test('attendance uses complete dates, explicit legends and confirmed identity, not column position',()=>{
+  const workbook=book([['ФИО',3,2],['Synthetic A',null,8]]);
+  const cfg={sheets:[{sheetId:'7',blocks:[{header:1,first:2,last:2,className:'7 A',dateHeaders:[{column:2,date:'2026-11-03'},{column:3,date:'2026-11-02'}],monthAnchor:'2026-11',complete:true,blankIsPresent:true,nIsAbsence:true}]}]};
+  const roster={versionId:'r',entries:[{name:'Synthetic A',class:'7 A',studentId:'a'}]};
+  const p=attendanceFromWorkbook(workbook,cfg,roster,{rosterId:'r',start:'2026-11-02',end:'2026-11-03'});
+  assert.deepEqual(p.observations.map(o=>[o.date,o.raw]),[['2026-11-03',null],['2026-11-02',8]]);
+  cfg.sheets[0].blocks[0].dateHeaders[0].date='2026-11-04';
+  assert.throws(()=>attendanceFromWorkbook(workbook,cfg,roster,{rosterId:'r'}),/DATE_HEADER_MISMATCH/);
+});
+test('Google read adapter: allowlist, independent grid dimensions, blank cells and formulas',async()=>{
+  const meta={spreadsheetId:'synthetic',sheets:[{properties:{sheetId:7,title:"Test's",sheetType:'GRID',gridProperties:{rowCount:3,columnCount:2}}}]};
+  const calls=[];
+  const fetchImpl=async(url,opts)=>{
+    calls.push(url);assert.equal(opts.method,'GET');assert.equal(opts.redirect,'error');
+    return Response.json(url.searchParams.get('includeGridData')==='false'?meta:{spreadsheetId:'synthetic',sheets:[{properties:meta.sheets[0].properties,data:[{rowData:[{values:[{userEnteredValue:{stringValue:'Synthetic'}},{userEnteredValue:{formulaValue:'=1+1'},effectiveValue:{numberValue:2}}]}],rowMetadata:[{}, {hiddenByUser:true}]}]}]});
+  };
+  const reader=new GoogleSheetsReader({syntheticOnly:true,allowedFiles:[{id:'synthetic',sheetIds:['7']}],getReadOnlyToken:async()=>'synthetic-token',fetchImpl});
+  await assert.rejects(reader.read('not-allowed'),/ACCESS_DENIED/);
+  const w=await reader.read('synthetic');
+  assert.equal(calls.length,3);assert.equal(calls[1].searchParams.get('ranges'),"'Test''s'!A1:B3");
+  assert.equal(w.sheets[0].rows.length,3);assert.equal(w.sheets[0].rows[1].hidden,true);
+  assert.equal(w.sheets[0].rows[0].cells[1].formula,'=1+1');assert.equal(w.sheets[0].rows[2].cells[1].value,null);
+});
+test('XLSX actual ZIP/XML read: shared strings, formulas, hidden rows, explicit blanks',t=>{
+  const python=process.env.SCHOOL_MEALS_TEST_PYTHON;
+  assert.ok(python,'CI must provide an absolute Python executable');
+  const dir=mkdtempSync(join(tmpdir(),'school-xlsx-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const path=join(dir,'synthetic.xlsx');
+  const code=[
+    'import zipfile,sys',
+    'z=zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_DEFLATED)',
+    'z.writestr("[Content_Types].xml","<Types/>")',
+    'z.writestr("xl/workbook.xml",\'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Test" sheetId="1" r:id="rId1"/></sheets></workbook>\')',
+    'z.writestr("xl/_rels/workbook.xml.rels",\'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>\')',
+    'z.writestr("xl/sharedStrings.xml",\'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Synthetic</t></si></sst>\')',
+    'z.writestr("xl/worksheets/sheet1.xml",\'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:C3"/><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><f>1+1</f><v>2</v></c></row><row r="2" hidden="1"><c r="C2"><v>8</v></c></row></sheetData></worksheet>\')',
+    'z.close()'
+  ].join('\n');
+  assert.equal(spawnSync(python,['-c',code,path]).status,0);
+  const reader=new XlsxReader({syntheticOnly:true,allowedFiles:[{id:'test',path}],pythonExecutable:realpathSync(python)});
+  assert.throws(()=>reader.read('other'),/ACCESS_DENIED/);
+  const w=reader.read('test');assert.equal(w.sheets[0].rows[0].cells[0].value,'Synthetic');
+  assert.equal(w.sheets[0].rows[0].cells[1].formula,'=1+1');assert.equal(w.sheets[0].rows[1].hidden,true);
+  assert.equal(w.sheets[0].rows[2].cells[2].value,null);assert.equal(w.sheets[0].rows[1].cells[2].value,8);
+});

@@ -26,11 +26,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22.16.0"
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.12"
       - name: Install locked package
         run: npm ci --ignore-scripts
       - name: Check JavaScript syntax
         run: npm run check
       - name: Run SQLite service and persistence tests
+        env:
+          SCHOOL_MEALS_TEST_PYTHON: ${{ steps.python.outputs.python-path }}
         run: npm test
       - name: Check existing canonical attendance validator
         run: node ../skills/fill-meal-attendance/scripts/test-validator.cjs

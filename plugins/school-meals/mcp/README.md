@@ -16,7 +16,7 @@ verify the persisted monthly cells and then report. Registry, monthly results
 and source snapshots are historical. Reuse exactly the same idempotency key
 after a failed readback. The operator/approver identities are host-supplied, not
 model input. All input here must be synthetic. This is not a production auth
-boundary, not a Google/XLSX importer, and not a deployed marketplace MCP server. The local synthetic stdio server is implemented; see below.
+boundary, not a deployed marketplace MCP server or production file importer. Trusted synthetic workbook adapters are described below. The local synthetic stdio server is implemented; see below.
 A duplicate donor is preserved in the source and left unknown in this version,
 not selected automatically. Missing calendar or entitlement never means present.
 
@@ -41,3 +41,24 @@ with a real SQLite file; this does not prove installation in Claude/Codex.
 Remote transport, real provider credentials, file permissions, export and
 production auth remain disabled. The host must enforce a trusted OS account,
 private data directory and synthetic-only operation; do not share the database.
+
+## Trusted workbook ingestion (synthetic only)
+
+`GoogleSheetsReader` captures complete allowlisted sheet grids via the Sheets v4
+read API. A host-supplied read-only credential and selected sheet IDs are required.
+The provider fixture tests cover sparse grids and separate metadata reads; no
+live Google account has been used. Multi-request Sheets reads are not atomic.
+`XlsxReader` is an optional read-only standard-library Python 3 helper (absolute
+executable and registered file path). It reads real OOXML ZIPs with bounds,
+retains source raw/cached values, formulas, hidden rows and basic structure,
+and rejects macros, external links, oversized or malformed files. It does not
+execute formulas or write files. The dependency is optional for stdio; no pip
+packages are required. The fixture test actually opens a synthetic XLSX.
+
+`rosterFromWorkbook` and `attendanceFromWorkbook` map semantic headers, explicit
+blocks and full dates, independently enumerate all selected physical rows,
+reject unclassified nonblank rows, preserve blank/hidden rows and repeat headers.
+A host-reviewed identity mapping is retained with the immutable source; exact
+stable identity and class constraints are rechecked on commit. This is a narrow
+supported adapter contract, not unrestricted Excel/Google import or permission
+to handle real pupil data. Source bytes/structures must remain local and synthetic.
