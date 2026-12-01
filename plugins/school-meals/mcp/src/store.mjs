@@ -1,0 +1,282 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { isDeepStrictEqual } from 'node:util';
+import { transaction } from './db/sqlite.mjs';
+const require=createRequire(import.meta.url);
+const {auditMealJournal}=require('../../skills/fill-meal-attendance/scripts/validate-journal.cjs');
+const fail=code=>{throw new Error(code);};
+const check=(condition,code)=>{if(!condition)fail(code);};
+const str=v=>typeof v==='string'&&v.trim().length>0&&v.length<=512;
+const norm=v=>str(v)?v.trim().normalize('NFC').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '):null;
+const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+const json=v=>JSON.stringify(v);
+const parse=v=>JSON.parse(v);
+const hash=v=>createHash('sha256').update(json(v)).digest('hex');
+const unique=(xs,fn)=>new Set(xs.map(fn)).size===xs.length;
+const index=(xs,fn)=>new Map(xs.map(x=>[fn(x),x]));
+const key=(a,b)=>json([a,b]);
+const dateList=(start,end)=>{
+  check(day(start)&&day(end)&&start<=end,'INVALID_PERIOD');
+  const list=[];
+  for(let t=Date.parse(start);t<=Date.parse(end);t+=86400000){
+    check(list.length<31,'PERIOD_TOO_LONG');
+    list.push(new Date(t).toISOString().slice(0,10));
+  }return list;
+};
+const scalar=v=>v===null||typeof v==='string'||typeof v==='number'&&Number.isFinite(v);
+const inventory=(expected,rows)=>{
+  check(Array.isArray(expected)&&Array.isArray(rows)&&expected.length>0&&expected.length<=10000&&expected.every(str)&&unique(expected,x=>x)&&rows.every(r=>r&&str(r.rowKey))&&isDeepStrictEqual(expected,rows.map(r=>r.rowKey)),'INCOMPLETE_SOURCE_INVENTORY');
+};
+// Trusted provisioning boundary. Not exported as an MCP tool. All arguments here
+// must come from the local synthetic fixture administrator, not the model.
+export function provisionSchool(db,{school,actors,year,start,end}){
+  check(str(school)&&str(year)&&day(start)&&day(end)&&start<=end&&Array.isArray(actors),'INVALID_SCHOOL');
+  transaction(db,()=>{
+    db.prepare('INSERT INTO schools(id,name) VALUES(?,?)').run(school,'Synthetic school');
+    db.prepare('INSERT INTO academic_years VALUES(?,?,?,?)').run(school,year,start,end);
+    for(const a of actors){check(str(a.actor)&&['operator','approver','reader'].includes(a.role),'INVALID_ROLE');db.prepare('INSERT INTO roles VALUES(?,?,?)').run(school,a.actor,a.role);}
+  });
+}
+export function registerSyntheticSource(db,{school,sourceKey,version,kind,payload,actors}){
+  check(str(school)&&str(sourceKey)&&str(version)&&['roster','month'].includes(kind)&&Array.isArray(actors)&&actors.every(str)&&unique(actors,x=>x),'INVALID_SOURCE');
+  const encoded=json(payload);
+  check(typeof encoded==='string'&&Buffer.byteLength(encoded)<=8*1024*1024,'SOURCE_TOO_LARGE');
+  const id=randomUUID(),fingerprint=hash([kind,payload]);
+  return transaction(db,()=>{
+    const old=db.prepare('SELECT * FROM sources WHERE school_id=? AND source_key=? AND version=?').get(school,sourceKey,version);
+    if(old){check(old.fingerprint===fingerprint,'SOURCE_VERSION_CONFLICT');return old.id;}
+    db.prepare('INSERT INTO sources VALUES(?,?,?,?,?,?,?)').run(school,id,sourceKey,version,kind,encoded,fingerprint);
+    for(const actor of actors){
+      check(db.prepare('SELECT 1 FROM roles WHERE school_id=? AND actor_id=?').get(school,actor),'ACCESS_DENIED');
+      db.prepare('INSERT INTO source_access VALUES(?,?,?)').run(school,id,actor);
+    }return id;
+  });
+}
+export class SchoolMealsStore {
+  #db;#school;#actor;
+  constructor(db,{school,actor}){
+    check(str(school)&&str(actor),'INVALID_PRINCIPAL');this.#db=db;this.#school=school;this.#actor=actor;
+  }
+  #one(sql,...args){return this.#db.prepare(sql).get(this.#school,...args);}
+  #all(sql,...args){return this.#db.prepare(sql).all(this.#school,...args);}
+  #run(sql,...args){return this.#db.prepare(sql).run(this.#school,...args);}
+  #role(roles,actor=this.#actor){
+    const granted=this.#all('SELECT role FROM roles WHERE school_id=? AND actor_id=?',actor);
+    check(granted.some(r=>roles.includes(r.role)),'ACCESS_DENIED');
+  }
+  #source(id,actor=this.#actor){
+    const s=this.#one('SELECT s.* FROM sources s JOIN source_access a ON a.school_id=s.school_id AND a.source_id=s.id WHERE s.school_id=? AND s.id=? AND a.actor_id=?',id,actor);
+    check(s,'ACCESS_DENIED');return {...s,data:parse(s.payload)};
+  }
+  #roster(id,actor=this.#actor){
+    const r=this.#one('SELECT * FROM rosters WHERE school_id=? AND id=?',id);
+    check(r,'ACCESS_DENIED');this.#source(r.source_id,actor);
+    return {...r,entries:this.#all('SELECT * FROM roster_entries WHERE school_id=? AND roster_id=? ORDER BY position',id)};
+  }
+  #rosterBase(p){
+    return this.#one('SELECT coalesce(max(revision),0) AS n FROM rosters WHERE school_id=? AND year_id=? AND category=? AND meal_type=?',p.year,p.category,p.mealType).n;
+  }
+  #scope(p){
+    check(p&&str(p.year)&&str(p.category)&&str(p.mealType)&&day(p.start)&&day(p.end)&&p.start<=p.end,'INVALID_SCOPE');
+    const y=this.#one('SELECT * FROM academic_years WHERE school_id=? AND id=?',p.year);
+    check(y&&p.start>=y.start&&p.end<=y.end,'SOURCE_OUTSIDE_ACADEMIC_YEAR');
+  }
+  #classify(p){
+    this.#scope(p);inventory(p.inventory,p.rows);
+    check(p.rows.every(r=>['student','service'].includes(r.kind)),'UNKNOWN_ROW_KIND');
+    const rows=p.rows.map((r,i)=>({...r,position:i+1})).filter(r=>r.kind==='student').map(r=>{
+      const name=norm(r.name),cls=norm(r.class),ns=str(r.namespace)?r.namespace:null,ext=str(r.externalId)?r.externalId:null;
+      const known=ns&&ext?this.#one('SELECT student_id FROM external_ids WHERE school_id=? AND namespace=? AND external_id=?',ns,ext)?.student_id??null:null;
+      return {rowKey:r.rowKey,position:r.position,rawName:str(r.name)?r.name:null,rawClass:str(r.class)?r.class:null,name,cls,ns,ext,known,issue:null};
+    });
+    check(rows.length>0,'EMPTY_ROSTER');
+    for(const r of rows){
+      if(!r.name||!r.cls)r.issue='MISSING_NAME_OR_CLASS';
+      else if(Boolean(r.ns)!==Boolean(r.ext))r.issue='INCOMPLETE_EXTERNAL_ID';
+      else if(r.ext&&rows.filter(x=>x.ns===r.ns&&x.ext===r.ext).length>1)r.issue='DUPLICATE_EXTERNAL_ID';
+      else if(r.known&&rows.filter(x=>x.known===r.known).length>1)r.issue='DUPLICATE_STUDENT';
+      else if(!r.known&&(rows.some(x=>x!==r&&x.name===r.name)||this.#one('SELECT 1 FROM students WHERE school_id=? AND normalized=?',r.name)))r.issue='IDENTITY_REVIEW_REQUIRED';
+      else if(r.known){
+        const m=this.#all('SELECT m.*,c.normalized,c.year_id FROM memberships m JOIN classes c ON c.school_id=m.school_id AND c.id=m.class_id WHERE m.school_id=? AND m.student_id=? AND m.start<=? AND m.end>=?',r.known,p.end,p.start);
+        const e=this.#all('SELECT * FROM entitlements WHERE school_id=? AND student_id=? AND category=? AND meal_type=? AND start<=? AND end>=?',r.known,p.category,p.mealType,p.end,p.start);
+        if(m.length&&!m.some(x=>x.start<=p.start&&x.end>=p.end&&x.normalized===r.cls&&x.year_id===p.year))r.issue='MEMBERSHIP_REVIEW_REQUIRED';
+        else if(e.length&&!e.some(x=>x.start<=p.start&&x.end>=p.end))r.issue='ENTITLEMENT_REVIEW_REQUIRED';
+      }
+    }return rows;
+  }
+  #monthBase(p){
+    return this.#one('SELECT coalesce(max(j.revision),0) AS n FROM periods p JOIN journals j ON j.school_id=p.school_id AND j.period_id=p.id WHERE p.school_id=? AND p.roster_id=? AND p.start=? AND p.end=?',p.rosterId,p.start,p.end).n;
+  }
+  #monthDocument(source,actor=this.#actor){
+    const p=source.data,r=this.#roster(p.rosterId,actor),dates=dateList(p.start,p.end);
+    check(p.start>=r.start&&p.end<=r.end,'PERIOD_OUTSIDE_ROSTER');
+    const rosterKeys=new Set(r.entries.map(e=>e.row_key)),dateSet=new Set(dates);
+    check(r.entries.length*dates.length<=100000,'GRID_TOO_LARGE');
+    const calendar=p.calendar,observations=p.observations;
+    check(Array.isArray(calendar)&&Array.isArray(observations)&&calendar.length<=100000&&observations.length<=100000,'INVALID_MONTH_SOURCE');
+    check(calendar.every(c=>c&&rosterKeys.has(c.rowKey)&&dateSet.has(c.date)&&[true,false,null].includes(c.eligible)&&str(c.ref))&&unique(calendar,c=>key(c.rowKey,c.date)),'INVALID_CALENDAR');
+    check(observations.every(o=>o&&str(o.studentId)&&str(o.class)&&day(o.date)&&str(o.ref)&&scalar(o.raw)&&['complete','blankIsPresent','nIsAbsence'].every(k=>typeof o[k]==='boolean'))&&unique(observations,o=>o.ref),'INVALID_OBSERVATIONS');
+    const cal=index(calendar,c=>key(c.rowKey,c.date));
+    const obs=new Map();
+    for(const o of observations){const k=key(o.studentId,o.date),list=obs.get(k)??[];list.push(o);obs.set(k,list);}
+    const doc={scope:{roster:r.id,start:p.start,end:p.end,category:r.category,mealType:r.meal_type,unit:'meal-per-student-date'},attendanceDrivesMeal:p.attendanceDrivesMeal===true,target:{id:source.id,readId:source.fingerprint,rows:[]},sources:[]};
+    check(typeof p.attendanceDrivesMeal==='boolean','MISSING_ATTENDANCE_RULE');
+    if(doc.attendanceDrivesMeal){check(str(p.attendanceRuleRef),'MISSING_ATTENDANCE_RULE');doc.attendanceEvidence=source.id+'/'+p.attendanceRuleRef;}
+    const issues=[];
+    for(const e of r.entries){
+      const name=e.student_id?e.name:'Unresolved '+e.row_key,cls=e.class_name??'Unresolved',row={key:e.row_key,name,class:cls,dates:[],cells:[]},donor={key:'donor/'+e.row_key,name,class:cls,days:[]};
+      if(e.student_id){row.studentId=e.student_id;donor.studentId=e.student_id;}
+      const memberships=e.student_id?this.#all('SELECT m.*,c.normalized FROM memberships m JOIN classes c ON c.school_id=m.school_id AND c.id=m.class_id WHERE m.school_id=? AND m.student_id=? AND m.start<=? AND m.end>=?',e.student_id,p.end,p.start):[];
+      const rights=e.student_id?this.#all('SELECT * FROM entitlements WHERE school_id=? AND student_id=? AND category=? AND meal_type=? AND start<=? AND end>=?',e.student_id,r.category,r.meal_type,p.end,p.start):[];
+      for(const date of dates){
+        const c=cal.get(key(e.row_key,date)),m=memberships.find(x=>x.start<=date&&x.end>=date),right=rights.some(x=>x.start<=date&&x.end>=date);
+        const eligible=e.issue||!m||!right?null:c?.eligible??null;
+        row.dates.push({date,eligible,evidence:source.id+'/'+(c?.ref??'unresolved-calendar')});
+        row.cells.push({date,ref:'db/'+source.id+'/'+encodeURIComponent(e.row_key)+'/'+date,value:null});
+        if(e.student_id&&m){
+          const ds=(obs.get(key(e.student_id,date))??[]).filter(o=>norm(o.class)===m.normalized);
+          if(ds.length===1){const o=ds[0];donor.days.push({date,ref:source.id+'/'+o.ref,raw:o.raw,complete:o.complete,blankIsPresent:o.blankIsPresent,nIsAbsence:o.nIsAbsence});}
+          else if(ds.length>1)issues.push({rowKey:e.row_key,date,code:'DUPLICATE_DONOR'});
+        }
+      }
+      doc.target.rows.push(row);if(e.student_id)doc.sources.push(donor);
+    }
+    // Evidence comes only from the registered, versioned trusted source snapshot.
+    for(const [field,type] of [['mealFacts','meal'],['corrections','absence']]){
+      if(p[field]!==undefined){
+        check(Array.isArray(p[field])&&p[field].length<=100000&&p[field].every(f=>f&&rosterKeys.has(f.key)&&dateSet.has(f.date)&&[0,1].includes(f[type])&&str(f.ref))&&unique(p[field],f=>key(f.key,f.date)),'INVALID_EVIDENCE');
+        doc[field]=p[field].map(f=>({key:f.key,date:f.date,[type]:f[type],evidence:source.id+'/'+f.ref}));
+      }
+    }
+    if(p.control!==undefined){
+      check(p.control&&Number.isSafeInteger(p.control.value)&&p.control.value>=0&&str(p.control.ref),'INVALID_CONTROL');
+      doc.control={scope:p.control.scope,value:p.control.value,evidence:source.id+'/'+p.control.ref};
+    }
+    if(p.forecasts!==undefined){
+      check(Array.isArray(p.forecasts)&&p.forecasts.length<=31&&p.forecasts.every(f=>f&&str(f.ref)&&dateSet.has(f.date)&&dateSet.has(f.from)),'INVALID_FORECAST');
+      doc.forecasts=p.forecasts.map(f=>({date:f.date,from:f.from,evidence:source.id+'/'+f.ref}));
+    }
+    const plan=auditMealJournal(doc,'plan');
+    return {doc,issues,rows:r.entries.length,cells:plan.expected.reduce((n,x)=>n+x.days.length,0)};
+  }
+  #linkedAccess(source,actor=this.#actor){if(source.kind==='month')this.#roster(source.data.rosterId,actor);}
+  prepare(sourceId){
+    return transaction(this.#db,()=>{
+      this.#role(['operator']);const source=this.#source(sourceId);this.#linkedAccess(source);
+      const prior=this.#one(source.kind==='roster'?'SELECT id FROM rosters WHERE school_id=? AND source_id=?':'SELECT id FROM journals WHERE school_id=? AND source_id=?',sourceId);
+      if(prior)return {status:'committed',kind:source.kind,versionId:prior.id};
+      const data=source.kind==='roster'?this.#classify(source.data):this.#monthDocument(source);
+      const base=source.kind==='roster'?this.#rosterBase(source.data):this.#monthBase(source.data);
+      const planHash=hash([source.fingerprint,base,data]),importId=randomUUID();
+      this.#run('INSERT INTO imports VALUES(?,?,?,?,?,?,?,?)',importId,this.#actor,sourceId,source.kind,base,json(data),planHash);
+      const issues=source.kind==='roster'?data.filter(r=>r.issue).map(r=>r.issue):data.issues.map(i=>i.code);
+      const counts=Object.fromEntries([...new Set(issues)].map(i=>[i,issues.filter(x=>x===i).length]));
+      return {status:'staged',kind:source.kind,importId,planHash,rows:source.kind==='roster'?data.length:data.rows,unresolved:issues.length,issues:counts,...(source.kind==='month'?{cells:data.cells}:{})};
+    });
+  }
+  #import(id){const i=this.#one('SELECT * FROM imports WHERE school_id=? AND id=?',id);check(i,'ACCESS_DENIED');return i;}
+  preview(id){
+    this.#role(['operator','approver']);const i=this.#import(id);
+    if(i.actor_id!==this.#actor)this.#role(['approver']);
+    this.#linkedAccess(this.#source(i.source_id));
+    return {kind:i.kind,planHash:i.hash,payload:parse(i.payload)};
+  }
+  approve(id,planHash){
+    return transaction(this.#db,()=>{
+      this.#role(['approver']);const i=this.#import(id);this.#linkedAccess(this.#source(i.source_id));
+      check(i.actor_id!==this.#actor,'SEPARATE_APPROVER_REQUIRED');check(i.hash===planHash,'PLAN_HASH_MISMATCH');
+      const approvalId=randomUUID();this.#run('INSERT INTO approvals VALUES(?,?,?,?,?,?,NULL)',approvalId,id,this.#actor,planHash,Date.now()+900000);
+      return {approvalId};
+    });
+  }
+  #writeRoster(source,rows,base,approver){
+    const p=source.data,id=randomUUID(),status=rows.some(r=>r.issue)?'partial':'approved';
+    this.#run('INSERT INTO rosters VALUES(?,?,?,?,?,?,?,?,?,?,?)',id,source.id,p.year,p.category,p.mealType,p.start,p.end,base+1,status,approver);
+    for(const r of rows){
+      let sid=null,cid=null;
+      if(!r.issue){
+        sid=r.known??randomUUID();
+        if(!r.known){this.#run('INSERT INTO students VALUES(?,?,?,?)',sid,r.rawName,r.name);if(r.ext)this.#run('INSERT INTO external_ids VALUES(?,?,?,?)',r.ns,r.ext,sid);}
+        let c=this.#one('SELECT id FROM classes WHERE school_id=? AND year_id=? AND normalized=?',p.year,r.cls);
+        if(!c){c={id:randomUUID()};this.#run('INSERT INTO classes VALUES(?,?,?,?,?)',c.id,p.year,r.cls,r.rawClass);}
+        cid=c.id;
+        if(!this.#one('SELECT 1 FROM memberships WHERE school_id=? AND student_id=? AND class_id=? AND start<=? AND end>=?',sid,cid,p.start,p.end))this.#run('INSERT INTO memberships VALUES(?,?,?,?,?,?,?)',sid,cid,p.start,p.end,source.id,r.rowKey);
+        if(!this.#one('SELECT 1 FROM entitlements WHERE school_id=? AND student_id=? AND category=? AND meal_type=? AND start<=? AND end>=?',sid,p.category,p.mealType,p.start,p.end))this.#run('INSERT INTO entitlements VALUES(?,?,?,?,?,?,?,?)',sid,p.category,p.mealType,p.start,p.end,source.id,r.rowKey);
+      }
+      this.#run('INSERT INTO roster_entries VALUES(?,?,?,?,?,?,?,?,?)',id,r.rowKey,r.position,r.rawName,r.rawClass,sid,cid,r.issue);
+    }return id;
+  }
+  #writeMonth(source,data,base){
+    const p=source.data,id=randomUUID();
+    let period=this.#one('SELECT id FROM periods WHERE school_id=? AND roster_id=? AND start=? AND end=?',p.rosterId,p.start,p.end);
+    if(!period){period={id:randomUUID()};this.#run('INSERT INTO periods VALUES(?,?,?,?,?)',period.id,p.rosterId,p.start,p.end);}
+    this.#run('INSERT INTO journals VALUES(?,?,?,?,?,?)',id,period.id,source.id,base+1,json(data.doc));
+    const plan=auditMealJournal(data.doc,'plan');
+    for(const r of plan.expected)for(const d of r.days)this.#run('INSERT INTO journal_cells VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',id,r.key,d.date,json(d.value),d.formula,d.ref,d.attendance,d.meal,d.mealOrigin,d.evidence,d.reason,d.eligible===null?null:Number(d.eligible));
+    return id;
+  }
+  commit({importId,planHash,approvalId,idempotencyKey}){
+    check(str(importId)&&str(approvalId)&&typeof planHash==='string'&&/^[a-f0-9]{64}$/.test(planHash)&&typeof idempotencyKey==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(idempotencyKey),'INVALID_COMMIT');
+    const result=transaction(this.#db,()=>{
+      this.#role(['operator']);const i=this.#import(importId);check(i.actor_id===this.#actor,'ACCESS_DENIED');
+      const source=this.#source(i.source_id);this.#linkedAccess(source);
+      const old=this.#one('SELECT * FROM receipts WHERE school_id=? AND actor_id=? AND retry_key=?',this.#actor,idempotencyKey);
+      if(old){check(old.import_id===importId&&old.hash===planHash&&old.approval_id===approvalId,'IDEMPOTENCY_CONFLICT');return {id:old.result_id,kind:i.kind};}
+      check(i.hash===planHash,'PLAN_HASH_MISMATCH');
+      const a=this.#one('SELECT * FROM approvals WHERE school_id=? AND id=? AND import_id=?',approvalId,importId);
+      check(a&&a.hash===planHash&&a.consumed===null&&a.expires>Date.now()&&a.actor_id!==this.#actor,'APPROVAL_REQUIRED');
+      this.#role(['approver'],a.actor_id);this.#linkedAccess(this.#source(i.source_id,a.actor_id),a.actor_id);
+      const base=i.kind==='roster'?this.#rosterBase(source.data):this.#monthBase(source.data);
+      check(base===i.base,'STALE_PLAN');
+      const data=i.kind==='roster'?this.#classify(source.data):this.#monthDocument(source);
+      check(hash([source.fingerprint,base,data])===i.hash,'STALE_PLAN');
+      const id=i.kind==='roster'?this.#writeRoster(source,data,base,a.actor_id):this.#writeMonth(source,data,base);
+      this.#db.prepare('UPDATE approvals SET consumed=? WHERE school_id=? AND id=?').run(Date.now(),this.#school,approvalId);
+      this.#run('INSERT INTO receipts VALUES(?,?,?,?,?,?,?)',this.#actor,idempotencyKey,importId,approvalId,planHash,id);
+      this.#run('INSERT INTO audit VALUES(?,?,?,?,?,?)',randomUUID(),this.#actor,'commit_'+i.kind,id,Date.now());
+      return {id,kind:i.kind};
+    });
+    try{return this.#finish(result);}catch{fail('COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY');}
+  }
+  #finish(result){
+    if(result.kind==='roster')return this.readRoster(result.id);
+    return this.#verifyJournal(result.id);
+  }
+  readRoster(id){
+    this.#role(['reader','operator','approver']);const r=this.#roster(id);
+    return {versionId:r.id,version:r.revision,status:r.status,rows:r.entries.length,unresolved:r.entries.filter(e=>e.issue).length,entries:r.entries.map(e=>({rowKey:e.row_key,position:e.position,name:e.name,class:e.class_name,studentId:e.student_id,issue:e.issue}))};
+  }
+  #journal(id){
+    const j=this.#one('SELECT j.*,p.roster_id FROM journals j JOIN periods p ON p.school_id=j.school_id AND p.id=j.period_id WHERE j.school_id=? AND j.id=?',id);
+    check(j,'ACCESS_DENIED');this.#source(j.source_id);const roster=this.#roster(j.roster_id);
+    const doc=parse(j.document),cells=this.#all('SELECT * FROM journal_cells WHERE school_id=? AND journal_id=? ORDER BY row_key,day',id);
+    const expected=auditMealJournal(doc,'plan').expected;
+    check(cells.length===expected.reduce((n,r)=>n+r.days.length,0),'READBACK_MISMATCH');
+    const actual=index(cells,c=>key(c.row_key,c.day));
+    doc.readback={id:doc.target.id,readId:randomUUID(),rows:roster.entries.map((e,i)=>{
+      const r=expected[i];check(r&&r.key===e.row_key&&(r.studentId??null)===e.student_id&&r.name===(e.student_id?e.name:'Unresolved '+e.row_key)&&r.class===(e.class_name??'Unresolved'),'READBACK_MISMATCH');
+      return {key:e.row_key,name:r.name,class:r.class,studentId:e.student_id,cells:r.days.map(d=>{
+        const c=actual.get(key(e.row_key,d.date));check(c&&c.attendance===d.attendance&&c.meal===d.meal&&c.origin===d.mealOrigin&&c.evidence===d.evidence&&c.reason===d.reason&&c.eligible===(d.eligible===null?null:Number(d.eligible)),'READBACK_MISMATCH');
+        return {date:c.day,ref:c.ref,value:parse(c.value),formula:c.formula};
+      })};
+    })};
+    return {j,doc};
+  }
+  #verifyJournal(id){
+    this.#role(['operator']);const first=this.#journal(id),verified=auditMealJournal(first.doc,'verify');
+    transaction(this.#db,()=>{this.#role(['operator']);this.#journal(id);this.#run('INSERT OR IGNORE INTO journal_reports VALUES(?,?,?)',id,json(verified.report));});
+    const second=this.#journal(id),saved=this.#one('SELECT report FROM journal_reports WHERE school_id=? AND journal_id=?',id);
+    second.doc.reportReadback={readId:randomUUID(),ref:'db/report/'+id,value:parse(saved.report)};
+    const final=auditMealJournal(second.doc,'finalize');
+    transaction(this.#db,()=>{this.#role(['operator']);this.#journal(id);this.#run('INSERT OR IGNORE INTO verified_journals VALUES(?,?,?)',id,final.status);});
+    return this.readJournal(id);
+  }
+  readJournal(id){
+    this.#role(['operator','approver','reader']);const {j,doc}=this.#journal(id);
+    const saved=this.#one('SELECT r.report,v.status FROM journal_reports r JOIN verified_journals v ON v.school_id=r.school_id AND v.journal_id=r.journal_id WHERE r.school_id=? AND r.journal_id=?',id);
+    if(!saved)return {versionId:id,revision:j.revision,status:'verification-pending'};
+    doc.reportReadback={readId:randomUUID(),ref:'db/report/'+id,value:parse(saved.report)};
+    const final=auditMealJournal(doc,'finalize');check(final.status===saved.status,'READBACK_MISMATCH');
+    return {versionId:id,revision:j.revision,status:final.status,report:final.report,issues:final.issues};
+  }
+}

@@ -7,8 +7,7 @@
     "node": ">=22.16.0"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test tests/unit/*.test.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:integration": "node --experimental-strip-types --test tests/integration/service.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check src/db/sqlite.mjs && node --check src/store.mjs"
   }
 }

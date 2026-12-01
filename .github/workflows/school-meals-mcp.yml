@@ -1,5 +1,4 @@
-name: School Meals synthetic registry
-
+name: School Meals SQLite synthetic
 on:
   pull_request:
     paths:
@@ -10,34 +9,15 @@ on:
     paths:
       - 'plugins/school-meals/mcp/**'
       - '.github/workflows/school-meals-mcp.yml'
-
 permissions:
   contents: read
-
 jobs:
-  synthetic-registry:
-    runs-on: ubuntu-latest
+  sqlite:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: synthetic-test-only
-          POSTGRES_DB: school_meals_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d school_meals_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-    env:
-      PGHOST: 127.0.0.1
-      PGPORT: "5432"
-      PGUSER: postgres
-      PGPASSWORD: synthetic-test-only
-      PGDATABASE: school_meals_test
     defaults:
       run:
         working-directory: plugins/school-meals/mcp
@@ -48,15 +28,9 @@ jobs:
           node-version: "22.16.0"
       - name: Install locked package
         run: npm ci --ignore-scripts
-      - name: Check types with pinned compiler
-        run: npm exec --yes --package typescript@5.8.3 -- tsc --noEmit -p tsconfig.json
-      - name: Run unit tests
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Run SQLite service and persistence tests
         run: npm test
-      - name: Apply migration to disposable PostgreSQL
-        run: psql -v ON_ERROR_STOP=1 -f src/db/migrations/001_synthetic_roster.sql
-      - name: Verify relational constraints and registry operations
-        run: psql -v ON_ERROR_STOP=1 -f tests/integration/roster.sql
-      - name: Run actual competing commits and readback
-        run: npm run test:integration
       - name: Check existing canonical attendance validator
         run: node ../skills/fill-meal-attendance/scripts/test-validator.cjs
