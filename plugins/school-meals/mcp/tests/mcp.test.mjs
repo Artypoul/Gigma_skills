@@ -31,6 +31,8 @@ test('stdio MCP: initialize, list, schemas, trusted approval, scoped read, real 
     child.stdin.write(JSON.stringify(initialized)+'\n');
     const list=(await send(request(++seq,'tools/list',{}))).result.tools;
     assert.ok(list.some(t=>t.name==='commit_import'));assert.ok(!list.some(t=>t.name.includes('approve')));
+    assert.equal(value(await call('list_sources',{kind:'roster'})).rows[0].sourceVersionId,sourceVersionId);
+    assert.equal((await call('list_sources',{kind:'bad'})).error.code,-32602);
     assert.equal((await call('prepare_roster_import',{sourceVersionId,actor:'approver'})).error.code,-32602);
     assert.equal(value(await call('prepare_attendance_import',{sourceVersionId})).code,'SOURCE_KIND_MISMATCH');
     const p=value(await call('prepare_roster_import',{sourceVersionId}));
@@ -40,6 +42,7 @@ test('stdio MCP: initialize, list, schemas, trusted approval, scoped read, real 
     const receipt=value(await call('commit_import',args));
     assert.equal(receipt.status,'approved');assert.equal(receipt.entries,undefined);
     assert.deepEqual(value(await call('commit_import',args)),receipt);
+    assert.deepEqual(value(await call('verify_import',{importId:p.importId})),receipt);
     const versions=value(await call('list_rosters',{limit:1}));
     assert.equal(versions.rows[0].versionId,receipt.versionId);
     assert.deepEqual(value(await call('list_journals',{rosterId:receipt.versionId})).rows,[]);

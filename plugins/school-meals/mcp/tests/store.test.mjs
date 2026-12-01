@@ -251,3 +251,42 @@ test('an additional unresolved identity donor blocks otherwise complete reconcil
   assert.equal(v.report.comparison.difference,null);assert.equal(v.report.forecast.cells.length,0);
   assert.equal(op.journalPage(v.versionId).sourceIssues[0].code,'IDENTITY_DONOR_CONFLICT');
 });
+
+test('registration replay checks the original ACL rather than silently ignoring changed access',t=>{
+  const {reg,roster}=setup(t),p=roster();
+  const id=reg('roster',p,'same','1',['operator','reviewer']);
+  assert.equal(reg('roster',p,'same','1',['reviewer','operator']),id);
+  assert.throws(()=>reg('roster',p,'same','1',['operator','reviewer','reader']),/SOURCE_ACCESS_CONFLICT/);
+  assert.throws(()=>reg('roster',p,'same','1',['operator']),/SOURCE_ACCESS_CONFLICT/);
+});
+test('wrong-class identity uncertainty cannot be masked by a matched donor',t=>{
+  const {actor,reg,roster,stage}=setup(t),op=actor('operator'),r=op.commit(stage(reg('roster',roster()))),m=month(r);
+  m.observations.push({...m.observations[1],class:'7 B',raw:null,complete:false,identityConflict:true,originRef:'unidentified physical cell',ref:'identity-wrong-class'});
+  const v=op.commit(stage(reg('month',m)));
+  assert.equal(v.status,'partial');assert.equal(v.report.totals.attendanceConflicts,1);
+  assert.equal(op.journalPage(v.versionId).sourceIssues[0].code,'IDENTITY_DONOR_CONFLICT');
+});
+test('source discovery is scoped; staging is retry-safe; interrupted readback can resume by import ID',t=>{
+  const {db,actor,reg,roster,stage}=setup(t),op=actor('operator');
+  const source=reg('roster',roster(),'private','1',['operator','reviewer']);
+  const p=op.prepare(source);assert.deepEqual(op.prepare(source),p);
+  assert.equal(op.listSources('roster').rows[0].sourceVersionId,source);
+  assert.deepEqual(actor('reader').listSources().rows,[]);
+  assert.deepEqual(actor('operator','other').listSources().rows,[]);
+  assert.throws(()=>op.verifyImport(p.importId),/IMPORT_NOT_COMMITTED/);
+  const r=op.commit(stage(source)),m=month(r),ms=reg('month',m,'month','1',['operator','reviewer','reader']);
+  assert.deepEqual(actor('reader').listSources('month').rows,[]);
+  const req=stage(ms);
+  // Crash/failure between durable import and the first verified report.
+  db.exec("CREATE TRIGGER test_interrupt BEFORE INSERT ON journal_reports BEGIN SELECT RAISE(ABORT,'test'); END");
+  assert.throws(()=>op.commit(req),/COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY/);
+  assert.equal(op.runStatus(req.importId).status,'verification-pending');
+  assert.equal(op.prepare(ms).status,'verification-pending');
+  assert.equal(op.listSources('month').rows[0].status,'verification-pending');
+  db.exec('DROP TRIGGER test_interrupt');
+  assert.throws(()=>actor('reviewer').verifyImport(req.importId),/ACCESS_DENIED/);
+  const result=op.verifyImport(req.importId);
+  assert.equal(result.status,'reconciled');assert.equal(op.runStatus(req.importId).status,'committed');
+  assert.deepEqual(op.commit(req),result);
+  assert.equal(db.prepare('SELECT count(*) n FROM journals').get().n,1);
+});

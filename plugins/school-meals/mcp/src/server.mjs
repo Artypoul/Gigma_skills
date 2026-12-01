@@ -12,6 +12,11 @@ const integer=(min,max)=>({type:'integer',minimum:min,maximum:max});
 const object=(properties,required)=>({type:'object',properties,required,additionalProperties:false});
 const sourceSchema=object({sourceVersionId:str},['sourceVersionId']);
 const pageSchema=object({versionId:str,offset:integer(0,100000),limit:integer(1,100)},['versionId']);
+function importSummary(r){
+  if(r.entries){const {entries,...summary}=r;return summary;}
+  if(r.report){const {report,issues,...summary}=r;return {...summary,totals:report.totals,comparison:report.comparison,issueCount:issues.length};}
+  return r;
+}
 export function toolsFor(store,exports){
   const tool=(name,description,inputSchema,run,readOnlyHint)=>({name,description,inputSchema,annotations:{readOnlyHint,destructiveHint:false,openWorldHint:false},run});
   const list=[
@@ -19,12 +24,9 @@ export function toolsFor(store,exports){
     tool('prepare_attendance_import','Stage a pre-registered synthetic monthly attendance snapshot.',sourceSchema,a=>store.prepare(a.sourceVersionId,'month'),false),
     tool('resolve_issues','Stage a pre-registered corrected source with trusted identity/evidence decisions. Never guesses or writes a correction.',sourceSchema,a=>store.prepare(a.sourceVersionId),false),
     tool('prepare_meal_evidence','Stage a trusted replacement monthly source with meal evidence, control or corrections. Evidence must be registered by the host.',sourceSchema,a=>store.prepare(a.sourceVersionId,'month'),false),
-    tool('commit_import','Commit an exact staged import using approval issued by the separate trusted approver. Retry only with identical inputs.',object({importId:str,planHash:hash,approvalId:str,idempotencyKey:retry},['importId','planHash','approvalId','idempotencyKey']),a=>{
-      const r=store.commit(a);
-      if(r.entries){const {entries,...summary}=r;return summary;}
-      if(r.report){const {report,issues,...summary}=r;return {...summary,totals:report.totals,comparison:report.comparison,issueCount:issues.length};}
-      return r;
-    },false),
+    tool('commit_import','Commit an exact staged import using approval issued by the separate trusted approver. Retry only with identical inputs.',object({importId:str,planHash:hash,approvalId:str,idempotencyKey:retry},['importId','planHash','approvalId','idempotencyKey']),a=>importSummary(store.commit(a)),false),
+    tool('verify_import','Resume readback verification of an already committed import owned by this operator; never writes another version.',object({importId:str},['importId']),a=>importSummary(store.verifyImport(a.importId)),false),
+    tool('list_sources','Discover host-registered synthetic snapshots accessible to this session; no names or raw payloads.',object({kind:{type:'string',enum:['roster','month']},offset:integer(0,100000),limit:integer(1,100)},[]),a=>store.listSources(a.kind,a.offset,a.limit),true),
     tool('list_rosters','Find accessible approved/partial registry versions and their scope, without names.',object({offset:integer(0,100000),limit:integer(1,100)},[]),a=>store.listRosters(a.offset,a.limit),true),
     tool('list_journals','Find accessible journal revisions for a selected registry, without names.',object({rosterId:str,offset:integer(0,100000),limit:integer(1,100)},['rosterId']),a=>store.listJournals(a.rosterId,a.offset,a.limit),true),
     tool('get_roster','Read a paginated synthetic registry. Names are omitted.',pageSchema,a=>store.rosterPage(a.versionId,a.offset,a.limit),true),
@@ -44,11 +46,11 @@ function validate(schema,args){
   return Object.entries(args).every(([k,v])=>{
     if(!Object.hasOwn(schema.properties,k))return false;
     const s=schema.properties[k];
-    if(s.type==='string')return typeof v==='string'&&v.trim().length>0&&v.length<=(s.maxLength??512)&&(!s.pattern||new RegExp(s.pattern).test(v));
+    if(s.type==='string')return typeof v==='string'&&v.trim().length>0&&v.length<=(s.maxLength??512)&&(!s.pattern||new RegExp(s.pattern).test(v))&&(!s.enum||s.enum.includes(v));
     return Number.isSafeInteger(v)&&v>=s.minimum&&v<=s.maximum;
   });
 }
-const allowed=new Set(['ACCESS_DENIED','SOURCE_KIND_MISMATCH','INVALID_PAGE','INCOMPLETE_SOURCE_INVENTORY','INVALID_SCOPE','SOURCE_OUTSIDE_ACADEMIC_YEAR','EMPTY_ROSTER','INVALID_CALENDAR','INVALID_OBSERVATIONS','INVALID_EVIDENCE','INVALID_CONTROL','INVALID_FORECAST','INVALID_PERIOD','PERIOD_TOO_LONG','PERIOD_OUTSIDE_ROSTER','GRID_TOO_LARGE','MISSING_ATTENDANCE_RULE','INVALID_MONTH_SOURCE','PLAN_HASH_MISMATCH','APPROVAL_REQUIRED','STALE_PLAN','IDEMPOTENCY_CONFLICT','INVALID_COMMIT','COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY','UNKNOWN_ROW_KIND','INVALID_IDENTITY_MAPPING','IDENTITY_DECISION_CONFLICT','TARGET_FORBIDDEN','TARGET_LOCKED','PROVIDER_NOT_CONFIGURED','JOURNAL_NOT_VERIFIED','STALE_TARGET','INVALID_EXPORT_COMMIT','UNREPRESENTABLE_JOURNAL_DAY','MISSING_STUDENT_TOTAL_MAPPING','REPORT_MAPPING_REQUIRED','INVALID_MEMBERSHIP_DECISION','EXPORT_ROW_IDENTITY_MISMATCH','EXPORT_ROW_ANCHOR_REQUIRED','EXPORT_STABLE_ID_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_MISMATCH','EXPORT_ANCHOR_MISMATCH','EXPORT_EXISTING_DAILY_CONFLICT','EXPORT_EXISTING_TOTAL_UNVERIFIED','EXPORT_PLAN_UPGRADE_REQUIRED']);
+const allowed=new Set(['ACCESS_DENIED','SOURCE_KIND_MISMATCH','INVALID_PAGE','INCOMPLETE_SOURCE_INVENTORY','INVALID_SCOPE','SOURCE_OUTSIDE_ACADEMIC_YEAR','EMPTY_ROSTER','INVALID_CALENDAR','INVALID_OBSERVATIONS','INVALID_EVIDENCE','INVALID_CONTROL','INVALID_FORECAST','INVALID_PERIOD','PERIOD_TOO_LONG','PERIOD_OUTSIDE_ROSTER','GRID_TOO_LARGE','MISSING_ATTENDANCE_RULE','INVALID_MONTH_SOURCE','PLAN_HASH_MISMATCH','APPROVAL_REQUIRED','STALE_PLAN','IDEMPOTENCY_CONFLICT','INVALID_COMMIT','COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY','UNKNOWN_ROW_KIND','INVALID_IDENTITY_MAPPING','IDENTITY_DECISION_CONFLICT','TARGET_FORBIDDEN','TARGET_LOCKED','PROVIDER_NOT_CONFIGURED','JOURNAL_NOT_VERIFIED','STALE_TARGET','INVALID_EXPORT_COMMIT','UNREPRESENTABLE_JOURNAL_DAY','MISSING_STUDENT_TOTAL_MAPPING','REPORT_MAPPING_REQUIRED','INVALID_MEMBERSHIP_DECISION','EXPORT_ROW_IDENTITY_MISMATCH','EXPORT_ROW_ANCHOR_REQUIRED','EXPORT_STABLE_ID_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_MISMATCH','EXPORT_ANCHOR_MISMATCH','EXPORT_EXISTING_DAILY_CONFLICT','EXPORT_EXISTING_TOTAL_UNVERIFIED','EXPORT_PLAN_UPGRADE_REQUIRED','IMPORT_NOT_COMMITTED','SOURCE_ACCESS_CONFLICT']);
 const response=result=>({content:[{type:'text',text:JSON.stringify(result)}],isError:false});
 const error=code=>({content:[{type:'text',text:JSON.stringify({code})}],isError:true});
 export function createDispatcher(store,{exports}={}){
@@ -69,7 +71,7 @@ export function createDispatcher(store,{exports}={}){
       if(typeof msg.params?.protocolVersion!=='string')return rpcError(id,-32602,'Invalid params');
       const supported=['2025-11-25','2025-06-18','2025-03-26','2024-11-05'];
       phase='initializing';
-      return envelope(id,{protocolVersion:supported.includes(msg.params.protocolVersion)?msg.params.protocolVersion:supported[0],capabilities:{tools:{listChanged:false}},serverInfo:{name:'school-meals-synthetic',version:'0.1.0'},instructions:'Synthetic data only. Host registers sources and supplies approvals. No real file access or export.'});
+      return envelope(id,{protocolVersion:supported.includes(msg.params.protocolVersion)?msg.params.protocolVersion:supported[0],capabilities:{tools:{listChanged:false}},serverInfo:{name:'school-meals-synthetic',version:'0.1.0'},instructions:'Synthetic data only. Host registers sources and supplies approvals. Only pre-registered synthetic inputs and, if enabled, separately approved synthetic copies.'});
     }
     if(msg.method==='ping')return envelope(id,{});
     if(phase!=='ready')return rpcError(id,-32000,'Not initialized');

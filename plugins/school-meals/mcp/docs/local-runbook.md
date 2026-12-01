@@ -49,6 +49,7 @@ operator and approver host configs; actor/school are not MCP arguments.
 | init | actors [{actor,role}], year, start, end |
 | register-academic-year | year, start, end (separate approver; no overlap) |
 | register-roster | fileId, mappingVersion, mapping, scope {year,category,mealType,start,end}, actors |
+| register-roster-list | sourceKey, sourceRef, scope {year,category,mealType,start,end}, students [{name,class,optional rowKey, optional namespace + externalId}], actors; optional identityDecisions/membershipDecisions |
 | register-month | fileId, mappingVersion, mapping, scope {rosterId,start,end,calendar,attendanceDrivesMeal,attendanceRuleRef,optional control/facts/corrections/forecasts}, actors |
 | register-month-batch | files [{fileId,mappingVersion,mapping}], shared monthly scope, actors |
 | preview-import | importId |
@@ -108,7 +109,9 @@ live authorization and authorized copy E2E are not certified.
 
 ## Recovery
 
-Re-run an import with EXACT same request and key if readback was unverified.
+For a manually provided synthetic list, the trusted operator uses register-roster-list with the fields above. This captures a complete roster version, not an append to the last roster. The model calls list_sources(kind: roster), prepare_roster_import(sourceVersionId), then commit_import only after separate trusted approval. list_sources also discovers month captures. Repeating identical registration and ACL returns the same source ID; changing ACL on the same immutable revision is rejected. Repeated prepare with the same actor/base/hash reuses the staged import ID.
+   
+Re-run an import with EXACT same request and key if readback was unverified, or call verify_import(importId) as its original operator to resume verification of the committed version without creating a new one. get_run and prepare report verification-pending for a durable but unverified monthly journal.
 An export with effect_unknown must not be blindly retried or unlocked. Check
 the operation state, establish provider request settlement through the trusted
 operator channel, then have a separate approver run recover-export. If mixed

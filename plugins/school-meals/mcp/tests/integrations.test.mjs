@@ -107,3 +107,20 @@ test('unidentified homonym emits candidate conflicts, never assigns the same raw
   assert.equal(new Set(p.observations.map(o=>o.ref)).size,4);
   assert.equal(p.unmatchedSourceRows[0].code,'AMBIGUOUS_DONOR');
 });
+
+test('date-scoped name matching uses historical class and preserves the full workbook',()=>{
+  const workbook=book([['ФИО','2026-10-30','2026-11-02','2026-11-03'],['Synthetic A',8,2,null]]);
+  const cfg={sheets:[{sheetId:'7',blocks:[{header:1,first:2,last:2,className:'7 A',dateHeaders:[{column:2,date:'2026-10-30'},{column:3,date:'2026-11-02'},{column:4,date:'2026-11-03'}],complete:true,blankIsPresent:true,nIsAbsence:true}]}]};
+  const roster={versionId:'r',entries:[{name:'Synthetic A',class:'7 B',studentId:'a',memberships:[{start:'2026-09-01',end:'2026-11-02',class:'7 A'},{start:'2026-11-03',end:'2026-11-30',class:'7 B'}]}]};
+  const result=attendanceFromWorkbook(workbook,cfg,roster,{rosterId:'r',start:'2026-11-01',end:'2026-11-02'});
+  assert.deepEqual(result.observations.map(o=>[o.date,o.studentId,o.raw]),[['2026-11-02','a',2]]);
+  assert.equal(result.workbook.sheets[0].rows[1].cells[1].value,8);
+});
+test('known stable ID with missing donor class generates uncertainty instead of disappearing',()=>{
+  const workbook=book([['ФИО','Класс','ID','2026-11-02'],['Renamed Student',null,'a',8]]);
+  const cfg={sheets:[{sheetId:'7',blocks:[{header:1,first:2,last:2,classLabels:['Класс'],externalIdLabels:['ID'],externalIdNamespace:'test',dateHeaders:[{column:4,date:'2026-11-02'}],complete:true,blankIsPresent:true,nIsAbsence:true}]}]};
+  const roster={versionId:'r',entries:[{name:'Synthetic A',class:'7 A',studentId:'a',externalIds:[{namespace:'test',externalId:'a'}]}]};
+  const result=attendanceFromWorkbook(workbook,cfg,roster,{rosterId:'r'});
+  assert.equal(result.observations.length,1);assert.equal(result.observations[0].studentId,'a');
+  assert.equal(result.observations[0].identityConflict,true);assert.equal(result.observations[0].raw,null);
+});

@@ -69,7 +69,12 @@ export function registerSyntheticSource(db,{school,sourceKey,version,kind,payloa
   const id=randomUUID(),fingerprint=hash([kind,payload]);
   return transaction(db,()=>{
     const old=db.prepare('SELECT * FROM sources WHERE school_id=? AND source_key=? AND version=?').get(school,sourceKey,version);
-    if(old){check(old.fingerprint===fingerprint,'SOURCE_VERSION_CONFLICT');return old.id;}
+    if(old){
+      check(old.fingerprint===fingerprint,'SOURCE_VERSION_CONFLICT');
+      const granted=db.prepare('SELECT actor_id FROM source_access WHERE school_id=? AND source_id=? ORDER BY actor_id').all(school,old.id).map(a=>a.actor_id).sort();
+      check(isDeepStrictEqual(granted,[...actors].sort()),'SOURCE_ACCESS_CONFLICT');
+      return old.id;
+    }
     db.prepare('INSERT INTO sources VALUES(?,?,?,?,?,?,?)').run(school,id,sourceKey,version,kind,encoded,fingerprint);
     for(const actor of actors){
       check(db.prepare('SELECT 1 FROM roles WHERE school_id=? AND actor_id=?').get(school,actor),'ACCESS_DENIED');
@@ -178,9 +183,10 @@ export class SchoolMealsStore {
         row.cells.push({date,ref:'db/'+source.id+'/'+encodeURIComponent(e.row_key)+'/'+date,value:null});
         if(e.student_id&&m){
           const all=obs.get(key(e.student_id,date))??[],ds=all.filter(o=>norm(o.class)===m.normalized);
-          if(ds.length===1&&!ds[0].identityConflict){const o=ds[0];donor.days.push({date,ref:source.id+'/'+o.ref,raw:o.raw,complete:o.complete,blankIsPresent:o.blankIsPresent,nIsAbsence:o.nIsAbsence});}
+          if(ds.length===1&&!all.some(o=>o.identityConflict)){const o=ds[0];donor.days.push({date,ref:source.id+'/'+o.ref,raw:o.raw,complete:o.complete,blankIsPresent:o.blankIsPresent,nIsAbsence:o.nIsAbsence});}
           else if(ds.length||all.length){
-            const conflict=ds.length?ds:all,code=ds.some(o=>o.identityConflict)?'IDENTITY_DONOR_CONFLICT':ds.length>1?'DUPLICATE_DONOR':'WRONG_CLASS_DONOR';
+            const identityConflict=all.some(o=>o.identityConflict);
+            const conflict=identityConflict?all:ds.length?ds:all,code=identityConflict?'IDENTITY_DONOR_CONFLICT':ds.length>1?'DUPLICATE_DONOR':'WRONG_CLASS_DONOR';
             const refs=conflict.map(o=>source.id+'/'+o.ref);
             issues.push({rowKey:e.row_key,date,code});
             donor.days.push({date,ref:refs[0],raw:null,complete:false,blankIsPresent:false,nIsAbsence:false,sourceConflict:{code,refs}});
@@ -212,11 +218,17 @@ export class SchoolMealsStore {
     return transaction(this.#db,()=>{
       this.#role(['operator']);const source=this.#source(sourceId);check(expectedKind===undefined||expectedKind===source.kind,'SOURCE_KIND_MISMATCH');this.#linkedAccess(source);
       const prior=this.#one(source.kind==='roster'?'SELECT id FROM rosters WHERE school_id=? AND source_id=?':'SELECT id FROM journals WHERE school_id=? AND source_id=?',sourceId);
-      if(prior)return {status:'committed',kind:source.kind,versionId:prior.id};
+      if(prior){
+        const verified=source.kind==='roster'||!!this.#one('SELECT 1 FROM verified_journals WHERE school_id=? AND journal_id=?',prior.id);
+        const receipt=this.#one('SELECT import_id FROM receipts WHERE school_id=? AND result_id=? AND actor_id=?',prior.id,this.#actor);
+        return {status:verified?'committed':'verification-pending',kind:source.kind,versionId:prior.id,...(receipt?{importId:receipt.import_id}:{})};
+      }
       const data=source.kind==='roster'?this.#classify(source.data):this.#monthDocument(source);
       const base=source.kind==='roster'?this.#rosterBase(source.data):this.#monthBase(source.data);
-      const planHash=hash([source.fingerprint,base,data]),importId=randomUUID();
-      this.#run('INSERT INTO imports VALUES(?,?,?,?,?,?,?,?)',importId,this.#actor,sourceId,source.kind,base,json(data),planHash);
+      const planHash=hash([source.fingerprint,base,data]);
+      const existing=this.#one('SELECT id FROM imports WHERE school_id=? AND actor_id=? AND source_id=? AND base=? AND hash=? ORDER BY id LIMIT 1',this.#actor,sourceId,base,planHash);
+      const importId=existing?.id??randomUUID();
+      if(!existing)this.#run('INSERT INTO imports VALUES(?,?,?,?,?,?,?,?)',importId,this.#actor,sourceId,source.kind,base,json(data),planHash);
       const issues=source.kind==='roster'?data.filter(r=>r.issue).map(r=>r.issue):data.issues.map(i=>i.code);
       if(source.kind==='month')for(const row of auditMealJournal(data.doc,'plan').expected)for(const d of row.days)if(['U','C'].includes(d.attendance)||['U','C'].includes(d.meal))issues.push('UNRESOLVED_DAY');
       const counts=Object.fromEntries([...new Set(issues)].map(i=>[i,issues.filter(x=>x===i).length]));
@@ -314,7 +326,11 @@ export class SchoolMealsStore {
   readRosterForImport(id){
     this.#role(['operator']);
     const roster=this.readRoster(id);
-    return {...roster,entries:roster.entries.map(e=>({...e,externalIds:e.studentId?this.#all('SELECT namespace,external_id AS externalId FROM external_ids WHERE school_id=? AND student_id=? ORDER BY namespace,external_id',e.studentId):[]}))};
+    const scope=this.#one('SELECT year_id,start,end FROM rosters WHERE school_id=? AND id=?',id);
+    return {...roster,entries:roster.entries.map(e=>({...e,
+      externalIds:e.studentId?this.#all('SELECT namespace,external_id AS externalId FROM external_ids WHERE school_id=? AND student_id=? ORDER BY namespace,external_id',e.studentId):[],
+      memberships:e.studentId?this.#all('SELECT m.start,m.end,c.name AS class FROM memberships m JOIN classes c ON c.school_id=m.school_id AND c.id=m.class_id WHERE m.school_id=? AND m.student_id=? AND c.year_id=? AND m.start<=? AND m.end>=? ORDER BY m.start',e.studentId,scope.year_id,scope.end,scope.start):[]
+    }))};
   }
   #journal(id){
     const j=this.#one('SELECT j.*,p.roster_id FROM journals j JOIN periods p ON p.school_id=j.school_id AND p.id=j.period_id WHERE j.school_id=? AND j.id=?',id);
@@ -356,7 +372,39 @@ export class SchoolMealsStore {
     if(i.actor_id!==this.#actor)this.#role(['approver','reader']);
     const receipt=this.#one('SELECT result_id FROM receipts WHERE school_id=? AND import_id=?',id);
     const payload=parse(i.payload);
-    return {importId:id,kind:i.kind,status:receipt?'committed':'staged',versionId:receipt?.result_id??null,rows:i.kind==='roster'?payload.length:payload.rows};
+    const verified=receipt&&(i.kind==='roster'||!!this.#one('SELECT 1 FROM verified_journals WHERE school_id=? AND journal_id=?',receipt.result_id));
+    return {importId:id,kind:i.kind,status:receipt?(verified?'committed':'verification-pending'):'staged',versionId:receipt?.result_id??null,rows:i.kind==='roster'?payload.length:payload.rows};
+  }
+  verifyImport(id){
+    this.#role(['operator']);
+    const i=this.#import(id);check(i.actor_id===this.#actor,'ACCESS_DENIED');
+    this.#linkedAccess(this.#source(i.source_id));
+    const receipt=this.#one('SELECT result_id FROM receipts WHERE school_id=? AND import_id=? AND actor_id=?',id,this.#actor);
+    check(receipt,'IMPORT_NOT_COMMITTED');
+    try{return this.#finish({id:receipt.result_id,kind:i.kind,importId:id});}
+    catch{fail('COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY');}
+  }
+  listSources(kind,offset=0,limit=25){
+    this.#role(['operator','approver','reader']);
+    check(kind===undefined||['roster','month'].includes(kind),'SOURCE_KIND_MISMATCH');
+    check(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100,'INVALID_PAGE');
+    const rows=this.#all(`SELECT s.id AS sourceVersionId,s.kind,
+      json_extract(s.payload,'$.start') AS start,json_extract(s.payload,'$.end') AS end,
+      CASE WHEN s.kind='roster' THEN json_extract(s.payload,'$.year') ELSE linked.year_id END AS year,
+      CASE WHEN s.kind='roster' THEN json_extract(s.payload,'$.category') ELSE linked.category END AS category,
+      CASE WHEN s.kind='roster' THEN json_extract(s.payload,'$.mealType') ELSE linked.meal_type END AS mealType,
+      linked.id AS rosterId,coalesce(r.id,j.id) AS versionId,
+      CASE WHEN r.id IS NOT NULL OR v.journal_id IS NOT NULL THEN 'committed'
+           WHEN j.id IS NOT NULL THEN 'verification-pending' ELSE 'registered' END AS status
+      FROM sources s JOIN source_access a ON a.school_id=s.school_id AND a.source_id=s.id
+      LEFT JOIN rosters linked ON s.kind='month' AND linked.school_id=s.school_id AND linked.id=json_extract(s.payload,'$.rosterId')
+      LEFT JOIN rosters r ON r.school_id=s.school_id AND r.source_id=s.id
+      LEFT JOIN journals j ON j.school_id=s.school_id AND j.source_id=s.id
+      LEFT JOIN verified_journals v ON v.school_id=j.school_id AND v.journal_id=j.id
+      WHERE s.school_id=? AND a.actor_id=? AND (? IS NULL OR s.kind=?)
+        AND (s.kind='roster' OR EXISTS(SELECT 1 FROM source_access ra WHERE ra.school_id=linked.school_id AND ra.source_id=linked.source_id AND ra.actor_id=a.actor_id))
+      ORDER BY start DESC,end DESC,s.kind,s.id LIMIT ? OFFSET ?`,this.#actor,kind??null,kind??null,limit+1,offset);
+    return {rows:rows.slice(0,limit),nextOffset:rows.length>limit?offset+limit:null};
   }
   listRosters(offset=0,limit=25){
     this.#role(['operator','approver','reader']);

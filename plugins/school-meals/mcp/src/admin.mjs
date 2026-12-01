@@ -19,6 +19,23 @@ export async function executeAdmin(host,command,input){
   if(command==='register-academic-year'){
     requireRole('approver');return registerAcademicYear(db,{school,year:input.year,start:input.start,end:input.end});
   }
+  if(command==='register-roster-list'){
+    requireRole('operator');
+    const valid=x=>typeof x==='string'&&x.trim().length>0&&x.length<=512;
+    check(input&&valid(input.sourceKey)&&input.sourceKey.length<=480&&valid(input.sourceRef)&&input.scope&&['year','category','mealType','start','end'].every(k=>valid(input.scope[k])),'INVALID_ROSTER_LIST');
+    check(Array.isArray(input.students)&&input.students.length>0&&input.students.length<=10000,'INVALID_ROSTER_LIST');
+    const rows=input.students.map((s,i)=>{
+      check(s&&valid(s.name)&&valid(s.class)&&(s.rowKey===undefined||valid(s.rowKey))&&
+        ((s.externalId===undefined&&s.namespace===undefined)||(valid(s.externalId)&&valid(s.namespace))),'INVALID_ROSTER_LIST');
+      return {rowKey:s.rowKey??'row-'+(i+1),kind:'student',name:s.name,class:s.class,...(s.externalId!==undefined?{namespace:s.namespace,externalId:s.externalId}:{})};
+    });
+    const inventory=rows.map(r=>r.rowKey);check(new Set(inventory).size===inventory.length,'INVALID_ROSTER_LIST');
+    const {year,category,mealType,start,end}=input.scope;
+    const payload={year,category,mealType,start,end,inventory,rows,sourceRef:input.sourceRef,identityDecisions:input.identityDecisions??[],membershipDecisions:input.membershipDecisions??[]};
+    const version=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    const sourceVersionId=registerSyntheticSource(db,{school,sourceKey:'manual-roster:'+input.sourceKey,version,kind:'roster',payload,actors:input.actors});
+    return {sourceVersionId,kind:'roster',rows:rows.length};
+  }
   if(command==='register-roster'||command==='register-month'){
     requireRole('operator');check(reader,'XLSX_PROVIDER_NOT_CONFIGURED');
     check(typeof input.mappingVersion==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(input.mappingVersion),'INVALID_MAPPING_VERSION');

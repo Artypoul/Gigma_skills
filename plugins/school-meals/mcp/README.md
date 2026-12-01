@@ -33,9 +33,11 @@ host functions. Set SCHOOL_MEALS_SYNTHETIC=1, SCHOOL_MEALS_DB (absolute file
 path), SCHOOL_MEALS_SCHOOL and SCHOOL_MEALS_ACTOR in the host process. The
 principal is fixed for the session; no tool argument can override it. The
 server uses bounded newline JSON-RPC on stdio and supports initialize,
-notifications/initialized, tools/list, tools/call and ping. Eight typed tools
-cover registered roster/month sources, trusted evidence, scoped run state,
-paginated reads and idempotent commit. Approval is deliberately not a model
+notifications/initialized, tools/list, tools/call and ping. Typed tools
+cover source discovery, registered roster/month sources, trusted evidence,
+scoped run state, resumable readback, paginated reads and idempotent commit.
+The trusted local admin can also register a complete synthetic pupil list
+without XLSX; the agent still stages it and uses independent approval. Approval is deliberately not a model
 tool. The child-process acceptance test actually exchanges protocol messages
 with a real SQLite file; this does not prove installation in Claude/Codex.
 Remote transport, real provider credentials, file permissions, export and

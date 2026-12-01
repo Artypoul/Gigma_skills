@@ -96,6 +96,9 @@ export function attendanceFromWorkbook(workbook,config,roster,scope){
   const identities=config.identities??[];
   check(Array.isArray(identities)&&identities.every(x=>string(x.rowKey)&&string(x.studentId)&&string(x.ref))&&unique(identities,x=>x.rowKey),'INVALID_IDENTITY_MAPPING');
   const observations=[],unmatched=[];
+  const bounded=scope.start!==undefined||scope.end!==undefined;
+  check(!bounded||iso(scope.start)&&iso(scope.end)&&scope.start<=scope.end,'INVALID_PERIOD');
+  const classAt=(e,date)=>Array.isArray(e.memberships)?e.memberships.find(m=>m.start<=date&&m.end>=date)?.class:e.class;
   const donorRows=new Set(mapped.rows.filter(r=>r.kind==='student').map(r=>r.rowKey));
   check(identities.every(x=>donorRows.has(x.rowKey)&&roster.entries.some(e=>e.studentId===x.studentId)),'INVALID_IDENTITY_MAPPING');
   for(const r of mapped.rows){
@@ -104,19 +107,24 @@ export function attendanceFromWorkbook(workbook,config,roster,scope){
     const stable=r.externalId&&string(r.namespace)?roster.entries.filter(e=>e.studentId&&e.externalIds?.some(x=>x.namespace===r.namespace&&x.externalId===r.externalId)):[];
     check(stable.length<=1,'INVALID_IDENTITY_MAPPING');
     if(decision&&stable.length)check(stable[0].studentId===decision.studentId,'IDENTITY_DECISION_CONFLICT');
-    const candidates=decision?roster.entries.filter(e=>e.studentId===decision.studentId):r.externalId?stable:roster.entries.filter(e=>e.studentId&&normal(e.name)===normal(r.name)&&normal(e.class)===normal(r.class));
-    if(candidates.length!==1||!string(r.class)){
-      unmatched.push({rowKey:r.rowKey,code:candidates.length>1?'AMBIGUOUS_DONOR':'UNMATCHED_DONOR'});
-      // An unresolved donor that could be a recipient is not equivalent to
-      // an absent observation. Emit only candidate-conflict evidence; never
-      // assign its raw attendance value to any candidate.
-      const possible=candidates.length>1?candidates:roster.entries.filter(e=>e.studentId&&normal(e.name)===normal(r.name)&&string(r.name));
-      if(string(r.class))for(const e of possible)for(const d of r.days){
-        observations.push({...d,studentId:e.studentId,class:r.class,raw:null,complete:false,identityConflict:true,originRef:d.ref,ref:JSON.stringify(['identity-candidate',d.ref,e.studentId])});
+    const names=roster.entries.filter(e=>e.studentId&&string(r.name)&&normal(e.name)===normal(r.name));
+    let issue=null;
+    for(const d of r.days){
+      if(bounded&&(d.date<scope.start||d.date>scope.end))continue;
+      const candidates=decision?roster.entries.filter(e=>e.studentId===decision.studentId):r.externalId?stable:names.filter(e=>string(r.class)&&normal(classAt(e,d.date))===normal(r.class));
+      if(candidates.length===1&&string(r.class)){
+        observations.push({...d,studentId:candidates[0].studentId,class:r.class});continue;
       }
-      continue;
+      const code=candidates.length>1?'AMBIGUOUS_DONOR':'UNMATCHED_DONOR';
+      if(issue===null||code==='AMBIGUOUS_DONOR')issue=code;
+      // Preserve ambiguity on the actual date, even with no donor class or
+      // with a wrong-class candidate alongside another matched donor.
+      const possible=candidates.length?candidates:names;
+      for(const e of possible){
+        observations.push({...d,studentId:e.studentId,class:string(r.class)?r.class:classAt(e,d.date)??'unresolved-class',raw:null,complete:false,identityConflict:true,originRef:d.ref,ref:JSON.stringify(['identity-candidate',d.ref,e.studentId])});
+      }
     }
-    for(const d of r.days)observations.push({...d,studentId:candidates[0].studentId,class:r.class});
+    if(issue)unmatched.push({rowKey:r.rowKey,code:issue});
   }
   // Source rows not in the benefit roster are retained in the trusted raw
   // snapshot, not inserted as recipients. Missing observations stay unknown.
