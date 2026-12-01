@@ -148,3 +148,7 @@ Generic backend engineering skills for API work with real domain risk, not tied 
 ## Принцип для всех
 
 Не выдумывать возможности — сверять с reference/каноном; говорить с пользователем простым языком; при реальной поломке/спорной развилке — эскалировать (Gigma — письмом владельцу; «Твой ВПС» — в Telegram @artypoul).
+
+### Svelte review routing
+
+Visual layout/spacing/responsive/design QA: `svelte-design-review`; reactivity/SSR/data/security: `svelte-deep-review`. Combined requests: shared Design visual registry plus bounded Deep pass; H2D retains reference geometry gates. Upstream archives are inert. Canonical integration contract: `plugins/svelte-design-review/skills/svelte-design-review/references/orchestration.md`.

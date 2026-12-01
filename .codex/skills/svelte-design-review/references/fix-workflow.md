@@ -1,6 +1,6 @@
 # Fix workflow and severity
 
-S0 critical: primary workflow unusable, mandatory control clipped/unreachable, destructive mistaken affordance, systemic overflow preventing use. S1 high: major design/layout/accessibility defect in supported state, broken core navigation/form. S2 medium: localized visual hierarchy, spacing, alignment or component consistency with measurable effect. S3 low: polish or minor deviations. Design hypotheses and intentional patterns are not confirmed defects; assign confidence separately.
+Legacy S0–S3 examples are raw source observations; use [severity mapping](severity-mapping.md), [fix ownership](fix-ownership.md) and [gates](quality-gates.md).
 
 Group confirmed findings by owning cause (shell, token, shared component, variant, page CSS). Fix in dependency order. For each group: reproduce, read source and consumers, write regression when feasible, implement minimal semantic fix, run changed-component checks, repeat exact screenshot/DOM matrix, compare adjacent states. Keep large enough coherent groups, don't stop after first low-risk fix; if blocker affects one group, document and progress elsewhere. Don't rewrite unrelated APIs, auth, data, CI or user copy. 
 Use git branch/PR rules. Before commit inspect diff including unintended files, provenance and test output. If only GitHub connector, commit authorized changes and mark local verification not run; do not simulate success. Follow repo review-gate (poll/re-review when available, no pretending external review). 

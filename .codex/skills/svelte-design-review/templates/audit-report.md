@@ -40,3 +40,7 @@ Confirmed / candidate / intentional / blocked; intentional exceptions and user d
 - Regression checks:
 - Review status (independent vs self-check):
 - Gate decision and reasons:
+
+## Shared integration contract
+
+Session/registry ID, scope/effects, source observations, evidence IDs, causal owner, current revision, independent visual/technical/provenance/review gates: ../references/orchestration.md. A blocked check is not PASS.

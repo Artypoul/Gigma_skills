@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "impact": {
+    "catastrophic": "P0",
+    "substantial": "P1",
+    "bounded": "P2",
+    "minor": "P3",
+    "none": "NONE"
+  },
+  "weights": {
+    "layout": 20,
+    "spacing": 15,
+    "responsive": 15,
+    "typography": 10,
+    "alignment": 10,
+    "consistency": 10,
+    "hierarchy": 10,
+    "accessibility": 5,
+    "interaction": 5
+  },
+  "minimum_score": 90
+}

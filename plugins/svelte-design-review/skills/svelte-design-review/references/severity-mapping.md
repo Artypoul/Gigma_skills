@@ -1,0 +1,3 @@
+# Impact mapping
+
+Preserve source repository/ref, path/line, tool/version, rule ID, raw severity and score. P0 catastrophic security/data loss or primary flow entirely unusable; P1 substantial core correctness/availability/accessibility loss; P2 bounded material UX/layout defect; P3 minor actionable polish. Legacy S0–S3, UXUI 0–4, Impeccable /40 and /20, upstream ship verdict and technical P-level are raw inputs, never arithmetic inputs to Gigma score. UXUI 0 alone is not a defect. Document disagreements; intentional, rejected and contract gaps are not confirmed defects. Accepted exceptions retain owner/rationale/scope.
