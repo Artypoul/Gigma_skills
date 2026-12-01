@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, realpathSync, opendirSync } from 'node:fs';
 import { resolve, relative, isAbsolute, join, extname, sep } from 'node:path';
-import { XlsxReader, localPathIdentity } from './xlsx.mjs';
-import { profileWorkbook, proposedMapping } from './workbook-discovery.mjs';
+import { XlsxReader, localPathIdentity, digestLocalFile } from './xlsx.mjs';
+import { profileWorkbook, proposedMapping, proposedRosterMapping } from './workbook-discovery.mjs';
 import { requiredCoverage, coverageFor } from './source-selection.mjs';
 import { transaction } from '../db/sqlite.mjs';
 const check=(x,c)=>{if(!x)throw Error(c);};
@@ -43,7 +43,8 @@ export class FolderCatalog{
  #root(id){const r=this.#roots.get(id);check(r,'ACCESS_DENIED');return r;}
  list(offset,limit){this.#role();return page([...this.#roots.values()].map(({id,label,recursive})=>({rootId:id,label,recursive})),offset,limit);}
  #scan(root){
-   const entries=[],issues=[],started=Date.now();let complete=true,visited=0,bytes=0;
+   const entries=[],issues=[],started=Date.now();let complete=true,visited=0,bytes=0,manifestBytes=0;
+   const append=e=>{manifestBytes+=Buffer.byteLength(JSON.stringify(e));check(manifestBytes<=8*1024*1024,'SCAN_MANIFEST_TOO_LARGE');entries.push(e);};
    const bad=(code,path)=>{complete=false;issues.push({code,relativePath:path});};
    const walk=(dir,depth)=>{
      if(Date.now()-started>60000||visited>=512){bad('SCAN_LIMIT',relative(root.path,dir));return;}
@@ -61,29 +62,40 @@ export class FolderCatalog{
      for(const name of names){
        if(Date.now()-started>60000){bad('SCAN_TIME_LIMIT',relative(root.path,dir));break;}
        const path=join(dir,name),rel=relative(root.path,path);
-       if(name.startsWith('.')||name.startsWith('~$')){entries.push({relativePath:rel,status:'skipped',code:'SERVICE_FILE'});continue;}
+       if(name.startsWith('.')||name.startsWith('~$')){append({relativePath:rel,status:'skipped',code:'SERVICE_FILE'});continue;}
        let st;
        try{st=lstatSync(path);check(!st.isSymbolicLink(),'FOLDER_ALIAS_FORBIDDEN');}catch{bad('UNSAFE_OR_UNREADABLE_ENTRY',rel);continue;}
-       if(st.isDirectory()){if(root.recursive)walk(path,depth+1);else entries.push({relativePath:rel,status:'skipped',code:'NONRECURSIVE_DIRECTORY'});continue;}
+       if(st.isDirectory()){if(root.recursive)walk(path,depth+1);else append({relativePath:rel,status:'skipped',code:'NONRECURSIVE_DIRECTORY'});continue;}
        if(!st.isFile()||st.nlink!==1){bad('UNSAFE_OR_UNREADABLE_ENTRY',rel);continue;}
        const ext=extname(name).toLowerCase();
        if(ext!=='.xlsx'){
-         entries.push({relativePath:rel,status:['.xls','.xlsm','.xlsb'].includes(ext)?'unsupported':'skipped',code:['.xls','.xlsm','.xlsb'].includes(ext)?'UNSUPPORTED_EXCEL_FORMAT':'OTHER_FILE',size:st.size});continue;
+         const excel=['.xls','.xlsm','.xlsb'].includes(ext);let item={relativePath:rel,status:excel?'unsupported':'skipped',code:excel?'UNSUPPORTED_EXCEL_FORMAT':'OTHER_FILE',size:st.size};
+         if(excel){
+           bytes+=st.size;
+           if(st.size>16*1024*1024||bytes>64*1024*1024)bad('SCAN_BYTE_LIMIT',rel);
+           else try{safePath(root.path,path);item.version=digestLocalFile(path,this.#python);safePath(root.path,path);}catch{bad('UNREADABLE_EXCEL_DIGEST',rel);}
+         }
+         append(item);continue;
        }
        let entry={relativePath:rel,size:st.size,status:'blocked',code:'XLSX_READ_FAILED'};
        try{
          safePath(root.path,path);const pathHash=localPathIdentity(path);
          const binding=this.#db.prepare('SELECT * FROM xlsx_file_bindings WHERE path_hash=?').get(pathHash);
-         if(binding?.kind==='copy'){entries.push({...entry,status:'skipped',code:'REGISTERED_COPY'});continue;}
+         if(binding?.kind==='copy'){append({...entry,status:'skipped',code:'REGISTERED_COPY'});continue;}
          const fileId=binding?.file_id??'folder-'+pathHash;
          entry={...entry,pathHash,fileId};
          bytes+=st.size;
-         if(st.size>16*1024*1024||bytes>64*1024*1024){bad('SCAN_BYTE_LIMIT',rel);entries.push({...entry,code:'SCAN_BYTE_LIMIT'});continue;}
+         if(st.size>16*1024*1024||bytes>64*1024*1024){bad('SCAN_BYTE_LIMIT',rel);append({...entry,code:'SCAN_BYTE_LIMIT'});continue;}
          const reader=new XlsxReader({syntheticOnly:true,allowedFiles:[{id:fileId,path}],pythonExecutable:this.#python});
          const workbook=reader.read(fileId);safePath(root.path,path);
-         entry={...entry,version:workbook.version,profile:profileWorkbook(workbook),status:'profiled',code:null};
-       }catch{/* only stable redacted reason, no paths/values in model result */}
-       entries.push(entry);
+         const profile=profileWorkbook(workbook);check(Buffer.byteLength(JSON.stringify(profile))<=256*1024,'PROFILE_TOO_LARGE');
+         entry={...entry,version:workbook.version,profile,status:'profiled',code:null};
+       }catch{
+         // A parse error is reviewable only when the exact original bytes are
+         // bound to the exclusion. An unreadable digest makes the scan incomplete.
+         try{safePath(root.path,path);entry.version=digestLocalFile(path,this.#python);safePath(root.path,path);}catch{bad('UNREADABLE_EXCEL_DIGEST',rel);}
+       }
+       append(entry);
      }
    };
    walk(root.path,0);
@@ -148,6 +160,19 @@ export class FolderCatalog{
  }
  coveragePage(id,offset,limit){const {payload}=this.#getSelection(id);return {selectionId:id,counts:payload.coverage.counts,...page(payload.coverage.rows,offset,limit)};}
  // Local admin only: contains relative filenames, never exported as MCP output.
+ reviewScan(id){const {row,manifest}=this.#getScan(id);return {scanId:id,manifestHash:row.manifest_hash,manifest};}
+ prepareRosterRegistration(input){
+   this.#role(true);const {row,manifest,root}=this.#getScan(input.scanId);
+   check(input.manifestHash===row.manifest_hash,'PLAN_HASH_MISMATCH');check(manifest.complete,'SCAN_INCOMPLETE');check(valid(input.reviewRef),'TRUSTED_REVIEW_REQUIRED');
+   const e=manifest.entries.find(e=>e.fileId===input.fileId&&e.profile?.kind==='roster-candidate');check(e,'ROSTER_PROFILE_REQUIRED');
+   const fresh=()=>check(hash(this.#scan(root))===row.manifest_hash,'STALE_SELECTION');fresh();
+   const path=join(root.path,e.relativePath);safePath(root.path,path);
+   const workbook=new XlsxReader({syntheticOnly:true,allowedFiles:[{id:e.fileId,path}],pythonExecutable:this.#python}).read(e.fileId);
+   safePath(root.path,path);check(workbook.version===e.version,'STALE_SELECTION');fresh();
+   const mapping=input.mapping??proposedRosterMapping(e.profile,input.externalIdNamespace);
+   transaction(this.#db,()=>this.#binding(e));
+   return {reader:{read:id=>{check(id===e.fileId,'ACCESS_DENIED');return workbook;}},fileId:e.fileId,mapping,mappingVersion:hash(mapping),scope:{...input.scope,folderRosterSelection:{scanId:input.scanId,manifestHash:input.manifestHash,reviewRef:input.reviewRef}},actors:input.actors};
+ }
  review(id){const {payload,manifest}=this.#getSelection(id);return {selectionId:id,selectionHash:hash(payload),payload,manifest};}
  prepareRegistration(input){
    const {selectionRow,payload,manifest,root}=this.#getSelection(input.selectionId);
@@ -167,13 +192,17 @@ export class FolderCatalog{
    check(!coverage.counts.conflict,'SELECTION_CONFLICT');
    check(!coverage.counts.missing&&!coverage.counts.unassignedPupilDays||input.allowPartial===true,'SELECTION_INCOMPLETE');
    const selected=manifest.entries.filter(e=>ids.includes(e.fileId));
-   const captured=new Map(),files=[];
+   const captured=new Map(),files=[];let captureBytes=0;
+   const fileLegends=input.fileLegends??[];
+   check(Array.isArray(fileLegends)&&new Set(fileLegends.map(x=>x?.fileId)).size===fileLegends.length&&fileLegends.every(x=>x&&ids.includes(x.fileId)&&x.legend),'INVALID_SOURCE_LEGEND');
+   const legends=new Map(fileLegends.map(x=>[x.fileId,x.legend]));
    for(const e of selected){
      const path=join(root.path,e.relativePath);safePath(root.path,path);
      const reader=new XlsxReader({syntheticOnly:true,allowedFiles:[{id:e.fileId,path}],pythonExecutable:this.#python});
      const workbook=reader.read(e.fileId);safePath(root.path,path);
      check(workbook.version===e.version,'STALE_SELECTION');
-     const mapping=proposedMapping(e.profile,input.legend);
+     const mapping=proposedMapping(e.profile,legends.get(e.fileId)??input.legend);
+     captureBytes+=Buffer.byteLength(JSON.stringify(workbook));check(captureBytes<=8*1024*1024,'SOURCE_TOO_LARGE');
      captured.set(e.fileId,workbook);
      files.push({fileId:e.fileId,mappingVersion:hash(mapping),mapping});
    }

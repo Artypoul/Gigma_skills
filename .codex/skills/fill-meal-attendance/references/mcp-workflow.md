@@ -17,7 +17,8 @@
 - Вызови list_sources с kind=roster. Выбери точный sourceVersionId по
   согласованному периоду и охвату. При нескольких кандидатах не угадывай.
 - Вызови prepare_roster_import({sourceVersionId}). Покажи количество строк
-  и issues. Доверенный оператор/проверяющий получает preview-import.
+  и issues. get_import_issues даёт обезличенную постраничную диагностику.
+  Доверенный оператор/проверяющий получает preview-import.
   Отдельный проверяющий вызывает admin approve-import с importId, planHash.
 - Только после получения настоящего approvalId вызови commit_import с
   importId, planHash, approvalId и уникальным idempotencyKey.
@@ -28,9 +29,19 @@
 ## 2. Месячный учёт
 
 - Выбери утверждённую roster version через list_rosters, не создавай новый
-  список каждый месяц. Зарегистрировать один табель/пакет классных табелей
-  с семантическими mappings, календарём и легендой должен доверенный host
-  через admin register-month или register-month-batch.
+  список каждый месяц. Если подключены folder tools, используй разрешённый
+  rootId: list_local_folders → scan_local_folder → get_folder_scan →
+  select_attendance_files(scanId,rosterId,start,end) → get_file_selection и
+  get_selection_coverage. Не выбирай по именам файлов; показывай missing,
+  conflict, unsupported и неизвестные структуры. Покрытие класса/даты ещё
+  не доказывает посещаемость каждого ученика. Доверенный host делает
+  review-folder-selection и register-folder-selection с точным hash,
+  подтверждёнными легендами, исключениями, календарём и ACL. STALE_SELECTION
+  требует нового сканирования; незавершённый обход не допускается к записи.
+  Для нового реестра select_roster_file → trusted review-folder-scan →
+  register-folder-roster. Не пополняй реестр из доноров.
+  Ранее зарегистрированные табели и ручные admin register-month / register-month-batch
+  остаются поддержанным нижним уровнем.
 - list_sources(kind=month) → prepare_attendance_import → trusted preview
   → отдельная approve-import → commit_import. Сохрани ключ повтора.
   Версия journal принадлежит точному rosterId и периоду.

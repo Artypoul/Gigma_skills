@@ -368,7 +368,9 @@ def write_copy(path, request):
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) == 3 and sys.argv[1] == "write-copy":
+        if len(sys.argv) == 3 and sys.argv[1] == "digest":
+            print(hashlib.sha256(read_blob(sys.argv[2])).hexdigest())
+        elif len(sys.argv) == 3 and sys.argv[1] == "write-copy":
             raw = sys.stdin.buffer.read(MAX_FILE + 1)
             require(len(raw) <= MAX_FILE)
             write_copy(sys.argv[2], json.loads(raw.decode("utf-8")))

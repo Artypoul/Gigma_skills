@@ -288,3 +288,11 @@ remain supported; roster-candidate discovery does not auto-register a
 benefit list. No automatic exclusion by filename or automatic duplicate
 resolution. No real data, portable external-edit CAS, cancellation or native
 marketplace activation claim.
+
+For a new roster, use select_roster_file and trusted review-folder-scan
+{scanId}, then register-folder-roster {scanId,manifestHash,fileId,reviewRef,
+externalIdNamespace,scope,actors,optional mapping}; stage and independently
+approve using the original roster flow. For differing attendance legends,
+register-folder-selection optionally accepts fileLegends [{fileId,legend}].
+Unreadable or oversized Excel files make inventory incomplete; excluded
+readable unsupported/corrupt files are bound to their actual digest.

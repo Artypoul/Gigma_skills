@@ -25,6 +25,7 @@ export function profileWorkbook(workbook){
  const issues=[],sheets=[],kinds=new Set();
  const issue=(sheetId,row,code)=>{if(issues.length<256)issues.push({sheetId,row,code});else if(issues.length===256)issues.push({code:'PROFILE_ISSUE_LIMIT'});};
  for(const s of workbook.sheets){
+   if(typeof s.id!=='string'||!/^\d{1,10}$/.test(s.id)){issue(null,0,'INVALID_SHEET_ID');continue;}
    const headers=[],serviceRows=new Set(),blocks=[];
    for(const r of s.rows){
      const n=columns(r,labels.name);
@@ -35,6 +36,7 @@ export function profileWorkbook(workbook){
      const dateHeaders=r.cells.filter(literal).map(c=>({column:c.column,date:iso(c.value)})).filter(d=>d.date);
      if(new Set(dateHeaders.map(d=>d.date)).size!==dateHeaders.length){issue(s.id,r.index,'DUPLICATE_DATE_HEADER');continue;}
      if(!c.length&&!cls){issue(s.id,r.index,'CLASS_HEADER_MISSING');continue;}
+     if(headers.length>=256){issue(s.id,r.index,'PROFILE_HEADER_LIMIT');break;}
      headers.push({row:r.index,name:n[0],classCol:c[0]??null,className:cls,id:id[0]??null,dateHeaders});
      serviceRows.add(r.index);
      if(cls)serviceRows.add(r.index-1);
@@ -59,10 +61,10 @@ export function profileWorkbook(workbook){
      // Split only at explicitly recognized service rows; blank rows are
      // inventoried by the original mapper. Never suppress unknown nonblank rows.
      let first=pupils[0],last=first;
-     const add=()=>blocks.push({header:h.row,first,last,
+     const add=()=>{if(blocks.length>=512){issue(s.id,h.row,'PROFILE_BLOCK_LIMIT');return;}blocks.push({header:h.row,first,last,
        nameLabels:labels.name,...(h.classCol?{classLabels:labels.class}:{className:h.className}),
        ...(h.id?{externalIdLabels:labels.id}:{}),dateHeaders:h.dateHeaders,
-       classes:[...classes].sort(),kind:h.dateHeaders.length?'attendance':'roster-candidate'});
+       classes:[...classes].sort(),kind:h.dateHeaders.length?'attendance':'roster-candidate'});};
      for(const r of pupils.slice(1)){
        if([...serviceRows].some(v=>v>last&&v<r)){add();first=r;}
        last=r;
@@ -81,5 +83,13 @@ export function proposedMapping(profile,legend){
  return {sheets:profile.sheets.map(s=>({sheetId:s.sheetId,serviceRows:s.serviceRows,blocks:s.blocks.map(({classes,kind,...b})=>{
    if(b.externalIdLabels&&(typeof legend.externalIdNamespace!=='string'||!legend.externalIdNamespace.trim()||legend.externalIdNamespace.length>512))throw Error('MISSING_ID_NAMESPACE');
    return {...b,...(b.externalIdLabels?{externalIdNamespace:legend.externalIdNamespace}:{}),complete:legend.complete,blankIsPresent:legend.blankIsPresent,nIsAbsence:legend.nIsAbsence};
+ })}))};
+}
+
+export function proposedRosterMapping(profile,namespace){
+ if(profile.kind!=='roster-candidate')throw Error('ROSTER_PROFILE_REQUIRED');
+ return {sheets:profile.sheets.map(s=>({sheetId:s.sheetId,serviceRows:s.serviceRows,blocks:s.blocks.map(({classes,kind,dateHeaders,...b})=>{
+   if(b.externalIdLabels&&(typeof namespace!=='string'||!namespace.trim()||namespace.length>512))throw Error('MISSING_ID_NAMESPACE');
+   return {...b,...(b.externalIdLabels?{externalIdNamespace:namespace}:{})};
  })}))};
 }

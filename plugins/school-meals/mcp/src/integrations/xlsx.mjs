@@ -8,6 +8,13 @@ export function localPathIdentity(path){
   const canonical=realpathSync(path);
   return createHash('sha256').update(process.platform==='win32'?canonical.toLowerCase():canonical).digest('hex');
 }
+// Trusted local inventory uses the same bounded, race-checked read for
+// unsupported/corrupt Excel files, without attempting to parse them.
+export function digestLocalFile(path,python){
+  check(isAbsolute(path)&&isAbsolute(python),'INVALID_XLSX_REGISTRATION');
+  const r=spawnSync(python,[fileURLToPath(new URL('./xlsx_bridge.py',import.meta.url)),'digest',path],{encoding:'utf8',timeout:15000,maxBuffer:1024,windowsHide:true,shell:false});
+  const version=r.stdout?.trim();check(r.status===0&&!r.error&&/^[a-f0-9]{64}$/.test(version??''),'XLSX_READ_FAILED');return version;
+}
 const validId=id=>typeof id==='string'&&id.trim().length>0&&id.length<=512;
 const plainFile=path=>{const s=lstatSync(path);return s.isFile()&&!s.isSymbolicLink()&&s.nlink===1;};
 // Optional Python 3 standard-library bridge. The model never chooses a

@@ -45,11 +45,18 @@ export async function executeAdmin(host,command,input){
     // A quarter/semester workbook can legitimately be imported for several
     // different periods without pretending that its physical revision changed.
     const scopeKey=kind==='roster'?[kind,payload.year,payload.category,payload.mealType,payload.start,payload.end]:[kind,payload.rosterId,payload.start,payload.end];
-    const scopedVersion=createHash('sha256').update(JSON.stringify([workbook.version,input.mappingVersion,scopeKey])).digest('hex');
+    const scopedVersion=createHash('sha256').update(JSON.stringify([workbook.version,input.mappingVersion,scopeKey,...(input.scope.folderRosterSelection?[input.scope.folderRosterSelection]:[])])).digest('hex');
     const sourceVersionId=registerSyntheticSource(db,{school,sourceKey:input.fileId,version:scopedVersion,kind,payload,actors:input.actors});
     // Source ID deny-list persists even if subsequent host configuration changes.
     forbidExportTarget(db,{school,provider:'xlsx',fileId:input.fileId});
     return {sourceVersionId,kind};
+  }
+  if(command==='review-folder-scan'){
+    requireRole('operator');check(host.folders,'FOLDER_PROVIDER_NOT_CONFIGURED');return host.folders.reviewScan(input.scanId);
+  }
+  if(command==='register-folder-roster'){
+    requireRole('operator');check(host.folders,'FOLDER_PROVIDER_NOT_CONFIGURED');const draft=host.folders.prepareRosterRegistration(input);
+    const {reader,...args}=draft;return executeAdmin({...host,reader},'register-roster',args);
   }
   if(command==='review-folder-selection'){
     requireRole('operator');check(host.folders,'FOLDER_PROVIDER_NOT_CONFIGURED');return host.folders.review(input.selectionId);

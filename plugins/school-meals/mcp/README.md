@@ -149,3 +149,8 @@ A trusted admin reviews and registers the exact selection before the existing
 prepare/approve/commit flow. Source folders must not contain output copies,
 database or backups. Scans are bounded and synchronous in this iteration.
 See the runbook for the synthetic-only contract and remaining limitations.
+
+Trusted register-folder-roster registers a reviewed roster-candidate directly
+from an immutable scan, without adding a per-file host registration. The
+folder batch accepts explicitly reviewed per-file legends as needed. Corrupt
+and unsupported Excel exclusions are tied to the exact bounded file digest.

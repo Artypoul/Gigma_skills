@@ -19,10 +19,12 @@ export function requiredCoverage(roster,start,end){
 }
 export function coverageFor(entries,requirements,onlyIds){
  const relevant=entries.filter(e=>e.status==='profiled'&&e.profile.kind==='attendance'&&(!onlyIds||onlyIds.has(e.fileId)));
- const candidates=new Map();
+ const candidates=new Map(),needed=new Set(requirements.required.map(r=>key(classKey(r.className),r.date)));let associations=0;
  for(const e of relevant){
    for(const s of e.profile.sheets)for(const b of s.blocks)for(const cls of b.classes)for(const {date} of b.dateHeaders){
-     const k=key(classKey(cls),date);let ids=candidates.get(k);if(!ids){ids=new Set();candidates.set(k,ids);}ids.add(e.fileId);
+     const k=key(classKey(cls),date);if(!needed.has(k))continue;
+     let ids=candidates.get(k);if(!ids){ids=new Set();candidates.set(k,ids);}
+     if(!ids.has(e.fileId)){check(++associations<=100000,'SELECTION_TOO_LARGE');ids.add(e.fileId);}
    }
  }
  const rows=requirements.required.map(r=>{

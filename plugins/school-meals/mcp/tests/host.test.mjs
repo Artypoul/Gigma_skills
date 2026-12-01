@@ -91,3 +91,20 @@ test('v4 legacy donor binding requires original configuration before copy operat
     assert.throws(()=>reopened.db.exec('DELETE FROM xlsx_file_bindings'),/IMMUTABLE_HISTORY/);
   }finally{reopened.db.close();}
 });
+
+test('schema 5 to 6 is additive; prior bindings and school records survive',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'school-v5-')),database=join(dir,'school.sqlite');
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const config={syntheticOnly:true,database,school:'s',actor:'a'};
+  let host=createSyntheticHost(config);
+  await executeAdmin(host,'init',{actors:[{actor:'a',role:'operator'}],year:'year',start:'2026-09-01',end:'2027-06-30'});
+  host.db.prepare("INSERT INTO xlsx_file_bindings VALUES(?,?,'source')").run('old','a'.repeat(64));
+  host.db.exec('DROP TABLE folder_selections; DROP TABLE folder_scans; PRAGMA user_version=5;');host.db.close();
+  host=createSyntheticHost(config);
+  try{
+    assert.equal(host.db.prepare('PRAGMA user_version').get().user_version,6);
+    assert.equal(host.db.prepare('SELECT file_id FROM xlsx_file_bindings').get().file_id,'old');
+    assert.equal(host.db.prepare('SELECT id FROM schools').get().id,'s');
+    assert.equal(host.db.prepare('SELECT count(*) n FROM folder_scans').get().n,0);
+  }finally{host.db.close();}
+});
