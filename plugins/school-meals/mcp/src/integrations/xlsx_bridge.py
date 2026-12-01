@@ -9,6 +9,8 @@ import math
 import posixpath
 import re
 import sys
+import os
+import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -162,10 +164,105 @@ def read_book(path):
         return {"provider": "xlsx", "version": hashlib.sha256(blob).hexdigest(),
                 "sheets": sheets, "parts": sorted(names)}
 
+def write_copy(path, request):
+    """Write a narrow simple-worksheet subset to an explicitly registered copy.
+    No formula replacement or recalculation. Keep every other ZIP part byte-for-byte.
+    Reject protection, merged target cells, drawings/tables and unknown worksheet
+    extension markup rather than silently damage unsupported templates.
+    """
+    snapshot = read_book(path)
+    require(snapshot["version"] == request["expectedVersion"])
+    with open(path, "rb") as f:
+        blob = f.read(MAX_FILE + 1)
+    require(hashlib.sha256(blob).hexdigest() == snapshot["version"])
+    changes = request["changes"]
+    require(isinstance(changes, list) and 0 < len(changes) <= 10000)
+    sheets = {s["id"]: s for s in snapshot["sheets"]}
+    by_part = {}
+    seen = set()
+    for change in changes:
+        s = sheets.get(change["sheetId"])
+        r, c, value = change["row"], change["column"], change["value"]
+        require(s is not None and type(r) is int and type(c) is int
+                and 1 <= r <= s["rowCount"] and 1 <= c <= s["columnCount"])
+        k = (s["id"], r, c)
+        require(k not in seen and s["rows"][r-1]["cells"][c-1]["formula"] is None)
+        seen.add(k)
+        require(value is None or type(value) is str and len(value) <= 40000
+                or type(value) in (int, float) and math.isfinite(value))
+        by_part.setdefault(s["part"], []).append(change)
+    ET.register_namespace("", NS)
+    ET.register_namespace("r", REL)
+    with zipfile.ZipFile(io.BytesIO(blob)) as zin:
+        modified = {}
+        for part, edits in by_part.items():
+            root = xml(zin, part)
+            require(not any(root.find(tag(n)) is not None for n in (
+                "sheetProtection", "drawing", "legacyDrawing", "tableParts",
+                "pivotTableParts", "extLst", "mergeCells")))
+            # This writer supports only basic main-namespace worksheet markup.
+            require(all(n.tag.startswith("{" + NS + "}") and
+                        all(not a.startswith("{") or a.startswith("{" + REL + "}") or
+                            a.startswith("{http://www.w3.org/XML/1998/namespace}")
+                            for a in n.attrib) for n in root.iter()))
+            data = root.find(tag("sheetData"))
+            require(data is not None)
+            for e in edits:
+                r, c, v = e["row"], e["column"], e["value"]
+                rn = next((x for x in data.findall(tag("row")) if int(x.get("r")) == r), None)
+                if rn is None:
+                    rn = ET.Element(tag("row"), {"r": str(r)})
+                    idx = next((i for i, x in enumerate(data) if int(x.get("r")) > r), len(data))
+                    data.insert(idx, rn)
+                cn = next((x for x in rn.findall(tag("c")) if address(x.get("r")) == (r, c)), None)
+                if cn is None:
+                    n, letters = c, ""
+                    while n:
+                        n, rem = divmod(n-1, 26)
+                        letters = chr(65+rem) + letters
+                    cn = ET.Element(tag("c"), {"r": letters + str(r)})
+                    idx = next((i for i,x in enumerate(rn) if address(x.get("r"))[1] > c), len(rn))
+                    rn.insert(idx, cn)
+                require(cn.find(tag("f")) is None)
+                require(all(x.tag in (tag("v"), tag("is")) for x in cn))
+                for x in list(cn):
+                    cn.remove(x)
+                cn.attrib.pop("t", None)
+                if type(v) is str:
+                    cn.set("t", "inlineStr")
+                    tn = ET.SubElement(ET.SubElement(cn, tag("is")), tag("t"))
+                    tn.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+                    tn.text = v
+                elif v is not None:
+                    cn.set("t", "n")
+                    ET.SubElement(cn, tag("v")).text = str(v)
+            modified[part] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        fd, temp = tempfile.mkstemp(prefix=".school-meals-", suffix=".xlsx", dir=os.path.dirname(path))
+        os.close(fd)
+        try:
+            with zipfile.ZipFile(temp, "w") as zout:
+                for info in zin.infolist():
+                    zout.writestr(info, modified.get(info.filename, zin.read(info.filename)))
+            read_book(temp)
+            with open(path, "rb") as f:
+                require(hashlib.sha256(f.read(MAX_FILE+1)).hexdigest() == snapshot["version"])
+            with open(temp, "rb") as f:
+                os.fsync(f.fileno())
+            os.replace(temp, path)
+        finally:
+            if os.path.exists(temp):
+                os.unlink(temp)
+
 if __name__ == "__main__":
     try:
-        require(len(sys.argv) == 2)
-        print(json.dumps(read_book(sys.argv[1]), ensure_ascii=True, separators=(",", ":"), allow_nan=False))
+        if len(sys.argv) == 3 and sys.argv[1] == "write-copy":
+            raw = sys.stdin.buffer.read(MAX_FILE + 1)
+            require(len(raw) <= MAX_FILE)
+            write_copy(sys.argv[2], json.loads(raw.decode("utf-8")))
+            print("{}")
+        else:
+            require(len(sys.argv) == 2)
+            print(json.dumps(read_book(sys.argv[1]), ensure_ascii=True, separators=(",", ":"), allow_nan=False))
     except Exception:
         print("XLSX_READ_FAILED", file=sys.stderr)
         sys.exit(1)

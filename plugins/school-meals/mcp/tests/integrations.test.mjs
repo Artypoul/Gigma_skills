@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, realpathSync } from 'node:fs';
+import { mkdtempSync, rmSync, realpathSync, copyFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { GoogleSheetsReader } from '../src/integrations/google-sheets.mjs';
-import { XlsxReader } from '../src/integrations/xlsx.mjs';
+import { GoogleSheetsCopyProvider } from '../src/exports/google-copy.mjs';
+import { XlsxReader, XlsxCopyProvider } from '../src/integrations/xlsx.mjs';
 import { rosterFromWorkbook, attendanceFromWorkbook } from '../src/integrations/workbook.mjs';
 function book(rows){
   const width=rows[0].length;
@@ -64,4 +65,20 @@ test('XLSX actual ZIP/XML read: shared strings, formulas, hidden rows, explicit 
   const w=reader.read('test');assert.equal(w.sheets[0].rows[0].cells[0].value,'Synthetic');
   assert.equal(w.sheets[0].rows[0].cells[1].formula,'=1+1');assert.equal(w.sheets[0].rows[1].hidden,true);
   assert.equal(w.sheets[0].rows[2].cells[2].value,null);assert.equal(w.sheets[0].rows[1].cells[2].value,8);
+  const copy=join(dir,'copy.xlsx'),original=readFileSync(path);copyFileSync(path,copy);
+  const writer=new XlsxCopyProvider({syntheticOnly:true,allowedCopies:[{id:'copy',path:copy}],forbiddenPaths:[path],pythonExecutable:realpathSync(python)});
+  const before=writer.read('copy');writer.writeCells('copy',[{sheetId:'1',row:3,column:3,value:7}],before.version);
+  const after=writer.read('copy');assert.equal(after.sheets[0].rows[2].cells[2].value,7);assert.equal(after.sheets[0].rows[0].cells[1].formula,'=1+1');assert.deepEqual(readFileSync(path),original);
+  assert.throws(()=>writer.writeCells('copy',[{sheetId:'1',row:1,column:2,value:4}],after.version),/XLSX_WRITE_FAILED/);
+});
+
+test('Google copy write uses only userEnteredValue field mask and literal strings',async()=>{
+  let request;
+  const snapshot={fileId:'copy',version:'1',sheets:[{id:'7',rowCount:1,columnCount:1,rows:[{cells:[{formula:null}]}]}]};
+  const writer=new GoogleSheetsCopyProvider({syntheticOnly:true,allowedCopies:['copy','original'],forbiddenIds:['original'],reader:{read:async()=>snapshot},getWriteToken:async()=>'synthetic',fetchImpl:async(url,opts)=>{request={url,opts};return new Response('{}');}});
+  await assert.rejects(writer.writeCells('original',[],'1'),/TARGET_FORBIDDEN/);
+  await writer.writeCells('copy',[{sheetId:'7',row:1,column:1,value:'=do not execute'}],'1');
+  const edit=JSON.parse(request.opts.body).requests[0].updateCells;
+  assert.equal(edit.fields,'userEnteredValue');assert.deepEqual(edit.rows[0].values[0].userEnteredValue,{stringValue:'=do not execute'});
+  await assert.rejects(writer.writeCells('copy',[],'wrong'),/STALE_TARGET/);
 });

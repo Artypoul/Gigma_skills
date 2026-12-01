@@ -62,3 +62,22 @@ A host-reviewed identity mapping is retained with the immutable source; exact
 stable identity and class constraints are rechecked on commit. This is a narrow
 supported adapter contract, not unrestricted Excel/Google import or permission
 to handle real pupil data. Source bytes/structures must remain local and synthetic.
+
+## Export to a registered synthetic copy
+
+The host may inject ExportService into the local MCP dispatcher; export tools are
+not advertised by the default stdio entrypoint. A separate target allowlist,
+forbidden-source IDs, explicit template cell mapping, verified journal, exact
+snapshot hash and independent approval are required. The durable SQLite lock
+is acquired before the provider preflight, and an effect-unknown intent is
+committed before external dispatch. A lost response retains the lock; no blind
+retry is performed. A separate trusted approver must confirm that the previous
+provider request settled before readback recovery. Unrelated cells, formulas,
+structure, actual totals and the stored report are verified after write.
+Google batchUpdate writes only userEnteredValue; the real write credential must
+be scoped to copies. The optional XLSX writer patches only a narrow basic
+worksheet subset on a registered copy using an atomic same-directory replace;
+protected, merged, drawing/table or extension-bearing edited sheets are rejected.
+No formula is replaced or evaluated. Real Google writes, human-edit races,
+crash-proof external settlement, full official templates, and production
+privacy/authorization are not certified by these synthetic tests.

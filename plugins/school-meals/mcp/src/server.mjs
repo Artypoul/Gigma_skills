@@ -11,9 +11,9 @@ const integer=(min,max)=>({type:'integer',minimum:min,maximum:max});
 const object=(properties,required)=>({type:'object',properties,required,additionalProperties:false});
 const sourceSchema=object({sourceVersionId:str},['sourceVersionId']);
 const pageSchema=object({versionId:str,offset:integer(0,100000),limit:integer(1,100)},['versionId']);
-export function toolsFor(store){
+export function toolsFor(store,exports){
   const tool=(name,description,inputSchema,run,readOnlyHint)=>({name,description,inputSchema,annotations:{readOnlyHint,destructiveHint:false,openWorldHint:false},run});
-  return [
+  const list=[
     tool('prepare_roster_import','Stage a pre-registered synthetic roster; no approved roster is changed.',sourceSchema,a=>store.prepare(a.sourceVersionId,'roster'),false),
     tool('prepare_attendance_import','Stage a pre-registered synthetic monthly attendance snapshot.',sourceSchema,a=>store.prepare(a.sourceVersionId,'month'),false),
     tool('prepare_meal_evidence','Stage a trusted replacement monthly source with meal evidence, control or corrections. Evidence must be registered by the host.',sourceSchema,a=>store.prepare(a.sourceVersionId,'month'),false),
@@ -27,6 +27,12 @@ export function toolsFor(store){
     tool('get_month_journal','Read verified monthly totals and a paginated grid; no names.',pageSchema,a=>store.journalPage(a.versionId,a.offset,a.limit),true),
     tool('get_run','Get the state of a scoped import.',object({importId:str},['importId']),a=>store.runStatus(a.importId),true)
   ];
+  if(exports){
+    list.push(tool('prepare_export','Prepare an approved-copy export from a verified journal.',object({journalId:str,targetId:str},['journalId','targetId']),a=>exports.prepare(a.journalId,a.targetId),false));
+    list.push(tool('apply_export','Apply exact approved export; unknown effects remain locked.',object({planId:str,planHash:hash,approvalId:str,idempotencyKey:retry},['planId','planHash','approvalId','idempotencyKey']),a=>exports.apply(a),false));
+    list.push(tool('get_export_run','Read scoped export operation state.',object({operationId:str},['operationId']),a=>exports.status(a.operationId),true));
+  }
+  return list;
 }
 function validate(schema,args){
   if(!args||typeof args!=='object'||Array.isArray(args))return false;
@@ -38,12 +44,12 @@ function validate(schema,args){
     return Number.isSafeInteger(v)&&v>=s.minimum&&v<=s.maximum;
   });
 }
-const allowed=new Set(['ACCESS_DENIED','SOURCE_KIND_MISMATCH','INVALID_PAGE','INCOMPLETE_SOURCE_INVENTORY','INVALID_SCOPE','SOURCE_OUTSIDE_ACADEMIC_YEAR','EMPTY_ROSTER','INVALID_CALENDAR','INVALID_OBSERVATIONS','INVALID_EVIDENCE','INVALID_CONTROL','INVALID_FORECAST','INVALID_PERIOD','PERIOD_TOO_LONG','PERIOD_OUTSIDE_ROSTER','GRID_TOO_LARGE','MISSING_ATTENDANCE_RULE','INVALID_MONTH_SOURCE','PLAN_HASH_MISMATCH','APPROVAL_REQUIRED','STALE_PLAN','IDEMPOTENCY_CONFLICT','INVALID_COMMIT','COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY','UNKNOWN_ROW_KIND']);
+const allowed=new Set(['ACCESS_DENIED','SOURCE_KIND_MISMATCH','INVALID_PAGE','INCOMPLETE_SOURCE_INVENTORY','INVALID_SCOPE','SOURCE_OUTSIDE_ACADEMIC_YEAR','EMPTY_ROSTER','INVALID_CALENDAR','INVALID_OBSERVATIONS','INVALID_EVIDENCE','INVALID_CONTROL','INVALID_FORECAST','INVALID_PERIOD','PERIOD_TOO_LONG','PERIOD_OUTSIDE_ROSTER','GRID_TOO_LARGE','MISSING_ATTENDANCE_RULE','INVALID_MONTH_SOURCE','PLAN_HASH_MISMATCH','APPROVAL_REQUIRED','STALE_PLAN','IDEMPOTENCY_CONFLICT','INVALID_COMMIT','COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY','UNKNOWN_ROW_KIND','INVALID_IDENTITY_MAPPING','IDENTITY_DECISION_CONFLICT','TARGET_FORBIDDEN','TARGET_LOCKED','PROVIDER_NOT_CONFIGURED','JOURNAL_NOT_VERIFIED','STALE_TARGET','INVALID_EXPORT_COMMIT','UNREPRESENTABLE_JOURNAL_DAY','MISSING_STUDENT_TOTAL_MAPPING','REPORT_MAPPING_REQUIRED']);
 const response=result=>({content:[{type:'text',text:JSON.stringify(result)}],isError:false});
 const error=code=>({content:[{type:'text',text:JSON.stringify({code})}],isError:true});
-export function createDispatcher(store){
+export function createDispatcher(store,{exports}={}){
   let phase='new';
-  const tools=toolsFor(store),byName=new Map(tools.map(t=>[t.name,t]));
+  const tools=toolsFor(store,exports),byName=new Map(tools.map(t=>[t.name,t]));
   const envelope=(id,value,isError=false)=>({jsonrpc:'2.0',id,[isError?'error':'result']:value});
   const rpcError=(id,code,message)=>envelope(id,{code,message},true);
   return msg=>{
@@ -67,7 +73,7 @@ export function createDispatcher(store){
     if(msg.method!=='tools/call')return rpcError(id,-32601,'Method not found');
     const t=byName.get(msg.params?.name),args=msg.params?.arguments??{};
     if(!t||!validate(t.inputSchema,args))return rpcError(id,-32602,'Invalid tool or arguments');
-    try{return envelope(id,response(t.run(args)));}
+    try{const result=t.run(args);return result&&typeof result.then==='function'?result.then(v=>envelope(id,response(v)),e=>envelope(id,error(allowed.has(e?.message)?e.message:'OPERATION_FAILED'))):envelope(id,response(result));}
     catch(e){return envelope(id,error(allowed.has(e?.message)?e.message:'OPERATION_FAILED'));}
   };
 }
@@ -89,7 +95,7 @@ async function main(){
     for await(const line of input){
       if(overLimit||Buffer.byteLength(line)>65536)break;
       let result;
-      try{result=dispatch(JSON.parse(line));}
+      try{result=await dispatch(JSON.parse(line));}
       catch{result={jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}};}
       if(result!==null){
         const encoded=JSON.stringify(result)+'\n';

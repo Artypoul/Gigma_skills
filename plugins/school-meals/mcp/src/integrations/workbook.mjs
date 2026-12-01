@@ -57,9 +57,10 @@ function mapRows(workbook,config,kind){
         check(['complete','blankIsPresent','nIsAbsence'].every(k=>typeof b[k]==='boolean'),'MISSING_SOURCE_LEGEND');
       }
       for(let n=b.first;n<=b.last;n++){
-        check(!blockRows.has(n),'OVERLAPPING_BLOCKS');blockRows.set(n,{b,fields,dates});
+        check(!blockRows.has(n)&&!service.has(n),'OVERLAPPING_BLOCKS');blockRows.set(n,{b,fields,dates});
       }
     }
+    check([...service].every(n=>!blockRows.has(n)),'OVERLAPPING_BLOCKS');
     for(const r of sheet.rows){
       const k=rowKey(sheet,r);inventory.push(k);
       const mapped=blockRows.get(r.index),has=r.cells.some(nonblank);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ExportService, registerSyntheticCopy, forbidExportTarget } from '../src/exports/service.mjs';
 import { openDatabase } from '../src/db/sqlite.mjs';
 import { SchoolMealsStore, provisionSchool, registerSyntheticSource } from '../src/store.mjs';
 function setup(t){
@@ -89,4 +90,51 @@ test('trusted roster identity decision reuses student without inventing a stable
   const next=op.commit(stage(reg('roster',p,'roster','2')));
   assert.equal(next.status,'approved');assert.deepEqual(next.entries.map(e=>e.studentId),r.entries.map(e=>e.studentId));
   assert.equal(db.prepare('SELECT count(*) n FROM students').get().n,2);
+});
+
+function exportFixture(t){
+  const {db,actor,reg,roster,stage}=setup(t),op=actor('operator'),r=op.commit(stage(reg('roster',roster()))),m=month(r);
+  const j=op.commit(stage(reg('month',m,'month')));
+  let version=1,writeCount=0,mode='ok';
+  const columns=8;
+  const book={provider:'synthetic',fileId:'copy',version:'1',sheets:[{id:'sheet',title:'Copy',rowCount:4,columnCount:columns,rows:Array.from({length:4},(_,i)=>({index:i+1,hidden:false,cells:Array.from({length:columns},(_,c)=>({column:c+1,value:null,formula:null,type:'blank',style:'keep'}))}))}]};
+  const template=[];
+  for(const [i,s] of r.entries.entries()){
+    for(const [d,date] of m.calendar.filter(x=>x.rowKey===s.rowKey).map(x=>x.date).entries())template.push({kind:'daily',sheetId:'sheet',row:i+1,column:d+1,rowKey:s.rowKey,date});
+    template.push({kind:'student',sheetId:'sheet',row:i+1,column:4,rowKey:s.rowKey,metric:'absences'},{kind:'student',sheetId:'sheet',row:i+1,column:5,rowKey:s.rowKey,metric:'visits'});
+  }
+  template.push({kind:'report',sheetId:'sheet',row:4,column:1});
+  const provider={async read(){return structuredClone(book);},async writeCells(id,changes,expectedVersion){
+    assert.equal(id,'copy');assert.equal(expectedVersion,book.version);writeCount++;
+    for(const e of changes){const c=book.sheets[0].rows[e.row-1].cells[e.column-1];c.value=e.value;c.type=e.value===null?'blank':typeof e.value;}
+    book.version=String(++version);
+    if(mode==='lost')throw Error('response lost after apply');
+  }};
+  const targetId=registerSyntheticCopy(db,{school:'school',provider:'synthetic',fileId:'copy',template,actors:['operator','reviewer','reader'],copyOnly:true});
+  const providers=new Map([['synthetic',provider]]),operator=new ExportService(db,{school:'school',actor:'operator'},providers),reviewer=new ExportService(db,{school:'school',actor:'reviewer'},providers);
+  const prepare=async()=>{const p=await operator.prepare(j.versionId,targetId),a=reviewer.approve(p.planId,p.planHash);return {...p,...a,idempotencyKey:'exp_'+p.planId};};
+  return {db,j,book,template,targetId,operator,reviewer,prepare,setMode:v=>mode=v,writes:()=>writeCount};
+}
+test('export verifies full target, separate approval, retry and immutable historical report',async t=>{
+  const f=exportFixture(t),req=await f.prepare(),v=await f.operator.apply(req);
+  assert.equal(v.status,'verified');assert.equal(f.writes(),1);assert.deepEqual(await f.operator.apply(req),v);
+  assert.equal(f.book.sheets[0].rows[0].cells[3].value,2);
+  assert.equal(JSON.parse(f.book.sheets[0].rows[3].cells[0].value).totals.meals,3);
+  assert.equal(f.operator.status(v.operationId).status,'verified');
+});
+test('stale copy and forbidden IDs never dispatch writes',async t=>{
+  const f=exportFixture(t),req=await f.prepare();f.book.sheets[0].rows[2].cells[7].value='manual';f.book.version='changed';
+  assert.equal((await f.operator.apply(req)).status,'stale');assert.equal(f.writes(),0);
+  forbidExportTarget(f.db,{school:'school',provider:'synthetic',fileId:'copy'});
+  await assert.rejects(f.operator.prepare(f.j.versionId,f.targetId),/TARGET_FORBIDDEN/);
+});
+test('lost response keeps durable lock; no blind retry; separate settled readback recovery',async t=>{
+  const f=exportFixture(t),req=await f.prepare();f.setMode('lost');
+  const first=await f.operator.apply(req);assert.equal(first.status,'effect_unknown');assert.equal(f.writes(),1);
+  assert.equal((await f.operator.apply(req)).status,'effect_unknown');assert.equal(f.writes(),1);
+  const next=await f.prepare();await assert.rejects(f.operator.apply(next),/TARGET_LOCKED/);
+  await assert.rejects(f.reviewer.recover(first.operationId,{settled:false,receipt:'no'}),/PROVIDER_SETTLEMENT_REQUIRED/);
+  const recovered=await f.reviewer.recover(first.operationId,{settled:true,receipt:'trusted-provider-confirmation'});
+  assert.equal(recovered.status,'verified');assert.equal(f.writes(),1);
+  assert.equal((await f.operator.apply(req)).status,'verified');
 });
