@@ -93,7 +93,7 @@ test('trusted roster identity decision reuses student without inventing a stable
 });
 
 function exportFixture(t){
-  const {db,actor,reg,roster,stage}=setup(t),op=actor('operator'),r=op.commit(stage(reg('roster',roster()))),m=month(r);
+  const {db,file,actor,reg,roster,stage}=setup(t),op=actor('operator'),r=op.commit(stage(reg('roster',roster()))),m=month(r);
   const j=op.commit(stage(reg('month',m,'month')));
   let version=1,writeCount=0,mode='ok';
   const columns=8;
@@ -113,7 +113,7 @@ function exportFixture(t){
   const targetId=registerSyntheticCopy(db,{school:'school',provider:'synthetic',fileId:'copy',template,actors:['operator','reviewer','reader'],copyOnly:true});
   const providers=new Map([['synthetic',provider]]),operator=new ExportService(db,{school:'school',actor:'operator'},providers),reviewer=new ExportService(db,{school:'school',actor:'reviewer'},providers);
   const prepare=async()=>{const p=await operator.prepare(j.versionId,targetId),a=reviewer.approve(p.planId,p.planHash);return {...p,...a,idempotencyKey:'exp_'+p.planId};};
-  return {db,j,book,template,targetId,operator,reviewer,prepare,setMode:v=>mode=v,writes:()=>writeCount};
+  return {db,file,providers,j,book,template,targetId,operator,reviewer,prepare,setMode:v=>mode=v,writes:()=>writeCount};
 }
 test('export verifies full target, separate approval, retry and immutable historical report',async t=>{
   const f=exportFixture(t),req=await f.prepare(),v=await f.operator.apply(req);
@@ -132,6 +132,8 @@ test('lost response keeps durable lock; no blind retry; separate settled readbac
   const f=exportFixture(t),req=await f.prepare();f.setMode('lost');
   const first=await f.operator.apply(req);assert.equal(first.status,'effect_unknown');assert.equal(f.writes(),1);
   assert.equal((await f.operator.apply(req)).status,'effect_unknown');assert.equal(f.writes(),1);
+  const reopened=openDatabase(f.file);
+  try{const restarted=new ExportService(reopened,{school:'school',actor:'operator'},f.providers);assert.equal(restarted.status(first.operationId).status,'effect_unknown');assert.equal((await restarted.apply(req)).status,'effect_unknown');assert.equal(f.writes(),1);}finally{reopened.close();}
   const next=await f.prepare();await assert.rejects(f.operator.apply(next),/TARGET_LOCKED/);
   await assert.rejects(f.reviewer.recover(first.operationId,{settled:false,receipt:'no'}),/PROVIDER_SETTLEMENT_REQUIRED/);
   const recovered=await f.reviewer.recover(first.operationId,{settled:true,receipt:'trusted-provider-confirmation'});

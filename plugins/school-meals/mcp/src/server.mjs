@@ -3,6 +3,7 @@ import { isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase } from './db/sqlite.mjs';
 import { SchoolMealsStore } from './store.mjs';
+import { createSyntheticHost, readHostConfig } from './host.mjs';
 
 const str={type:'string',minLength:1,maxLength:512};
 const hash={type:'string',pattern:'^[a-f0-9]{64}$'};
@@ -78,10 +79,16 @@ export function createDispatcher(store,{exports}={}){
   };
 }
 async function main(){
-  const {SCHOOL_MEALS_SYNTHETIC,SCHOOL_MEALS_DB,SCHOOL_MEALS_SCHOOL,SCHOOL_MEALS_ACTOR}=process.env;
-  if(SCHOOL_MEALS_SYNTHETIC!=='1'||!SCHOOL_MEALS_DB||!isAbsolute(SCHOOL_MEALS_DB)||!SCHOOL_MEALS_SCHOOL||!SCHOOL_MEALS_ACTOR)throw Error('Explicit synthetic host configuration required');
-  const db=openDatabase(SCHOOL_MEALS_DB);
-  const dispatch=createDispatcher(new SchoolMealsStore(db,{school:SCHOOL_MEALS_SCHOOL,actor:SCHOOL_MEALS_ACTOR}));
+  const {SCHOOL_MEALS_SYNTHETIC,SCHOOL_MEALS_DB,SCHOOL_MEALS_SCHOOL,SCHOOL_MEALS_ACTOR,SCHOOL_MEALS_HOST_CONFIG}=process.env;
+  let db,dispatch;
+  if(SCHOOL_MEALS_HOST_CONFIG){
+    const host=createSyntheticHost(readHostConfig(SCHOOL_MEALS_HOST_CONFIG));db=host.db;
+    dispatch=createDispatcher(host.store,{exports:host.exports});
+  }else{
+    if(SCHOOL_MEALS_SYNTHETIC!=='1'||!SCHOOL_MEALS_DB||!isAbsolute(SCHOOL_MEALS_DB)||!SCHOOL_MEALS_SCHOOL||!SCHOOL_MEALS_ACTOR)throw Error('Explicit synthetic host configuration required');
+    process.umask(0o077);db=openDatabase(SCHOOL_MEALS_DB);
+    dispatch=createDispatcher(new SchoolMealsStore(db,{school:SCHOOL_MEALS_SCHOOL,actor:SCHOOL_MEALS_ACTOR}));
+  }
   // Bounded framing before parse; never log source payloads or stack traces.
   const input=createInterface({input:process.stdin,crlfDelay:Infinity,terminal:false});
   let pendingBytes=0,overLimit=false;

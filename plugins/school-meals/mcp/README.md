@@ -66,7 +66,8 @@ to handle real pupil data. Source bytes/structures must remain local and synthet
 ## Export to a registered synthetic copy
 
 The host may inject ExportService into the local MCP dispatcher; export tools are
-not advertised by the default stdio entrypoint. A separate target allowlist,
+not advertised by the unconfigured stdio entrypoint. A trusted synthetic
+host config can enable registered local XLSX copies. A separate target allowlist,
 forbidden-source IDs, explicit template cell mapping, verified journal, exact
 snapshot hash and independent approval are required. The durable SQLite lock
 is acquired before the provider preflight, and an effect-unknown intent is
@@ -81,3 +82,11 @@ protected, merged, drawing/table or extension-bearing edited sheets are rejected
 No formula is replaced or evaluated. Real Google writes, human-edit races,
 crash-proof external settlement, full official templates, and production
 privacy/authorization are not certified by these synthetic tests.
+
+## Local host and backup
+
+See [local-runbook](docs/local-runbook.md) for private host configuration,
+trusted administration, registration of synthetic XLSX sources/copies, separate
+approval, native stdio client configuration and SQLite backup/recovery. The
+optional Dockerfile is non-root and local stdio only; its build and native
+marketplace installation have not been verified. No production deployment.

@@ -1,0 +1,116 @@
+# Local School Meals synthetic operator runbook
+
+Status: test-only SQLite MCP. Do not import real pupil data or real school
+credentials. The platform does not require PostgreSQL, a DB service or an HTTP
+listener. Node 22.16+ (node:sqlite is experimental), optional Python 3 for XLSX.
+Keep the active DB, WAL, SHM, config, sources, copies and backups in a private
+local directory. On POSIX use mode 0700 directories, 0600 files. On Windows
+configure restrictive filesystem ACLs. Never put this data under Git, a shared
+cloud sync folder, or network drive. Separate operator/approver OS identities
+or a trusted host must enforce principal selection; the demo config is not
+production authentication.
+
+## Start
+
+From plugins/school-meals/mcp run npm ci --ignore-scripts and npm test (the
+XLSX tests require SCHOOL_MEALS_TEST_PYTHON as an absolute Python path).
+Create a private JSON config OUTSIDE the repository, e.g.:
+
+~~~json
+{
+  "syntheticOnly": true,
+  "database": "/private/school-meals/school.sqlite",
+  "school": "synthetic-school",
+  "actor": "synthetic-operator",
+  "backupDirectory": "/private/school-meals/backups",
+  "xlsx": {
+    "pythonExecutable": "/usr/bin/python3",
+    "sources": [{"id":"roster-source","path":"/private/school-meals/roster.xlsx"}],
+    "copies": [{"id":"copy-target","path":"/private/school-meals/copy.xlsx"}],
+    "forbiddenPaths": []
+  }
+}
+~~~
+
+Use actual absolute platform paths; on Windows JSON escape backslashes.
+The sources and copies must already exist and must be synthetic. Never list
+the same physical path or ID in sources and copies. The backup directory must
+exist. Set SCHOOL_MEALS_HOST_CONFIG to this absolute config path in the
+trusted host environment.
+
+## Trusted administration
+
+Run npm run admin -- COMMAND, supplying the JSON request on stdin. These
+commands are NOT exposed to the model. The same DB is used by separate
+operator and approver host configs; actor/school are not MCP arguments.
+
+| Command | Required JSON fields |
+|---|---|
+| init | actors [{actor,role}], year, start, end |
+| register-roster | fileId, mappingVersion, mapping, scope {year,category,mealType,start,end}, actors |
+| register-month | fileId, mappingVersion, mapping, scope {rosterId,start,end,calendar,attendanceDrivesMeal,attendanceRuleRef,optional control/facts/corrections/forecasts}, actors |
+| preview-import | importId |
+| approve-import | importId, planHash |
+| register-copy | fileId, template, actors |
+| approve-export | planId, planHash |
+| recover-export | operationId, settled, receipt |
+| backup | name (unique *.sqlite) |
+
+Mapping is based on actual header labels and explicit blocks, never globally
+hardcoded column numbers. See workbook.mjs and integrations.test.mjs for
+the synthetic mapping and full-date examples. Calendar, legend, identities
+and evidence are trusted input, not guesses. Source versions are immutable.
+Template mapping contains exact sheetId/row/column plus semantic kind daily,
+student, date, total, or report. Every non-excluded logical day and every
+student's absence/visit totals must be representable, and one report cell is
+required. See store.test.mjs for an executable example.
+
+## Native MCP client configuration (manual, not marketplace activation)
+
+Use the client's stdio server settings with the absolute Node executable,
+absolute path to src/server.mjs and host-config environment. For example:
+
+~~~json
+{
+  "mcpServers": {
+    "school-meals-synthetic": {
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/Gigma_skills/plugins/school-meals/mcp/src/server.mjs"],
+      "env": {
+        "SCHOOL_MEALS_HOST_CONFIG": "/private/school-meals/operator.local.json"
+      }
+    }
+  }
+}
+~~~
+
+Discovery/list/call is tested in a subprocess. Actual native marketplace
+installation is a separate acceptance gate; the existing manifests remain
+unchanged. No real-data use, remote HTTP endpoint, or OAuth deployment.
+XLSX copy tools are exposed only if the trusted config registers copies.
+Google reader/writer are injectable adapters tested with mocked HTTP;
+live authorization and authorized copy E2E are not certified.
+
+## Recovery
+
+Re-run an import with EXACT same request and key if readback was unverified.
+An export with effect_unknown must not be blindly retried or unlocked. Check
+the operation state, establish provider request settlement through the trusted
+operator channel, then have a separate approver run recover-export. If mixed
+or unexpected, leave locked for manual reconciliation. A receipt is trusted
+host evidence, not proof merely because a string exists; no model tool can
+approve or recover.
+
+Back up via the SQLite backup API, not raw copying the active WAL database.
+The backup is reopened read-only, integrity/foreign keys/schema checked.
+To restore, stop writers, verify the backup in a NEW private directory,
+point a separate synthetic config at that copy, and verify registry/journal
+readback; do not overwrite the active DB automatically.
+
+## Gates not passed by the synthetic contour
+
+Real-data legal basis/localization, OS/auth isolation, credential scope,
+encrypted storage and retention/deletion including backups, native client
+installation, live Google read/write, full official templates (protected,
+merged/extension XLSX sheets are rejected), independent technical review and
+actual production rollout. Do not mark the PR production-ready on these tests.
