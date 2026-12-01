@@ -71,6 +71,8 @@ test('XLSX actual ZIP/XML read: shared strings, formulas, hidden rows, explicit 
   const after=writer.read('copy');assert.equal(after.sheets[0].rows[2].cells[2].value,7);assert.equal(after.sheets[0].rows[0].cells[1].formula,'=1+1');assert.deepEqual(readFileSync(path),original);assert.deepEqual(after.sheets[0].structure.mergeCells,before.sheets[0].structure.mergeCells);
   assert.throws(()=>writer.writeCells('copy',[{sheetId:'1',row:2,column:1,value:4}],after.version),/XLSX_WRITE_FAILED/);
   assert.throws(()=>writer.writeCells('copy',[{sheetId:'1',row:1,column:2,value:4}],after.version),/XLSX_WRITE_FAILED/);
+  assert.throws(()=>writer.writeCells('copy',[{sheetId:'1',row:3,column:3,value:'😀'.repeat(16384)}],after.version),/XLSX_WRITE_FAILED/);
+  assert.equal(writer.read('copy').version,after.version);
 });
 
 test('Google copy write uses only userEnteredValue field mask and literal strings',async()=>{

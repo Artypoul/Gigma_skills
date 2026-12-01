@@ -176,3 +176,20 @@ overwrite another already committed correction. get_class_summary reads
 the verified grid by actual class at each date, including an explicit
 null-class group for unresolved recipients, and checks its totals against
 the canonical verified report.
+
+Schema 5 records a global immutable XLSX file ID / canonical path hash / role
+binding when the trusted host starts. A previously registered source cannot
+become a copy under another ID, and a copy ID cannot be rebound to a different
+path. For a v4 database enable copies only with the original known donor
+registrations present in trusted host configuration; the system cannot
+reconstruct historical filesystem paths from old snapshots. Legacy export
+plans without path identity must be re-staged; unsettled legacy operations
+remain locked for manual reconciliation. The local trust boundary still
+requires exclusive OS access (not protection from an administrator editing
+the database or changing files concurrently).
+For larger reports, provide a contiguous set of report mappings with part
+numbers 1..N on approved copy cells. The JSON is split at at most 30,000
+UTF-16 code units; unused slots are cleared and each value is checked on
+readback. Concatenate parts in order to recover the exact report. The single
+unnumbered report cell is supported for small reports only. Insufficient
+capacity or too many changed cells blocks staging before any provider write.

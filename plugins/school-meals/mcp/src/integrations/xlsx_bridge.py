@@ -188,7 +188,7 @@ def write_copy(path, request):
         k = (s["id"], r, c)
         require(k not in seen and s["rows"][r-1]["cells"][c-1]["formula"] is None)
         seen.add(k)
-        require(value is None or type(value) is str and len(value) <= 40000
+        require(value is None or type(value) is str and len(value.encode("utf-16-le")) // 2 <= 32767
                 or type(value) in (int, float) and math.isfinite(value))
         by_part.setdefault(s["part"], []).append(change)
     ET.register_namespace("", NS)

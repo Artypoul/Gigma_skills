@@ -98,3 +98,8 @@ snapshot from explicit evidence updates without recapturing XLSX. The base
 must still be current at staging and commit; earlier journals remain immutable.
 The MCP get_class_summary tool aggregates verified cells by dated membership
 and checks its totals against the existing canonical report.
+
+Schema 5 binds canonical XLSX paths and file IDs to source/copy roles across
+host restarts. The legacy environment-only stdio startup now uses the same
+private database checks as the configured host. Large JSON reports can use
+ordered report parts, with capacity checked before external dispatch.

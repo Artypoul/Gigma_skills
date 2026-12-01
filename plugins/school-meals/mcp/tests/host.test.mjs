@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, symlinkSync, chmodSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSyntheticHost, readHostConfig } from '../src/host.mjs';
@@ -13,7 +13,7 @@ test('local synthetic host config, admin init, SQLite consistent backup and rest
   const host=createSyntheticHost(readHostConfig(cfg));t.after(()=>{host.db.close();rmSync(dir,{recursive:true,force:true});});
   await executeAdmin(host,'init',{actors:[{actor:'reviewer',role:'approver'}],year:'year',start:'2026-09-01',end:'2027-06-30'});
   const receipt=await executeAdmin(host,'backup',{name:'snapshot.sqlite'});
-  assert.equal(receipt.status,'verified');assert.equal(receipt.schemaVersion,4);
+  assert.equal(receipt.status,'verified');assert.equal(receipt.schemaVersion,5);
   const reopened=openDatabase(join(backupDirectory,'snapshot.sqlite'));
   try{assert.equal(reopened.prepare('SELECT id FROM schools').get().id,'synthetic');assert.equal(reopened.prepare('SELECT role FROM roles').get().role,'approver');}finally{reopened.close();}
   await assert.rejects(executeAdmin(host,'backup',{name:'snapshot.sqlite'}));
@@ -39,4 +39,33 @@ test('trusted manual list: register, discover, approve, persist and replay witho
   assert.equal(operator.store.listSources('roster').rows[0].status,'committed');
   await assert.rejects(executeAdmin(operator,'register-meal-evidence',{baseJournalId:'missing',sourceRef:'trusted',updates:{control:null},actors:input.actors}),/ACCESS_DENIED/);
   await assert.rejects(executeAdmin(operator,'register-roster-list',{...input,students:[{name:'Synthetic',class:'7 A',externalId:'1'}]}),/INVALID_ROSTER_LIST/);
+});
+
+test('XLSX role and canonical path bindings survive separate host configurations and restart',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'school-paths-')),database=join(dir,'school.sqlite');
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const source=join(dir,'donor.xlsx'),copy=join(dir,'copy.xlsx'),other=join(dir,'other.xlsx');
+  for(const path of [source,copy,other])writeFileSync(path,'synthetic placeholder');
+  const config={syntheticOnly:true,database,school:'school',actor:'operator'};
+  const xlsx={pythonExecutable:realpathSync(process.env.SCHOOL_MEALS_TEST_PYTHON),sources:[{id:'donor',path:source}],copies:[{id:'copy',path:copy}]};
+  const host=createSyntheticHost({...config,xlsx});host.db.close();
+  assert.throws(()=>createSyntheticHost({...config,xlsx:{...xlsx,sources:[],copies:[{id:'new-alias',path:source}]}}),/XLSX_BINDING_CONFLICT/);
+  assert.throws(()=>createSyntheticHost({...config,xlsx:{...xlsx,copies:[{id:'copy',path:other}]}}),/XLSX_BINDING_CONFLICT/);
+  assert.throws(()=>createSyntheticHost({...config,xlsx:{...xlsx,copies:[{id:'copy',path:copy},{id:'alias',path:copy}]}}),/XLSX_BINDING_CONFLICT/);
+  assert.throws(()=>createSyntheticHost({...config,xlsx:{...xlsx,sources:[{id:'alias',path:copy}],copies:[]}}),/XLSX_BINDING_CONFLICT/);
+  const reopened=createSyntheticHost({...config,xlsx});reopened.db.close();
+});
+test('private database rejects dangling symbolic links and unsafe sidecar paths', {skip:process.platform==='win32'},t=>{
+  const dir=mkdtempSync(join(tmpdir(),'school-unsafe-')),database=join(dir,'school.sqlite');
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const config={syntheticOnly:true,database,school:'school',actor:'operator'};
+  symlinkSync(join(dir,'not-created.sqlite'),database);
+  assert.throws(()=>createSyntheticHost(config),/INVALID_DATABASE_PATH/);
+  rmSync(database);
+  symlinkSync(join(dir,'not-created-wal'),database+'-wal');
+  assert.throws(()=>createSyntheticHost(config),/INVALID_DATABASE_PATH/);
+  rmSync(database+'-wal');
+  const host=createSyntheticHost(config);host.db.close();
+  chmodSync(database,0o644);
+  assert.throws(()=>createSyntheticHost(config),/PRIVATE_DATABASE_REQUIRED/);
 });

@@ -332,3 +332,19 @@ test('class summary uses date-specific membership, matches journal totals and re
   const unknown=op.classSummary(j2.versionId).rows.find(x=>x.classId===null);
   assert.equal(unknown.totals.attendanceUnknown,3);assert.equal(unknown.totals.fullMeals,null);
 });
+
+test('numbered report slots reconstruct the exact JSON and reject gaps before writing',async t=>{
+  const f=exportFixture(t),id='chunked';
+  const base=f.template.map(m=>m.kind==='report'?{...m,part:1}:m);
+  const template=[...base,{kind:'report',sheetId:'sheet',row:5,column:2,part:2}];
+  const book={...structuredClone(f.book),fileId:id};
+  const target=registerSyntheticCopy(f.db,{school:'school',provider:'synthetic',fileId:id,template,actors:['operator','reviewer'],copyOnly:true});
+  const provider={read:async()=>structuredClone(book),writeCells:async(id,changes)=>{for(const e of changes){const c=book.sheets[0].rows[e.row-1].cells[e.column-1];c.value=e.value;c.type=e.value===null?'blank':typeof e.value;}book.version='2';}};
+  const providers=new Map([['synthetic',provider]]),operator=new ExportService(f.db,{school:'school',actor:'operator'},providers),reviewer=new ExportService(f.db,{school:'school',actor:'reviewer'},providers);
+  const p=await operator.prepare(f.j.versionId,target),a=reviewer.approve(p.planId,p.planHash);
+  assert.equal((await operator.apply({...p,...a,idempotencyKey:'numbered'})).status,'verified');
+  assert.deepEqual(JSON.parse(book.sheets[0].rows[4].cells.slice(0,2).map(c=>c.value??'').join('')),f.j.report);
+  const invalid=registerSyntheticCopy(f.db,{school:'school',provider:'synthetic',fileId:'bad-chunks',template:template.map(m=>m.part===2?{...m,part:3}:m),actors:['operator','reviewer'],copyOnly:true});
+  const bad=new ExportService(f.db,{school:'school',actor:'operator'},new Map([['synthetic',{...provider,read:async()=>({...structuredClone(book),fileId:'bad-chunks'})}]]));
+  await assert.rejects(bad.prepare(f.j.versionId,invalid),/REPORT_MAPPING_REQUIRED/);
+});

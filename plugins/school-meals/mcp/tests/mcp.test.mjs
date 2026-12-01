@@ -12,6 +12,7 @@ const request=(id,method,params)=>({jsonrpc:'2.0',id,method,params});
 const init=request(1,'initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'test',version:'1'}});
 const initialized={jsonrpc:'2.0',method:'notifications/initialized'};
 test('stdio MCP: initialize, list, schemas, trusted approval, scoped read, real persistence',async t=>{
+  process.umask(0o077);
   const dir=mkdtempSync(join(tmpdir(),'school-mcp-')),file=join(dir,'school.sqlite'),db=openDatabase(file);
   const school='school',actor='operator';
   provisionSchool(db,{school,actors:[{actor,role:'operator'},{actor:'approver',role:'approver'}],year:'year',start:'2026-09-01',end:'2027-06-30'});
