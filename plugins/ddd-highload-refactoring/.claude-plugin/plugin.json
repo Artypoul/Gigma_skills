@@ -1,6 +1,6 @@
 {
   "name": "ddd-highload-refactoring",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "DDD Highload Refactoring — evidence-based brownfield refactoring of backend and distributed services: domain boundaries, FastAPI, data integrity, concurrency, capacity, resilience and safe migration.",
   "author": {
     "name": "Gigma Skills contributors"

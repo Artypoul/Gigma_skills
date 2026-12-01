@@ -48,6 +48,12 @@ class DddHighloadRefactoringTest(unittest.TestCase):
         router = ROOT / "plugins/development-workflow/skills/project-workflow-router/SKILL.md"
         self.assertIn(NAME, router.read_text(encoding="utf-8"))
 
+    def test_windows_checkout_path_budget(self):
+        # The real Codex Windows marketplace staging prefix is about 90 chars.
+        # Keep a margin below the Win32 path limit even without core.longpaths.
+        paths = [p.relative_to(ROOT).as_posix() for p in SKILL.rglob("*") if p.is_file()]
+        self.assertLessEqual(max(map(len, paths)), 150)
+
     def test_upstream_blob_provenance(self):
         manifest = json.loads((SKILL / "sources.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["schema_version"], 1)
@@ -71,7 +77,7 @@ class DddHighloadRefactoringTest(unittest.TestCase):
             self.assertIn(e["blob_sha"], {blob_sha(data), blob_sha(data.replace(b"\r\n", b"\n"))}, e["destination"])
         actual = {p.relative_to(SKILL).as_posix() for p in (SKILL / "references/upstream").rglob("*") if p.is_file()}
         self.assertEqual(destinations, actual)
-        for directory in ("ddd", "patterns", "load", "engineering"):
+        for directory in ("ddd", "patterns", "load", "eng"):
             licenses = list((SKILL / "references/upstream" / directory).glob("LICENSE*"))
             self.assertEqual(len(licenses), 1)
             self.assertIn("MIT License", licenses[0].read_text(encoding="utf-8"))

@@ -181,7 +181,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "LICENSE.md",
-      "destination": "references/upstream/engineering/LICENSE.md",
+      "destination": "references/upstream/eng/LICENSE.md",
       "blob_sha": "9745e19f4b20d77c134964ae1bf0af0ace5c4db7",
       "license": "MIT"
     },
@@ -189,7 +189,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/references/compatibility-patterns.md",
-      "destination": "references/upstream/engineering/migration-engineering/references/compatibility-patterns.md",
+      "destination": "references/upstream/eng/migration/references/compatibility-patterns.md",
       "blob_sha": "34129a07a3d3549113cd852859c9b9da16be5622",
       "license": "MIT"
     },
@@ -197,7 +197,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/references/discovery-brief.md",
-      "destination": "references/upstream/engineering/migration-engineering/references/discovery-brief.md",
+      "destination": "references/upstream/eng/migration/references/discovery-brief.md",
       "blob_sha": "bae15fe4039d3cf09a5093280fba8c964665bdb8",
       "license": "MIT"
     },
@@ -205,7 +205,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/references/migration-types.md",
-      "destination": "references/upstream/engineering/migration-engineering/references/migration-types.md",
+      "destination": "references/upstream/eng/migration/references/migration-types.md",
       "blob_sha": "dc79df4e126db72a639ff06a8bee3f7fb9388d06",
       "license": "MIT"
     },
@@ -213,7 +213,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/references/planning-fields.md",
-      "destination": "references/upstream/engineering/migration-engineering/references/planning-fields.md",
+      "destination": "references/upstream/eng/migration/references/planning-fields.md",
       "blob_sha": "3c9b86da6bd7af9e9ae07565d00e2d3dfbf07121",
       "license": "MIT"
     },
@@ -221,7 +221,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/references/recovery-classification.md",
-      "destination": "references/upstream/engineering/migration-engineering/references/recovery-classification.md",
+      "destination": "references/upstream/eng/migration/references/recovery-classification.md",
       "blob_sha": "ec5bdee52043edeefbdfd4056617ae614678e968",
       "license": "MIT"
     },
@@ -229,7 +229,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/references/service-extraction-patterns.md",
-      "destination": "references/upstream/engineering/migration-engineering/references/service-extraction-patterns.md",
+      "destination": "references/upstream/eng/migration/references/service-extraction-patterns.md",
       "blob_sha": "a3c554fa61a41e14467c80c6c70e98ec4e227187",
       "license": "MIT"
     },
@@ -237,7 +237,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/templates/compatibility-matrix.md",
-      "destination": "references/upstream/engineering/migration-engineering/templates/compatibility-matrix.md",
+      "destination": "references/upstream/eng/migration/templates/compatibility-matrix.md",
       "blob_sha": "32d1002f2f1f1dcb006f9e1a1e76c03b798b1998",
       "license": "MIT"
     },
@@ -245,7 +245,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/templates/cutover-and-recovery-record.md",
-      "destination": "references/upstream/engineering/migration-engineering/templates/cutover-and-recovery-record.md",
+      "destination": "references/upstream/eng/migration/templates/cutover-and-recovery-record.md",
       "blob_sha": "99364b52a165909ccde3746e19e9943b7f2bef51",
       "license": "MIT"
     },
@@ -253,7 +253,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/templates/migration-plan.md",
-      "destination": "references/upstream/engineering/migration-engineering/templates/migration-plan.md",
+      "destination": "references/upstream/eng/migration/templates/migration-plan.md",
       "blob_sha": "2bfd4c098a1bb9d171f94f9f83a856be5d820bd0",
       "license": "MIT"
     },
@@ -261,7 +261,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/templates/reconciliation-plan.md",
-      "destination": "references/upstream/engineering/migration-engineering/templates/reconciliation-plan.md",
+      "destination": "references/upstream/eng/migration/templates/reconciliation-plan.md",
       "blob_sha": "268acd822eb74d8b7940f456b811522d54195991",
       "license": "MIT"
     },
@@ -269,7 +269,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/templates/service-extraction-assessment.md",
-      "destination": "references/upstream/engineering/migration-engineering/templates/service-extraction-assessment.md",
+      "destination": "references/upstream/eng/migration/templates/service-extraction-assessment.md",
       "blob_sha": "453513e9fbbc1ffab640609ce94956d1216108f8",
       "license": "MIT"
     },
@@ -277,7 +277,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "migration-engineering/SKILL.md",
-      "destination": "references/upstream/engineering/migration-engineering/upstream-skill.md",
+      "destination": "references/upstream/eng/migration/upstream-skill.md",
       "blob_sha": "ecd96cb099ec3b472751a1b174e23c29855901f6",
       "license": "MIT"
     },
@@ -285,7 +285,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "production-readiness/references/discovery-brief.md",
-      "destination": "references/upstream/engineering/production-readiness/references/discovery-brief.md",
+      "destination": "references/upstream/eng/readiness/references/discovery-brief.md",
       "blob_sha": "f5e22d15f56fe5647ad9e9b9b692408e0dd03aff",
       "license": "MIT"
     },
@@ -293,7 +293,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "production-readiness/references/readiness-record.md",
-      "destination": "references/upstream/engineering/production-readiness/references/readiness-record.md",
+      "destination": "references/upstream/eng/readiness/references/readiness-record.md",
       "blob_sha": "f9c16cb01f7deec9b674c9de737356db3e5a2dea",
       "license": "MIT"
     },
@@ -301,7 +301,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "production-readiness/SKILL.md",
-      "destination": "references/upstream/engineering/production-readiness/upstream-skill.md",
+      "destination": "references/upstream/eng/readiness/upstream-skill.md",
       "blob_sha": "fd8c7a3dc73ac363d86c572199065633ccb1f53c",
       "license": "MIT"
     },
@@ -309,7 +309,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "resilience-and-recovery/references/data-integrity-verification.md",
-      "destination": "references/upstream/engineering/resilience-and-recovery/references/data-integrity-verification.md",
+      "destination": "references/upstream/eng/recovery/references/data-integrity-verification.md",
       "blob_sha": "bf2ab4fbdf1d7cdc94be72d0499c0f19f84718ed",
       "license": "MIT"
     },
@@ -317,7 +317,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "resilience-and-recovery/references/discovery-brief.md",
-      "destination": "references/upstream/engineering/resilience-and-recovery/references/discovery-brief.md",
+      "destination": "references/upstream/eng/recovery/references/discovery-brief.md",
       "blob_sha": "19c4c696a975f13299e75a803ad39e5079fbaade",
       "license": "MIT"
     },
@@ -325,7 +325,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "resilience-and-recovery/references/exercise-design-and-evidence.md",
-      "destination": "references/upstream/engineering/resilience-and-recovery/references/exercise-design-and-evidence.md",
+      "destination": "references/upstream/eng/recovery/references/exercise-design-and-evidence.md",
       "blob_sha": "02794acd1aedd1b52c2f4f9072afa1f604b1099e",
       "license": "MIT"
     },
@@ -333,7 +333,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "resilience-and-recovery/references/failure-modes-and-dependencies.md",
-      "destination": "references/upstream/engineering/resilience-and-recovery/references/failure-modes-and-dependencies.md",
+      "destination": "references/upstream/eng/recovery/references/failure-modes-and-dependencies.md",
       "blob_sha": "822fafe7d4ca048f7f05e4faee13dd15eb23f530",
       "license": "MIT"
     },
@@ -341,7 +341,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "resilience-and-recovery/references/follow-up-work-ledger.md",
-      "destination": "references/upstream/engineering/resilience-and-recovery/references/follow-up-work-ledger.md",
+      "destination": "references/upstream/eng/recovery/references/follow-up-work-ledger.md",
       "blob_sha": "2994ca212e78a72bff36214e01b321047357b745",
       "license": "MIT"
     },
@@ -349,7 +349,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "resilience-and-recovery/references/recovery-communication.md",
-      "destination": "references/upstream/engineering/resilience-and-recovery/references/recovery-communication.md",
+      "destination": "references/upstream/eng/recovery/references/recovery-communication.md",
       "blob_sha": "0b932fa52f3eecda00e7b31e6c824d070b8d5200",
       "license": "MIT"
     },
@@ -357,7 +357,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "resilience-and-recovery/references/recovery-plan-template.md",
-      "destination": "references/upstream/engineering/resilience-and-recovery/references/recovery-plan-template.md",
+      "destination": "references/upstream/eng/recovery/references/recovery-plan-template.md",
       "blob_sha": "ce0ae04d31510422048aaaef33ca40dbc09853d5",
       "license": "MIT"
     },
@@ -365,7 +365,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "resilience-and-recovery/references/rto-rpo-decision-record.md",
-      "destination": "references/upstream/engineering/resilience-and-recovery/references/rto-rpo-decision-record.md",
+      "destination": "references/upstream/eng/recovery/references/rto-rpo-decision-record.md",
       "blob_sha": "a95d34b822a567587fded8456805d39505908ef0",
       "license": "MIT"
     },
@@ -373,7 +373,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "resilience-and-recovery/SKILL.md",
-      "destination": "references/upstream/engineering/resilience-and-recovery/upstream-skill.md",
+      "destination": "references/upstream/eng/recovery/upstream-skill.md",
       "blob_sha": "3925be5dec002ff5c384240dd4ea7b999f11d8b5",
       "license": "MIT"
     },
@@ -381,7 +381,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture-analysis/references/architecture-characteristics-analysis.md",
-      "destination": "references/upstream/engineering/software-architecture-analysis/references/architecture-characteristics-analysis.md",
+      "destination": "references/upstream/eng/analysis/references/architecture-characteristics-analysis.md",
       "blob_sha": "b2f75472db1318c56379745f6640aa2cede47556",
       "license": "MIT"
     },
@@ -389,7 +389,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture-analysis/references/component-context-maps.md",
-      "destination": "references/upstream/engineering/software-architecture-analysis/references/component-context-maps.md",
+      "destination": "references/upstream/eng/analysis/references/component-context-maps.md",
       "blob_sha": "fae6ee429ce5a29b6d3aca2a37ef8089d2a139e0",
       "license": "MIT"
     },
@@ -397,7 +397,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture-analysis/references/coupling-modularity-and-decomposition.md",
-      "destination": "references/upstream/engineering/software-architecture-analysis/references/coupling-modularity-and-decomposition.md",
+      "destination": "references/upstream/eng/analysis/references/coupling-modularity-and-decomposition.md",
       "blob_sha": "fc8a479ad2c1134a74ade09174560c00bfb3fafe",
       "license": "MIT"
     },
@@ -405,7 +405,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture-analysis/references/data-ownership-and-workflow-analysis.md",
-      "destination": "references/upstream/engineering/software-architecture-analysis/references/data-ownership-and-workflow-analysis.md",
+      "destination": "references/upstream/eng/analysis/references/data-ownership-and-workflow-analysis.md",
       "blob_sha": "97df9938b265068a7031e55dc6025a241ac0af78",
       "license": "MIT"
     },
@@ -413,7 +413,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture-analysis/references/interface-extraction-pattern.md",
-      "destination": "references/upstream/engineering/software-architecture-analysis/references/interface-extraction-pattern.md",
+      "destination": "references/upstream/eng/analysis/references/interface-extraction-pattern.md",
       "blob_sha": "4fa34759166b0e4b1cdce0b7444ee08d954c6e0f",
       "license": "MIT"
     },
@@ -421,7 +421,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture-analysis/references/recorded-design-rationale.md",
-      "destination": "references/upstream/engineering/software-architecture-analysis/references/recorded-design-rationale.md",
+      "destination": "references/upstream/eng/analysis/references/recorded-design-rationale.md",
       "blob_sha": "0e1b9351ee0534e966134b106731667211c67974",
       "license": "MIT"
     },
@@ -429,7 +429,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture-analysis/templates/architecture-health-assessment.md",
-      "destination": "references/upstream/engineering/software-architecture-analysis/templates/architecture-health-assessment.md",
+      "destination": "references/upstream/eng/analysis/templates/architecture-health-assessment.md",
       "blob_sha": "a4a248596509efd9056e7934af416bef4303e4dc",
       "license": "MIT"
     },
@@ -437,7 +437,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture-analysis/templates/component-context-contract.md",
-      "destination": "references/upstream/engineering/software-architecture-analysis/templates/component-context-contract.md",
+      "destination": "references/upstream/eng/analysis/templates/component-context-contract.md",
       "blob_sha": "ed75d5105fb71ae8702b13b52019a83cfd726ca8",
       "license": "MIT"
     },
@@ -445,7 +445,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture-analysis/SKILL.md",
-      "destination": "references/upstream/engineering/software-architecture-analysis/upstream-skill.md",
+      "destination": "references/upstream/eng/analysis/upstream-skill.md",
       "blob_sha": "2964ac8f620ca418c61be703fe1ebc744f605cee",
       "license": "MIT"
     },
@@ -453,7 +453,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/references/architecture-characteristics-and-tradeoffs.md",
-      "destination": "references/upstream/engineering/software-architecture/references/architecture-characteristics-and-tradeoffs.md",
+      "destination": "references/upstream/eng/arch/references/architecture-characteristics-and-tradeoffs.md",
       "blob_sha": "fef82d78c13c86f0a0d0c0faedd40dbe19c08434",
       "license": "MIT"
     },
@@ -461,7 +461,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/references/architecture-practice-and-facilitation.md",
-      "destination": "references/upstream/engineering/software-architecture/references/architecture-practice-and-facilitation.md",
+      "destination": "references/upstream/eng/arch/references/architecture-practice-and-facilitation.md",
       "blob_sha": "c3e2eb252ed9ecb58f6b7eff6499713e755e2463",
       "license": "MIT"
     },
@@ -469,7 +469,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/references/coupling-modularity-and-data-ownership.md",
-      "destination": "references/upstream/engineering/software-architecture/references/coupling-modularity-and-data-ownership.md",
+      "destination": "references/upstream/eng/arch/references/coupling-modularity-and-data-ownership.md",
       "blob_sha": "ad36abf16ee8bd686557484b1da403b78361f45a",
       "license": "MIT"
     },
@@ -477,7 +477,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/references/distributed-workflows-and-consistency.md",
-      "destination": "references/upstream/engineering/software-architecture/references/distributed-workflows-and-consistency.md",
+      "destination": "references/upstream/eng/arch/references/distributed-workflows-and-consistency.md",
       "blob_sha": "788475fa2b5f44e7bbdaf729820cfac42cab44c5",
       "license": "MIT"
     },
@@ -485,7 +485,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/references/evolution-fitness-functions-and-drift.md",
-      "destination": "references/upstream/engineering/software-architecture/references/evolution-fitness-functions-and-drift.md",
+      "destination": "references/upstream/eng/arch/references/evolution-fitness-functions-and-drift.md",
       "blob_sha": "bb8ff542afc72ae41ccd450b540e96ee883f836c",
       "license": "MIT"
     },
@@ -493,7 +493,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/references/migration-and-coexistence.md",
-      "destination": "references/upstream/engineering/software-architecture/references/migration-and-coexistence.md",
+      "destination": "references/upstream/eng/arch/references/migration-and-coexistence.md",
       "blob_sha": "12c4acabad327f34df76650c6c0790e18dd9b66a",
       "license": "MIT"
     },
@@ -501,7 +501,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/references/source-index.md",
-      "destination": "references/upstream/engineering/software-architecture/references/source-index.md",
+      "destination": "references/upstream/eng/arch/references/source-index.md",
       "blob_sha": "9e28c8cd8b1d84f4122e1c3f26f3d4f028f14554",
       "license": "MIT"
     },
@@ -509,7 +509,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/references/styles-topologies-and-granularity.md",
-      "destination": "references/upstream/engineering/software-architecture/references/styles-topologies-and-granularity.md",
+      "destination": "references/upstream/eng/arch/references/styles-topologies-and-granularity.md",
       "blob_sha": "4f99c20c670f5bbb03beb4bb626a435f2d070e69",
       "license": "MIT"
     },
@@ -517,7 +517,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/templates/architecture-design-brief.md",
-      "destination": "references/upstream/engineering/software-architecture/templates/architecture-design-brief.md",
+      "destination": "references/upstream/eng/arch/templates/architecture-design-brief.md",
       "blob_sha": "81ebae5cab664156634647c446d9f8d5ea67b81b",
       "license": "MIT"
     },
@@ -525,7 +525,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/templates/architecture-review.md",
-      "destination": "references/upstream/engineering/software-architecture/templates/architecture-review.md",
+      "destination": "references/upstream/eng/arch/templates/architecture-review.md",
       "blob_sha": "85e502b137a60b5109c3c09d0f471e66625a85d6",
       "license": "MIT"
     },
@@ -533,7 +533,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/templates/tradeoff-record.md",
-      "destination": "references/upstream/engineering/software-architecture/templates/tradeoff-record.md",
+      "destination": "references/upstream/eng/arch/templates/tradeoff-record.md",
       "blob_sha": "319a7153f95813dc9154b01a03ce173f0a811035",
       "license": "MIT"
     },
@@ -541,7 +541,7 @@
       "repository": "magnus919/agent-skills",
       "commit": "04d145f2223bd0c5bcc815bc76c5e40e66506669",
       "path": "software-architecture/SKILL.md",
-      "destination": "references/upstream/engineering/software-architecture/upstream-skill.md",
+      "destination": "references/upstream/eng/arch/upstream-skill.md",
       "blob_sha": "1cf0c530594218fd78cf4f71698951f24e08ae1f",
       "license": "MIT"
     },
@@ -677,7 +677,7 @@
       "repository": "wshobson/agents",
       "commit": "c96b5f6552dba32e4492307493ee613581430715",
       "path": "plugins/python-development/skills/python-performance-optimization/references/advanced-patterns.md",
-      "destination": "references/upstream/patterns/python-performance-optimization/references/advanced-patterns.md",
+      "destination": "references/upstream/patterns/py-performance/references/advanced-patterns.md",
       "blob_sha": "528a6ff8beaf057a41fa680cd624173d78fdc526",
       "license": "MIT"
     },
@@ -685,7 +685,7 @@
       "repository": "wshobson/agents",
       "commit": "c96b5f6552dba32e4492307493ee613581430715",
       "path": "plugins/python-development/skills/python-performance-optimization/references/details.md",
-      "destination": "references/upstream/patterns/python-performance-optimization/references/details.md",
+      "destination": "references/upstream/patterns/py-performance/references/details.md",
       "blob_sha": "255ebff62e8b3c85aef29668b153aecda532337b",
       "license": "MIT"
     },
@@ -693,7 +693,7 @@
       "repository": "wshobson/agents",
       "commit": "c96b5f6552dba32e4492307493ee613581430715",
       "path": "plugins/python-development/skills/python-performance-optimization/SKILL.md",
-      "destination": "references/upstream/patterns/python-performance-optimization/upstream-skill.md",
+      "destination": "references/upstream/patterns/py-performance/upstream-skill.md",
       "blob_sha": "32d8363f3d69f19f77368724690269e79b604f88",
       "license": "MIT"
     },
