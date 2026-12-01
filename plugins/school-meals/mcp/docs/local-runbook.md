@@ -249,3 +249,42 @@ the operation, verify the backup digest and keep the current file separately.
 Close all external editors and use a host-exclusive private copy directory.
 The backup is not a filesystem compare-and-swap or proof against noncooperating
 external edits. Never import real pupil data in this synthetic configuration.
+
+### Local folder-first flow (synthetic)
+
+Set xlsx.sourceFolders to e.g. [{"id":"attendance","label":"Synthetic tables",
+"path":"/private/sources","recursive":true}]. Keep DB, backup and output copy
+paths outside every source root. sources/copies may be empty arrays. Configure
+an absolute Python interpreter. Only configured roots are accessible; no
+MCP argument accepts a local path. Symlink/junction and hardlink entries are
+not followed. Do not use network, sync or externally modified directories.
+
+1. MCP list_local_folders -> scan_local_folder(rootId) -> get_folder_scan.
+2. Select an approved roster using list_rosters, then
+   select_attendance_files(scanId, rosterId, start, end). Inspect
+   get_file_selection and get_selection_coverage. Coverage is class/date only.
+3. Trusted local operator runs review-folder-selection {selectionId} to see
+   the actual local manifest, including relative names; do not send it to the
+   model. For register-folder-selection supply selectionId, selectionHash,
+   reviewRef (local decision reference), scope (exact existing monthly scope
+   with calendar, control/evidence), actors, legend {complete,blankIsPresent,
+   nIsAbsence,externalIdNamespace if an ID header is present}. Optionally
+   fileIds selects a reviewed subset of relevant candidates; excludedRefs
+   must explicitly account for every unknown/unsupported/roster candidate.
+   Missing coverage/unassigned dates require allowPartial=true. Conflicting
+   selected candidates or incomplete traversal block registration.
+4. Existing prepare_attendance_import -> independent approve-import ->
+   commit_import -> verify_import remains mandatory. Repeated registration
+   of identical selection/evidence is idempotent. A change to the inventory,
+   selected bytes or required roster/class dates requires a new selection.
+5. Export only to a separately allowed copy outside the source root.
+
+Supported proposals: literal ISO dates, one explicit class column or adjacent
+literal class heading, known name/ID headers, repeated blocks, recognized
+total rows and blank rows. Numeric serial/day-only headers, mixed/unknown
+sheet layouts, ambiguous class spellings and noncanonical official templates
+need separate trusted manual mapping. Existing manually registered sources
+remain supported; roster-candidate discovery does not auto-register a
+benefit list. No automatic exclusion by filename or automatic duplicate
+resolution. No real data, portable external-edit CAS, cancellation or native
+marketplace activation claim.

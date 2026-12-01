@@ -134,3 +134,18 @@ in the target directory and sync durable content before replacement. The
 trusted administrator must keep the target directory private/exclusive to
 the service, close Excel and other editors, and manage backup retention.
 This is not a portable atomic CAS against arbitrary external writers.
+
+### Local source folder (synthetic only)
+
+Configure xlsx.sourceFolders with trusted absolute roots, then use
+list_local_folders, scan_local_folder, get_folder_scan,
+select_attendance_files, get_file_selection and get_selection_coverage.
+Schema 6 keeps immutable scoped technical drafts. Selection checks class/date
+coverage, not individual attendance. Only literal full ISO date headers
+and explicit class fields or preceding "Класс: ..." headings are proposed.
+Unknown structures, duplicate candidates, unsupported formats and unassigned
+pupil-days are shown, never inferred. Files are chosen by content, not names.
+A trusted admin reviews and registers the exact selection before the existing
+prepare/approve/commit flow. Source folders must not contain output copies,
+database or backups. Scans are bounded and synchronous in this iteration.
+See the runbook for the synthetic-only contract and remaining limitations.

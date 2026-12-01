@@ -18,7 +18,7 @@ function importSummary(r){
   if(r.report){const {report,issues,...summary}=r;return {...summary,totals:report.totals,comparison:report.comparison,issueCount:issues.length};}
   return r;
 }
-export function toolsFor(store,exports){
+export function toolsFor(store,exports,folders){
   const tool=(name,description,inputSchema,run,readOnlyHint,destructiveHint=false)=>({name,description,inputSchema,outputSchema:{type:'object',additionalProperties:true},annotations:{readOnlyHint,destructiveHint,openWorldHint:false},run});
   const list=[
     tool('prepare_roster_import','Stage a pre-registered synthetic roster; no approved roster is changed.',sourceSchema,a=>store.prepare(a.sourceVersionId,'roster'),false),
@@ -36,6 +36,16 @@ export function toolsFor(store,exports){
     tool('get_run','Get the state of a scoped import.',object({importId:str},['importId']),a=>store.runStatus(a.importId),true),
     tool('get_import_issues','Read a paginated, redacted preview of staged issues; no names or raw source values.',object({importId:str,offset:integer(0,1000000),limit:integer(1,100)},['importId']),a=>store.importIssues(a.importId,a.offset,a.limit),true)
   ];
+  if(folders){
+    const pagination={offset:integer(0,100000),limit:integer(1,100)};
+    list.push(tool('list_local_folders','List authorized local source roots; no paths.',object(pagination,[]),a=>folders.list(a.offset,a.limit),true));
+    list.push(tool('scan_local_folder','Inventory one authorized source root. Stores a technical draft and source-role bindings; does not write documents.',object({rootId:str},['rootId']),a=>folders.scan(a.rootId),false));
+    list.push(tool('get_folder_scan','Page redacted scan profiles and unsupported files.',object({scanId:str,...pagination},['scanId']),a=>folders.scanPage(a.scanId,a.offset,a.limit),true));
+    list.push(tool('select_roster_file','Find possible roster files; never approves a roster.',object({scanId:str,...pagination},['scanId']),a=>folders.rosterCandidates(a.scanId,a.offset,a.limit),true));
+    list.push(tool('select_attendance_files','Stage a class/date coverage proposal for an approved registry and exact period.',object({scanId:str,rosterId:str,start:str,end:str},['scanId','rosterId','start','end']),a=>folders.select(a.scanId,a.rosterId,a.start,a.end),false));
+    list.push(tool('get_file_selection','Page candidates and unresolved files; trusted admin confirms selection.',object({selectionId:str,...pagination},['selectionId']),a=>folders.selectionPage(a.selectionId,a.offset,a.limit),true));
+    list.push(tool('get_selection_coverage','Page class/date coverage, missing and conflicting candidates. Not pupil-level evidence.',object({selectionId:str,...pagination},['selectionId']),a=>folders.coveragePage(a.selectionId,a.offset,a.limit),true));
+  }
   if(exports){
     list.push(tool('prepare_export','Prepare an approved-copy export from a verified journal.',object({journalId:str,targetId:str},['journalId','targetId']),a=>exports.prepare(a.journalId,a.targetId),false));
     list.push(tool('apply_export','Apply exact approved export; unknown effects remain locked.',object({planId:str,planHash:hash,approvalId:str,idempotencyKey:retry},['planId','planHash','approvalId','idempotencyKey']),a=>exports.apply(a),false,true));
@@ -53,13 +63,13 @@ function validate(schema,args){
     return Number.isSafeInteger(v)&&v>=s.minimum&&v<=s.maximum;
   });
 }
-const allowed=new Set(['ACCESS_DENIED','SOURCE_KIND_MISMATCH','INVALID_PAGE','INCOMPLETE_SOURCE_INVENTORY','INVALID_SCOPE','SOURCE_OUTSIDE_ACADEMIC_YEAR','EMPTY_ROSTER','INVALID_CALENDAR','INVALID_OBSERVATIONS','INVALID_EVIDENCE','INVALID_CONTROL','INVALID_FORECAST','INVALID_PERIOD','PERIOD_TOO_LONG','PERIOD_OUTSIDE_ROSTER','GRID_TOO_LARGE','MISSING_ATTENDANCE_RULE','INVALID_MONTH_SOURCE','PLAN_HASH_MISMATCH','APPROVAL_REQUIRED','STALE_PLAN','IDEMPOTENCY_CONFLICT','INVALID_COMMIT','COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY','UNKNOWN_ROW_KIND','INVALID_IDENTITY_MAPPING','IDENTITY_DECISION_CONFLICT','TARGET_FORBIDDEN','TARGET_LOCKED','PROVIDER_NOT_CONFIGURED','JOURNAL_NOT_VERIFIED','STALE_TARGET','STALE_JOURNAL','INVALID_EXPORT_COMMIT','UNREPRESENTABLE_JOURNAL_DAY','MISSING_STUDENT_TOTAL_MAPPING','REPORT_MAPPING_REQUIRED','INVALID_MEMBERSHIP_DECISION','EXPORT_ROW_IDENTITY_MISMATCH','EXPORT_ROW_ANCHOR_REQUIRED','EXPORT_STABLE_ID_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_MISMATCH','EXPORT_ANCHOR_MISMATCH','EXPORT_EXISTING_DAILY_CONFLICT','EXPORT_EXISTING_TOTAL_UNVERIFIED','EXPORT_PLAN_UPGRADE_REQUIRED','IMPORT_NOT_COMMITTED','SOURCE_ACCESS_CONFLICT','INVALID_EVIDENCE_BASE','STALE_EVIDENCE_BASE','INVALID_EVIDENCE_REVISION','READBACK_MISMATCH','REPORT_CAPACITY_INSUFFICIENT','EXPORT_TOO_LARGE','EXPORT_UNVERIFIED_CELL','XLSX_BINDING_REQUIRED','SOURCE_VERSION_CONFLICT','SOURCE_TOO_LARGE','EXPORT_PLAN_TOO_LARGE','MEMBERSHIP_REVIEW_REQUIRED','INVALID_BATCH_FILES','SOURCE_PATH_CHANGED','XLSX_READ_FAILED','INVALID_DATE_MAPPING','DATE_HEADER_MISMATCH','UNCLASSIFIED_PHYSICAL_ROW','SEPARATE_APPROVER_REQUIRED','EXPORT_LOCK_LOST','EXPORT_STATE_CHANGED','EXPORT_PLAN_CHANGED','TARGET_ID_MISMATCH']);
+const allowed=new Set(['ACCESS_DENIED','SOURCE_KIND_MISMATCH','INVALID_PAGE','INCOMPLETE_SOURCE_INVENTORY','INVALID_SCOPE','SOURCE_OUTSIDE_ACADEMIC_YEAR','EMPTY_ROSTER','INVALID_CALENDAR','INVALID_OBSERVATIONS','INVALID_EVIDENCE','INVALID_CONTROL','INVALID_FORECAST','INVALID_PERIOD','PERIOD_TOO_LONG','PERIOD_OUTSIDE_ROSTER','GRID_TOO_LARGE','MISSING_ATTENDANCE_RULE','INVALID_MONTH_SOURCE','PLAN_HASH_MISMATCH','APPROVAL_REQUIRED','STALE_PLAN','IDEMPOTENCY_CONFLICT','INVALID_COMMIT','COMMIT_READBACK_UNVERIFIED_RETRY_SAME_KEY','UNKNOWN_ROW_KIND','INVALID_IDENTITY_MAPPING','IDENTITY_DECISION_CONFLICT','TARGET_FORBIDDEN','TARGET_LOCKED','PROVIDER_NOT_CONFIGURED','JOURNAL_NOT_VERIFIED','STALE_TARGET','STALE_JOURNAL','INVALID_EXPORT_COMMIT','UNREPRESENTABLE_JOURNAL_DAY','MISSING_STUDENT_TOTAL_MAPPING','REPORT_MAPPING_REQUIRED','INVALID_MEMBERSHIP_DECISION','EXPORT_ROW_IDENTITY_MISMATCH','EXPORT_ROW_ANCHOR_REQUIRED','EXPORT_STABLE_ID_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_REQUIRED','EXPORT_DATE_ANCHOR_MISMATCH','EXPORT_ANCHOR_MISMATCH','EXPORT_EXISTING_DAILY_CONFLICT','EXPORT_EXISTING_TOTAL_UNVERIFIED','EXPORT_PLAN_UPGRADE_REQUIRED','IMPORT_NOT_COMMITTED','SOURCE_ACCESS_CONFLICT','INVALID_EVIDENCE_BASE','STALE_EVIDENCE_BASE','INVALID_EVIDENCE_REVISION','READBACK_MISMATCH','REPORT_CAPACITY_INSUFFICIENT','EXPORT_TOO_LARGE','EXPORT_UNVERIFIED_CELL','XLSX_BINDING_REQUIRED','SOURCE_VERSION_CONFLICT','SOURCE_TOO_LARGE','EXPORT_PLAN_TOO_LARGE','MEMBERSHIP_REVIEW_REQUIRED','INVALID_BATCH_FILES','SOURCE_PATH_CHANGED','XLSX_READ_FAILED','INVALID_DATE_MAPPING','DATE_HEADER_MISMATCH','UNCLASSIFIED_PHYSICAL_ROW','SEPARATE_APPROVER_REQUIRED','EXPORT_LOCK_LOST','EXPORT_STATE_CHANGED','EXPORT_PLAN_CHANGED','TARGET_ID_MISMATCH','SCAN_INCOMPLETE','STALE_SELECTION','SELECTION_CONFLICT','SELECTION_INCOMPLETE','TRUSTED_EXCLUSION_REQUIRED','TRUSTED_REVIEW_REQUIRED','SCAN_MANIFEST_TOO_LARGE','SELECTION_TOO_LARGE','MISSING_ID_NAMESPACE','MISSING_SOURCE_LEGEND','XLSX_BINDING_CONFLICT','FOLDER_PATH_CHANGED','FOLDER_ALIAS_FORBIDDEN']);
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const response=(result,structured)=>{const body=operationFeedback(result);return {content:[{type:'text',text:JSON.stringify(body)}],...(structured?{structuredContent:body}:{}),isError:false};};
 const error=(code,name,structured)=>{const body=feedbackFor(code,name);return {content:[{type:'text',text:JSON.stringify(body)}],...(structured?{structuredContent:body}:{}),isError:true};};
-export function createDispatcher(store,{exports}={}){
+export function createDispatcher(store,{exports,folders}={}){
   let phase='new',structured=false;
-  const tools=toolsFor(store,exports),byName=new Map(tools.map(t=>[t.name,t]));
+  const tools=toolsFor(store,exports,folders),byName=new Map(tools.map(t=>[t.name,t]));
   const envelope=(id,value,isError=false)=>({jsonrpc:'2.0',id,[isError?'error':'result']:value});
   const rpcError=(id,code,message)=>envelope(id,{code,message},true);
   return msg=>{
@@ -94,7 +104,7 @@ async function main(){
   let db,dispatch;
   if(SCHOOL_MEALS_HOST_CONFIG){
     const host=createSyntheticHost(readHostConfig(SCHOOL_MEALS_HOST_CONFIG));db=host.db;
-    dispatch=createDispatcher(host.store,{exports:host.exports});
+    dispatch=createDispatcher(host.store,{exports:host.exports,folders:host.folders});
   }else{
     if(SCHOOL_MEALS_SYNTHETIC!=='1'||!SCHOOL_MEALS_DB||!isAbsolute(SCHOOL_MEALS_DB)||!SCHOOL_MEALS_SCHOOL||!SCHOOL_MEALS_ACTOR)throw Error('Explicit synthetic host configuration required');
     const host=createSyntheticHost({syntheticOnly:true,database:SCHOOL_MEALS_DB,school:SCHOOL_MEALS_SCHOOL,actor:SCHOOL_MEALS_ACTOR});

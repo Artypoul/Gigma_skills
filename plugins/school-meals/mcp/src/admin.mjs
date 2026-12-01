@@ -51,6 +51,14 @@ export async function executeAdmin(host,command,input){
     forbidExportTarget(db,{school,provider:'xlsx',fileId:input.fileId});
     return {sourceVersionId,kind};
   }
+  if(command==='review-folder-selection'){
+    requireRole('operator');check(host.folders,'FOLDER_PROVIDER_NOT_CONFIGURED');return host.folders.review(input.selectionId);
+  }
+  if(command==='register-folder-selection'){
+    requireRole('operator');check(host.folders,'FOLDER_PROVIDER_NOT_CONFIGURED');
+    const batch=host.folders.prepareRegistration(input);
+    return executeAdmin({...host,reader:batch.reader},'register-month-batch',{files:batch.files,scope:batch.scope,actors:batch.actors});
+  }
   if(command==='register-month-batch'){
     requireRole('operator');check(reader,'XLSX_PROVIDER_NOT_CONFIGURED');
     check(Array.isArray(input.files)&&input.files.length>0&&input.files.length<=128&&input.files.every(f=>f&&typeof f.fileId==='string'&&f.fileId.length>0&&typeof f.mappingVersion==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(f.mappingVersion))&&new Set(input.files.map(f=>f.fileId)).size===input.files.length,'INVALID_BATCH_FILES');
@@ -74,7 +82,7 @@ export async function executeAdmin(host,command,input){
     };
     const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
     const sourceKey='month-batch:'+digest(files.map(f=>f.fileId));
-    const version=digest([input.scope.rosterId,input.scope.start,input.scope.end,files.map((f,i)=>[f.fileId,f.mappingVersion,captures[i].workbook.version])]);
+    const version=digest([input.scope.rosterId,input.scope.start,input.scope.end,files.map((f,i)=>[f.fileId,f.mappingVersion,captures[i].workbook.version]),...(input.scope.folderSelection?[digest(input.scope)]:[])]);
     // Fail closed on every donor identity, even after host reconfiguration.
     for(const f of files)forbidExportTarget(db,{school,provider:'xlsx',fileId:f.fileId});
     const sourceVersionId=registerSyntheticSource(db,{school,sourceKey,version,kind:'month',payload:combined,actors:input.actors});

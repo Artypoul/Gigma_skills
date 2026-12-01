@@ -29,7 +29,11 @@ export function openDatabase(path) {
       if(v<=4){
         db.exec(readFileSync(new URL('./migrations/005_xlsx_bindings.sql',import.meta.url),'utf8'));
         db.exec('PRAGMA user_version=5');
-      }else if(v!==5)throw new Error('UNSUPPORTED_DATABASE_VERSION');
+      }
+      if(v<=5){
+        db.exec(readFileSync(new URL('./migrations/006_folder_catalog.sql',import.meta.url),'utf8'));
+        db.exec('PRAGMA user_version=6');
+      }else if(v!==6)throw new Error('UNSUPPORTED_DATABASE_VERSION');
     });
     return db;
   }catch(e){db.close();throw e;}

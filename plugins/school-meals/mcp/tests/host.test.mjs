@@ -13,7 +13,7 @@ test('local synthetic host config, admin init, SQLite consistent backup and rest
   const host=createSyntheticHost(readHostConfig(cfg));t.after(()=>{host.db.close();rmSync(dir,{recursive:true,force:true});});
   await executeAdmin(host,'init',{actors:[{actor:'reviewer',role:'approver'}],year:'year',start:'2026-09-01',end:'2027-06-30'});
   const receipt=await executeAdmin(host,'backup',{name:'snapshot.sqlite'});
-  assert.equal(receipt.status,'verified');assert.equal(receipt.schemaVersion,5);
+  assert.equal(receipt.status,'verified');assert.equal(receipt.schemaVersion,6);
   const reopened=openDatabase(join(backupDirectory,'snapshot.sqlite'));
   try{assert.equal(reopened.prepare('SELECT id FROM schools').get().id,'synthetic');assert.equal(reopened.prepare('SELECT role FROM roles').get().role,'approver');}finally{reopened.close();}
   await assert.rejects(executeAdmin(host,'backup',{name:'snapshot.sqlite'}));
@@ -79,13 +79,13 @@ test('v4 legacy donor binding requires original configuration before copy operat
   const host=createSyntheticHost(config);
   await executeAdmin(host,'init',{actors:[{actor:'reviewer',role:'approver'}],year:'year',start:'2026-09-01',end:'2027-06-30'});
   host.db.prepare("INSERT INTO forbidden_targets VALUES(?, 'xlsx', ?)").run('school','source');
-  host.db.exec('DROP TABLE xlsx_file_bindings; PRAGMA user_version=4;');
+  host.db.exec('DROP TABLE folder_selections; DROP TABLE folder_scans; DROP TABLE xlsx_file_bindings; PRAGMA user_version=4;');
   host.db.close();
   const xlsx={pythonExecutable:realpathSync(process.env.SCHOOL_MEALS_TEST_PYTHON),sources:[],copies:[{id:'copy',path:copy}]};
   assert.throws(()=>createSyntheticHost({...config,xlsx}),/LEGACY_XLSX_BINDING_REQUIRED/);
   const reopened=createSyntheticHost({...config,xlsx:{...xlsx,sources:[{id:'source',path:source}]}});
   try{
-    assert.equal(reopened.db.prepare('PRAGMA user_version').get().user_version,5);
+    assert.equal(reopened.db.prepare('PRAGMA user_version').get().user_version,6);
     assert.equal(reopened.db.prepare('SELECT count(*) n FROM xlsx_file_bindings').get().n,2);
     assert.equal(reopened.db.prepare('SELECT id FROM schools').get().id,'school');
     assert.throws(()=>reopened.db.exec('DELETE FROM xlsx_file_bindings'),/IMMUTABLE_HISTORY/);

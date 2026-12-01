@@ -4,6 +4,7 @@ import { openDatabase, transaction } from './db/sqlite.mjs';
 import { SchoolMealsStore } from './store.mjs';
 import { ExportService } from './exports/service.mjs';
 import { XlsxReader, XlsxCopyProvider, localPathIdentity } from './integrations/xlsx.mjs';
+import { FolderCatalog, prepareFolderRoots } from './integrations/local-folder.mjs';
 const check=(x,code)=>{if(!x)throw Error(code);};
 const string=x=>typeof x==='string'&&x.trim().length>0&&x.length<=512;
 export function privateDirectory(path){
@@ -31,6 +32,8 @@ export function createSyntheticHost(config){
   // Restrict newly created DB/WAL and backup files on POSIX. Windows ACLs
   // must be configured by the trusted local administrator.
   process.umask(0o077);
+  if(config.xlsx)config={...config,xlsx:{...config.xlsx,sources:config.xlsx.sources??[],copies:config.xlsx.copies??[]}};
+  const roots=prepareFolderRoots(config);
   const principal={school:config.school,actor:config.actor};
   let reader=null,copyProvider=null;
   const providers=new Map();
@@ -75,6 +78,8 @@ export function createSyntheticHost(config){
         check(!missing,'LEGACY_XLSX_BINDING_REQUIRED');
       }
     });
-    return {config,db,principal,store:new SchoolMealsStore(db,principal),reader,copyProvider,exports:providers.size?new ExportService(db,principal,providers):null};
+    const store=new SchoolMealsStore(db,principal);
+    const folders=roots.length?new FolderCatalog(db,principal,store,roots,config.xlsx.pythonExecutable):null;
+    return {config,db,principal,store,reader,copyProvider,folders,exports:providers.size?new ExportService(db,principal,providers):null};
   }catch(e){db.close();throw e;}
 }
