@@ -1,5 +1,6 @@
 """Provenance, registry, exact mirrors, and entrypoint integrity for Svelte Design Review."""
 import hashlib
+import importlib.util
 import json
 import re
 import subprocess
@@ -131,6 +132,44 @@ class SvelteDesignReviewTests(unittest.TestCase):
         self.assertEqual(rules, ids)
         for rel in ("references/output-adapters.md", "references/ship-readiness.md", "UPSTREAM-SKILL.md"):
             self.assertTrue((base / "ui-design" / rel).is_file())
+
+    def test_dependency_lock_and_link_resolver(self):
+        spec = importlib.util.spec_from_file_location("sdr_resolver", SKILL / "scripts/resolve-upstream.py")
+        resolver_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(resolver_module)
+        resolver = resolver_module.Resolver(SKILL)
+        required = resolver.required()
+        self.assertEqual(len(required), 5)
+        self.assertTrue(all(x["status"] in resolver_module.LOCAL for x in required), required)
+        self.assertTrue(required[0]["path"].endswith("ui-design/UPSTREAM-SKILL.md"))
+        self.assertEqual(required[3]["status"], "LOCAL_ANCHOR")
+        self.assertEqual(resolver.resolve("ui-verification", "skills/ui-verification/SKILL.md",
+                         "references/rule-coverage.md#not-a-real-heading")["status"], "LOCAL_ANCHOR_UNRESOLVED")
+        self.assertEqual(resolver.resolve("ui-verification", "skills/ui-verification/SKILL.md",
+                         "../../../../not-in-repo")["status"], "UNRESOLVED_OUTSIDE_REPO")
+        self.assertEqual(resolver.resolve("ui-verification", "skills/ui-verification/SKILL.md",
+                         "../ui-design/no-such-file.md")["status"], "UNRESOLVED_PINNED")
+        self.assertEqual(resolver.resolve("impeccable", "README.md", "Cargo.lock")["status"], "EXTERNAL_PINNED_FILE")
+        self.assertEqual(resolver.resolve("impeccable", "README.md", "crates/unknown")["status"],
+                         "EXTERNAL_PINNED_TREE_PATH_UNVERIFIED")
+        self.assertEqual(resolver_module.anchors("# Repeat\n## Repeat\n" + "\x60"*3 + "\n# Not a heading\n" + "\x60"*3),
+                         {"repeat", "repeat-1"})
+        lock = resolver.lock
+        deps = {d["id"]: d for d in lock["dependencies"]}
+        engine = deps["impeccable-engine"]
+        self.assertEqual(engine["runtime"]["engine_version"], "0.1.33")
+        checksums = (SKILL / engine["runtime"]["checksum_manifest"]).read_text(encoding="utf-8")
+        rows = [line.split() for line in checksums.splitlines() if line and not line.startswith("#")]
+        self.assertEqual(len(rows), 5)
+        self.assertTrue(all(row[0] == engine["runtime"]["engine_version"] and
+                            re.fullmatch(r"[a-f0-9]{64}", row[2]) for row in rows))
+        for name in ("impeccable-engine", "official-svelte-mcp"):
+            d = deps[name]
+            self.assertEqual(d["status"], "EXTERNAL_PINNED_NOT_RUN")
+            for item in d["metadata"]:
+                self.assertRegex(item["sha"], r"^[a-f0-9]{40}$")
+            for item in d["source_roots"]:
+                self.assertRegex(item["tree_sha"], r"^[a-f0-9]{40}$")
 
     def test_mirror_and_single_active_skill(self):
         source = {p.relative_to(SKILL) for p in SKILL.rglob("*") if p.is_file()}
