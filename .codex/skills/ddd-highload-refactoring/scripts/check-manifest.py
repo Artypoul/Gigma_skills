@@ -13,6 +13,12 @@ TASK_STATES = ("pending", "in_progress", "blocked", "verified", "cancelled")
 TASK_KINDS = ("work", "data_change", "cutover", "contract")
 DATA_KINDS = TASK_KINDS[1:]
 SHA = re.compile(r"[0-9a-f]{40}")
+# Extension fields are plan content unless explicitly classified as mutable state.
+TASK_STATE_FIELDS = frozenset({
+    "status", "evidence_ids", "verified_sha", "blocker", "next_action",
+    "decision_id", "cancellation_reason", "data_preservation_record",
+    "preflight_evidence_ids", "depends_on", "dependency_change_decision_id",
+})
 
 
 class ManifestError(ValueError):
@@ -237,8 +243,17 @@ def validate_history(previous, current):
                         f"history rewrote {section} ID {key}; append a new record instead")
             else:
                 new = after[key]
-                require(record["kind"] == new["kind"] and record["title"] == new["title"],
-                        f"task identity changed: {key}; cancel and add a new task if scope changed")
+                old_plan = {k: v for k, v in record.items() if k not in TASK_STATE_FIELDS}
+                new_plan = {k: v for k, v in new.items() if k not in TASK_STATE_FIELDS}
+                for field, value in old_plan.items():
+                    require(field in new_plan and canonical(value) == canonical(new_plan[field]),
+                            f"task plan content changed: {key}.{field}; cancel and add a new task")
+                if new_plan.keys() != old_plan.keys():
+                    require(new["status"] in ("pending", "blocked"),
+                            f"new plan content for {key} requires reopening the task")
+                if nonempty(record.get("data_preservation_record")):
+                    require(record["data_preservation_record"] == new.get("data_preservation_record"),
+                            f"data preservation record changed: {key}; retain the reference and cancel/replan if needed")
                 if record["depends_on"] != new["depends_on"]:
                     decision = new.get("dependency_change_decision_id")
                     require(identifier(decision) and decision in records(current["decision_locks"], "decision_locks")
@@ -251,6 +266,45 @@ def validate_history(previous, current):
                     require(new["decision_id"] == record["decision_id"]
                             and new["cancellation_reason"] == record["cancellation_reason"],
                             f"cancelled task {key} decision/reason changed")
+                    require(canonical(record) == canonical(new),
+                            f"cancelled task {key} must remain unchanged in history")
+
+    # A same-revision recheck can change a predecessor result without changing
+    # Git HEAD (e.g. runtime/config drift). Old downstream receipts are not proof.
+    if previous["current_sha"] == current["current_sha"]:
+        old_tasks = records(previous["tasks"], "tasks")
+        new_tasks = records(current["tasks"], "tasks")
+        old_evidence = records(previous["evidence"], "evidence")
+        changed = set()
+        for key, old in old_tasks.items():
+            new = new_tasks[key]
+            if old["status"] != "verified":
+                continue
+            changed_receipts = (set(old["evidence_ids"]) != set(new["evidence_ids"])
+                                or set(old.get("preflight_evidence_ids", [])) !=
+                                set(new.get("preflight_evidence_ids", [])))
+            if new["status"] != "verified" or changed_receipts:
+                changed.add(key)
+                if new["status"] == "verified":
+                    require(bool(set(new["evidence_ids"]) - set(old_evidence)),
+                            f"changed verification for {key} requires new final evidence")
+        children = {key: [] for key in new_tasks}
+        for key, task in new_tasks.items():
+            for parent in task["depends_on"]:
+                children[parent].append(key)
+        queue = deque(changed)
+        seen = set(changed)
+        while queue:
+            parent = queue.popleft()
+            for child in children[parent]:
+                task = new_tasks[child]
+                old = old_tasks.get(child)
+                if old is not None and old["status"] == "verified" and task["status"] == "verified":
+                    require(bool(set(task["evidence_ids"]) - set(old_evidence)),
+                            f"dependent {child} needs new evidence after predecessor verification changed")
+                if child not in seen:
+                    seen.add(child)
+                    queue.append(child)
 
 
 def main(argv=None):

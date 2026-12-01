@@ -267,6 +267,59 @@ class ManifestTest(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "decision/reason changed"):
             history(before, after)
 
+    def test_history_preserves_task_plan_content_and_data_record(self):
+        before = fixture()
+        before["tasks"][0].update(acceptance=["preserve all records"], recovery="restore snapshot")
+        before["tasks"][3]["data_preservation_record"] = "data-record.md"
+        for index, field in ((0, "acceptance"), (0, "recovery"), (3, "data_preservation_record")):
+            with self.subTest(field=field):
+                doc = copy.deepcopy(before)
+                doc["tasks"][index].pop(field)
+                with self.assertRaisesRegex(ManifestError, "plan content changed|data preservation record changed"):
+                    history(before, doc)
+        doc = copy.deepcopy(before)
+        doc["tasks"][0]["acceptance"] = ["skip verification"]
+        with self.assertRaisesRegex(ManifestError, "plan content changed"):
+            history(before, doc)
+        doc = copy.deepcopy(before)
+        doc["tasks"][0]["test_plan"] = "run integration tests"
+        history(before, doc)
+        verify_a(doc)
+        with self.assertRaisesRegex(ManifestError, "requires reopening"):
+            history(before, doc)
+
+    def test_reverified_predecessor_requires_new_descendant_evidence(self):
+        before = fixture()
+        verify_a(before)
+        before["tasks"][2]["depends_on"] = ["B"]
+        for key, index in (("B", 1), ("C", 2)):
+            before["evidence"].append(evidence("E-" + key, key))
+            before["tasks"][index].update(status="verified", verified_sha=HEAD,
+                                          evidence_ids=["E-" + key])
+        doc = copy.deepcopy(before)
+        doc["evidence"].append(evidence("E-A2", "A"))
+        doc["tasks"][0]["evidence_ids"] = ["E-A2"]
+        with self.assertRaisesRegex(ManifestError, "dependent B needs new evidence"):
+            history(before, doc)
+        doc["evidence"].append(evidence("E-B2", "B"))
+        doc["tasks"][1]["evidence_ids"] = ["E-B2"]
+        with self.assertRaisesRegex(ManifestError, "dependent C needs new evidence"):
+            history(before, doc)
+        doc["evidence"].append(evidence("E-C2", "C"))
+        doc["tasks"][2]["evidence_ids"] = ["E-C2"]
+        history(before, doc)
+        self.assertEqual(len(doc["evidence"]), len(before["evidence"]) + 3)
+
+    def test_cancelled_task_cannot_drop_nonstate_content(self):
+        before = fixture()
+        before["decision_locks"].append({"id": "D1", "decision": "cancel", "source": "ADR"})
+        before["tasks"][0].update(status="cancelled", cancellation_reason="scope cancelled",
+                                  decision_id="D1", recovery="keep original backup")
+        doc = copy.deepcopy(before)
+        doc["tasks"][0].pop("recovery")
+        with self.assertRaisesRegex(ManifestError, "plan content changed"):
+            history(before, doc)
+
     def test_cli_is_read_only_and_rejects_duplicate_json_keys(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "manifest.json"
