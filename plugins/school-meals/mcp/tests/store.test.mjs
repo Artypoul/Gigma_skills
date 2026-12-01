@@ -241,3 +241,13 @@ test('export requires physical anchors, not just trusted coordinates',async t=>{
   const op=new ExportService(f.db,{school:'school',actor:'operator'},new Map([['synthetic',provider]]));
   await assert.rejects(op.prepare(f.j.versionId,target),/EXPORT_ROW_ANCHOR_REQUIRED/);
 });
+
+test('an additional unresolved identity donor blocks otherwise complete reconciliation',t=>{
+  const {actor,reg,roster,stage}=setup(t),op=actor('operator'),r=op.commit(stage(reg('roster',roster()))),m=month(r);
+  m.observations.push({...m.observations[1],raw:null,complete:false,identityConflict:true,originRef:'unidentified physical cell',ref:'identity-candidate'});
+  m.forecasts=[{date:'2026-11-03',from:'2026-11-02',ref:'forecast'}];
+  const v=op.commit(stage(reg('month',m)));
+  assert.equal(v.status,'partial');assert.equal(v.report.totals.attendanceConflicts,1);
+  assert.equal(v.report.comparison.difference,null);assert.equal(v.report.forecast.cells.length,0);
+  assert.equal(op.journalPage(v.versionId).sourceIssues[0].code,'IDENTITY_DONOR_CONFLICT');
+});

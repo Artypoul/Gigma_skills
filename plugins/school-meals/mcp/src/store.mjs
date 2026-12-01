@@ -158,7 +158,7 @@ export class SchoolMealsStore {
     const calendar=p.calendar,observations=p.observations;
     check(Array.isArray(calendar)&&Array.isArray(observations)&&calendar.length<=100000&&observations.length<=100000,'INVALID_MONTH_SOURCE');
     check(calendar.every(c=>c&&rosterKeys.has(c.rowKey)&&dateSet.has(c.date)&&[true,false,null].includes(c.eligible)&&str(c.ref))&&unique(calendar,c=>key(c.rowKey,c.date)),'INVALID_CALENDAR');
-    check(observations.every(o=>o&&str(o.studentId)&&str(o.class)&&day(o.date)&&str(o.ref)&&scalar(o.raw)&&['complete','blankIsPresent','nIsAbsence'].every(k=>typeof o[k]==='boolean'))&&unique(observations,o=>o.ref),'INVALID_OBSERVATIONS');
+    check(observations.every(o=>o&&str(o.studentId)&&str(o.class)&&day(o.date)&&str(o.ref)&&scalar(o.raw)&&['complete','blankIsPresent','nIsAbsence'].every(k=>typeof o[k]==='boolean'))&&unique(observations,o=>o.ref)&&observations.every(o=>o.identityConflict===undefined||o.identityConflict===true&&o.raw===null&&o.complete===false&&str(o.originRef)),'INVALID_OBSERVATIONS');
     const cal=index(calendar,c=>key(c.rowKey,c.date));
     const obs=new Map();
     for(const o of observations){const k=key(o.studentId,o.date),list=obs.get(k)??[];list.push(o);obs.set(k,list);}
@@ -178,9 +178,9 @@ export class SchoolMealsStore {
         row.cells.push({date,ref:'db/'+source.id+'/'+encodeURIComponent(e.row_key)+'/'+date,value:null});
         if(e.student_id&&m){
           const all=obs.get(key(e.student_id,date))??[],ds=all.filter(o=>norm(o.class)===m.normalized);
-          if(ds.length===1){const o=ds[0];donor.days.push({date,ref:source.id+'/'+o.ref,raw:o.raw,complete:o.complete,blankIsPresent:o.blankIsPresent,nIsAbsence:o.nIsAbsence});}
-          else if(ds.length>1||all.length){
-            const conflict=ds.length>1?ds:all,code=ds.length>1?'DUPLICATE_DONOR':'WRONG_CLASS_DONOR';
+          if(ds.length===1&&!ds[0].identityConflict){const o=ds[0];donor.days.push({date,ref:source.id+'/'+o.ref,raw:o.raw,complete:o.complete,blankIsPresent:o.blankIsPresent,nIsAbsence:o.nIsAbsence});}
+          else if(ds.length||all.length){
+            const conflict=ds.length?ds:all,code=ds.some(o=>o.identityConflict)?'IDENTITY_DONOR_CONFLICT':ds.length>1?'DUPLICATE_DONOR':'WRONG_CLASS_DONOR';
             const refs=conflict.map(o=>source.id+'/'+o.ref);
             issues.push({rowKey:e.row_key,date,code});
             donor.days.push({date,ref:refs[0],raw:null,complete:false,blankIsPresent:false,nIsAbsence:false,sourceConflict:{code,refs}});

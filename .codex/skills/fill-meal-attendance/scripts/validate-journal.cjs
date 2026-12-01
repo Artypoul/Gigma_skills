@@ -71,7 +71,7 @@ function auditMealJournal(doc, mode = "verify") {
       let conflict=null;
       if(own(d,"sourceConflict")){
         const c=object(d.sourceConflict,"source conflict");
-        assert(["DUPLICATE_DONOR","WRONG_CLASS_DONOR"].includes(c.code)&&d.complete===false&&d.raw===null,"invalid source conflict");
+        assert(["DUPLICATE_DONOR","WRONG_CLASS_DONOR","IDENTITY_DONOR_CONFLICT"].includes(c.code)&&d.complete===false&&d.raw===null,"invalid source conflict");
         const refs=array(c.refs,"source conflict references");
         assert(refs.length>=(c.code==="DUPLICATE_DONOR"?2:1)&&refs[0]===d.ref&&refs.every(nonempty)&&new Set(refs).size===refs.length,"invalid source conflict references");
         for(const ref of refs.slice(1)){assert(!sourceAddresses.has(ref),"duplicate source conflict reference");sourceAddresses.add(ref);}
@@ -139,7 +139,7 @@ function auditMealJournal(doc, mode = "verify") {
       else if(correction){
         attendance=correction.absence?"A":"P";reason="confirmed correction";evidence=correction.evidence;value=correction.absence?1:null;
       }else if(donor?.conflict){
-        attendance="C";reason=donor.conflict==="DUPLICATE_DONOR"?"duplicate donor":"wrong class donor";
+        attendance="C";reason=donor.conflict==="DUPLICATE_DONOR"?"duplicate donor":donor.conflict==="WRONG_CLASS_DONOR"?"wrong class donor":"unconfirmed donor identity";
       }else if(raw===1){
         if(empty(old)||oldMark===1){attendance="A";reason="source absence";value=1;}
         else{attendance="C";reason="conflicting target code";}

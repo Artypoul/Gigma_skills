@@ -94,3 +94,16 @@ test('trusted stable donor IDs are namespace-scoped and override name changes, n
   delete cfg.identities;cfg.sheets[0].blocks[0].externalIdNamespace='unknown';
   assert.equal(attendanceFromWorkbook(workbook,cfg,roster,{rosterId:'r'}).observations.length,0);
 });
+
+test('unidentified homonym emits candidate conflicts, never assigns the same raw value',()=>{
+  const workbook=book([['ФИО','ID',2],['Same Name','a',8],['Same Name','b',null],['Same Name',null,5]]);
+  const cfg={sheets:[{sheetId:'7',blocks:[{header:1,first:2,last:4,className:'7 A',externalIdLabels:['ID'],externalIdNamespace:'test',dateHeaders:[{column:3,date:'2026-11-02'}],monthAnchor:'2026-11',complete:true,blankIsPresent:true,nIsAbsence:true}]}]};
+  const roster={versionId:'r',entries:['a','b'].map(id=>({name:'Same Name',class:'7 A',studentId:id,externalIds:[{namespace:'test',externalId:id}]}))};
+  const p=attendanceFromWorkbook(workbook,cfg,roster,{rosterId:'r'});
+  assert.equal(p.observations.length,4);
+  const uncertain=p.observations.filter(o=>o.identityConflict);
+  assert.deepEqual(uncertain.map(o=>o.studentId),['a','b']);
+  assert.ok(uncertain.every(o=>o.raw===null&&!o.complete&&o.originRef==='7:4:3'));
+  assert.equal(new Set(p.observations.map(o=>o.ref)).size,4);
+  assert.equal(p.unmatchedSourceRows[0].code,'AMBIGUOUS_DONOR');
+});

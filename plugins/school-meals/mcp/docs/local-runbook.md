@@ -153,3 +153,9 @@ donor is globally denied as an export target. Input order does not create
 another source version. Cross-file duplicate student/day donors remain
 conflicts. The MCP tools list_rosters and list_journals discover accessible
 version IDs after restart, without pupil names or source credentials.
+
+When an unmatched donor has plausible same-name recipients, candidate
+conflict observations retain the original cell reference and never assign
+its raw value. A matching candidate conflict blocks factual attendance and
+forecasting even if another donor row was successfully matched. Resolve
+with a new trusted source/individual correction.

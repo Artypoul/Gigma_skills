@@ -105,7 +105,17 @@ export function attendanceFromWorkbook(workbook,config,roster,scope){
     check(stable.length<=1,'INVALID_IDENTITY_MAPPING');
     if(decision&&stable.length)check(stable[0].studentId===decision.studentId,'IDENTITY_DECISION_CONFLICT');
     const candidates=decision?roster.entries.filter(e=>e.studentId===decision.studentId):r.externalId?stable:roster.entries.filter(e=>e.studentId&&normal(e.name)===normal(r.name)&&normal(e.class)===normal(r.class));
-    if(candidates.length!==1||!string(r.class)){unmatched.push({rowKey:r.rowKey,code:candidates.length>1?'AMBIGUOUS_DONOR':'UNMATCHED_DONOR'});continue;}
+    if(candidates.length!==1||!string(r.class)){
+      unmatched.push({rowKey:r.rowKey,code:candidates.length>1?'AMBIGUOUS_DONOR':'UNMATCHED_DONOR'});
+      // An unresolved donor that could be a recipient is not equivalent to
+      // an absent observation. Emit only candidate-conflict evidence; never
+      // assign its raw attendance value to any candidate.
+      const possible=candidates.length>1?candidates:roster.entries.filter(e=>e.studentId&&normal(e.name)===normal(r.name)&&string(r.name));
+      if(string(r.class))for(const e of possible)for(const d of r.days){
+        observations.push({...d,studentId:e.studentId,class:r.class,raw:null,complete:false,identityConflict:true,originRef:d.ref,ref:JSON.stringify(['identity-candidate',d.ref,e.studentId])});
+      }
+      continue;
+    }
     for(const d of r.days)observations.push({...d,studentId:candidates[0].studentId,class:r.class});
   }
   // Source rows not in the benefit roster are retained in the trusted raw
