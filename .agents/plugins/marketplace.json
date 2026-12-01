@@ -350,6 +350,22 @@
       "interface": {
         "displayName": "DDD Highload Refactoring"
       }
+    },
+    {
+      "name": "fastapi-deep-implementation",
+      "source": {
+        "source": "local",
+        "path": "./plugins/fastapi-deep-implementation"
+      },
+      "description": "Глубокая реализация Python/FastAPI backend: контракты, DDD, SQLAlchemy/PostgreSQL, асинхронность, durable jobs, SSE/WebSocket, multi-tenancy, надёжность и проверка работающих сценариев.",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools",
+      "interface": {
+        "displayName": "FastAPI Deep Implementation"
+      }
     }
   ]
 }
