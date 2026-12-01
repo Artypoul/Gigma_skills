@@ -50,6 +50,7 @@ operator and approver host configs; actor/school are not MCP arguments.
 | register-academic-year | year, start, end (separate approver; no overlap) |
 | register-roster | fileId, mappingVersion, mapping, scope {year,category,mealType,start,end}, actors |
 | register-month | fileId, mappingVersion, mapping, scope {rosterId,start,end,calendar,attendanceDrivesMeal,attendanceRuleRef,optional control/facts/corrections/forecasts}, actors |
+| register-month-batch | files [{fileId,mappingVersion,mapping}], shared monthly scope, actors |
 | preview-import | importId |
 | approve-import | importId, planHash |
 | register-copy | fileId, template, actors |
@@ -144,3 +145,11 @@ physical revision, mapping version and semantic scope; a semester workbook
 can be imported for separate months. Legacy captures remain readable;
 re-registering an old physical snapshot under the scoped version is a new
 synthetic source, so inspect its staged version before approval.
+
+For multiple class workbooks, use register-month-batch with a complete
+trusted list of source IDs. Each workbook is independently captured and
+mapped; observation addresses include the physical file ID, and every
+donor is globally denied as an export target. Input order does not create
+another source version. Cross-file duplicate student/day donors remain
+conflicts. The MCP tools list_rosters and list_journals discover accessible
+version IDs after restart, without pupil names or source credentials.

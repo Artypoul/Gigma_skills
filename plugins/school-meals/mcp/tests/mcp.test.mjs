@@ -40,6 +40,9 @@ test('stdio MCP: initialize, list, schemas, trusted approval, scoped read, real 
     const receipt=value(await call('commit_import',args));
     assert.equal(receipt.status,'approved');assert.equal(receipt.entries,undefined);
     assert.deepEqual(value(await call('commit_import',args)),receipt);
+    const versions=value(await call('list_rosters',{limit:1}));
+    assert.equal(versions.rows[0].versionId,receipt.versionId);
+    assert.deepEqual(value(await call('list_journals',{rosterId:receipt.versionId})).rows,[]);
     const page=value(await call('get_roster',{versionId:receipt.versionId,limit:1}));
     assert.equal(page.entries.length,1);assert.equal(page.entries[0].name,undefined);
     assert.equal(value(await call('get_run',{importId:p.importId})).status,'committed');

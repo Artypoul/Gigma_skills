@@ -25,6 +25,8 @@ export function toolsFor(store,exports){
       if(r.report){const {report,issues,...summary}=r;return {...summary,totals:report.totals,comparison:report.comparison,issueCount:issues.length};}
       return r;
     },false),
+    tool('list_rosters','Find accessible approved/partial registry versions and their scope, without names.',object({offset:integer(0,100000),limit:integer(1,100)},[]),a=>store.listRosters(a.offset,a.limit),true),
+    tool('list_journals','Find accessible journal revisions for a selected registry, without names.',object({rosterId:str,offset:integer(0,100000),limit:integer(1,100)},['rosterId']),a=>store.listJournals(a.rosterId,a.offset,a.limit),true),
     tool('get_roster','Read a paginated synthetic registry. Names are omitted.',pageSchema,a=>store.rosterPage(a.versionId,a.offset,a.limit),true),
     tool('get_month_journal','Read verified monthly totals and a paginated grid; no names.',pageSchema,a=>store.journalPage(a.versionId,a.offset,a.limit),true),
     tool('get_run','Get the state of a scoped import.',object({importId:str},['importId']),a=>store.runStatus(a.importId),true)

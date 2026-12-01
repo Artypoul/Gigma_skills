@@ -358,6 +358,18 @@ export class SchoolMealsStore {
     const payload=parse(i.payload);
     return {importId:id,kind:i.kind,status:receipt?'committed':'staged',versionId:receipt?.result_id??null,rows:i.kind==='roster'?payload.length:payload.rows};
   }
+  listRosters(offset=0,limit=25){
+    this.#role(['operator','approver','reader']);
+    check(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100,'INVALID_PAGE');
+    const rows=this.#all('SELECT r.id AS versionId,r.year_id AS year,r.category,r.meal_type AS mealType,r.start,r.end,r.revision,r.status FROM rosters r JOIN source_access a ON a.school_id=r.school_id AND a.source_id=r.source_id WHERE r.school_id=? AND a.actor_id=? ORDER BY r.end DESC,r.year_id,r.category,r.meal_type,r.revision DESC,r.id LIMIT ? OFFSET ?',this.#actor,limit+1,offset);
+    return {rows:rows.slice(0,limit),nextOffset:rows.length>limit?offset+limit:null};
+  }
+  listJournals(rosterId,offset=0,limit=25){
+    this.#role(['operator','approver','reader']);this.#roster(rosterId);
+    check(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100,'INVALID_PAGE');
+    const rows=this.#all("SELECT j.id AS versionId,j.revision,p.start,p.end,coalesce(v.status,'verification-pending') AS status FROM journals j JOIN periods p ON p.school_id=j.school_id AND p.id=j.period_id JOIN source_access a ON a.school_id=j.school_id AND a.source_id=j.source_id LEFT JOIN verified_journals v ON v.school_id=j.school_id AND v.journal_id=j.id WHERE j.school_id=? AND p.roster_id=? AND a.actor_id=? ORDER BY p.end DESC,j.revision DESC,j.id LIMIT ? OFFSET ?",rosterId,this.#actor,limit+1,offset);
+    return {rows:rows.slice(0,limit),nextOffset:rows.length>limit?offset+limit:null};
+  }
   rosterPage(id,offset=0,limit=25){
     check(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100,'INVALID_PAGE');
     const {entries,...summary}=this.readRoster(id);

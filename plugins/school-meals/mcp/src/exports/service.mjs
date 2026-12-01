@@ -57,7 +57,7 @@ export function registerSyntheticCopy(db,{school,provider,fileId,template,actors
   return transaction(db,()=>{
     check(!db.prepare('SELECT 1 FROM forbidden_targets WHERE provider=? AND file_id=?').get(provider,fileId),'TARGET_FORBIDDEN');
     check(!db.prepare('SELECT 1 FROM export_targets WHERE provider=? AND file_id=?').get(provider,fileId),'TARGET_ALREADY_REGISTERED');
-    check(!db.prepare("SELECT 1 FROM sources WHERE source_key=? OR json_extract(payload,'$.workbook.fileId')=?").get(fileId,fileId),'TARGET_FORBIDDEN');
+    check(!db.prepare("SELECT 1 FROM sources WHERE source_key=? OR json_extract(payload,'$.workbook.fileId')=? OR EXISTS(SELECT 1 FROM json_each(sources.payload,'$.workbooks') w WHERE json_extract(w.value,'$.fileId')=?)").get(fileId,fileId,fileId),'TARGET_FORBIDDEN');
     db.prepare('INSERT INTO export_targets VALUES(?,?,?,?,?)').run(school,id,provider,fileId,json(template));
     for(const a of new Set(actors)){
       check(db.prepare('SELECT 1 FROM roles WHERE school_id=? AND actor_id=?').get(school,a),'ACCESS_DENIED');
@@ -79,7 +79,7 @@ export class ExportService {
     check(t,'ACCESS_DENIED');
     check(!this.#db.prepare('SELECT 1 FROM forbidden_targets WHERE provider=? AND file_id=?').get(t.provider,t.file_id),'TARGET_FORBIDDEN');
     // A captured donor/roster workbook can never become an export target.
-    check(!this.#db.prepare("SELECT 1 FROM sources WHERE source_key=? OR json_extract(payload,'$.workbook.fileId')=?").get(t.file_id,t.file_id),'TARGET_FORBIDDEN');
+    check(!this.#db.prepare("SELECT 1 FROM sources WHERE source_key=? OR json_extract(payload,'$.workbook.fileId')=? OR EXISTS(SELECT 1 FROM json_each(sources.payload,'$.workbooks') w WHERE json_extract(w.value,'$.fileId')=?)").get(t.file_id,t.file_id,t.file_id),'TARGET_FORBIDDEN');
     return t;
   }
   #provider(t){const p=this.#providers.get(t.provider);check(p&&typeof p.read==='function'&&typeof p.writeCells==='function','PROVIDER_NOT_CONFIGURED');return p;}
@@ -148,7 +148,12 @@ export class ExportService {
       check(a&&a.location===rowLocation(m.sheetId,m.row)&&a.kinds.has('student-name')&&a.kinds.has('student-class'),'EXPORT_ROW_ANCHOR_REQUIRED');
       check(identityCounts.get(json([normalized(e.name),normalized(e.class)]))===1||a.kinds.has('student-id'),'EXPORT_STABLE_ID_ANCHOR_REQUIRED');
     };
-    const requireDate=m=>check(Number.isSafeInteger(m.headerRow)&&m.headerRow>0&&m.headerRow<m.row&&dateAnchors.get(coord(m.sheetId,m.headerRow,m.column))===m.date,'EXPORT_DATE_ANCHOR_REQUIRED');
+    const requireDate=m=>{
+      check(Number.isSafeInteger(m.headerRow)&&m.headerRow>0&&m.headerRow<m.row&&dateAnchors.get(coord(m.sheetId,m.headerRow,m.column))===m.date,'EXPORT_DATE_ANCHOR_REQUIRED');
+      // When a later repeated header for this column is present, never
+      // bind a cell in that block to an earlier block's date.
+      check(!template.some(h=>h.kind==='date-header'&&h.sheetId===m.sheetId&&h.column===m.column&&h.row>m.headerRow&&h.row<m.row),'EXPORT_DATE_ANCHOR_MISMATCH');
+    };
     const count=(row,metric)=>{
       check(row&&['absences','visits','meals','marksInGrid','attendanceUnknown','attendanceConflicts','mealUnknown','mealConflicts','directMeals','attendanceBasedMeals'].includes(metric)&&Object.hasOwn(row,metric),'INVALID_METRIC_MAPPING');
       if(metric==='absences'&&(row.attendanceUnknown||row.attendanceConflicts))return null;

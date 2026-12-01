@@ -34,6 +34,30 @@ export async function executeAdmin(host,command,input){
     forbidExportTarget(db,{school,provider:'xlsx',fileId:input.fileId});
     return {sourceVersionId,kind};
   }
+  if(command==='register-month-batch'){
+    requireRole('operator');check(reader,'XLSX_PROVIDER_NOT_CONFIGURED');
+    check(Array.isArray(input.files)&&input.files.length>0&&input.files.length<=128&&input.files.every(f=>f&&typeof f.fileId==='string'&&f.fileId.length>0&&typeof f.mappingVersion==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(f.mappingVersion))&&new Set(input.files.map(f=>f.fileId)).size===input.files.length,'INVALID_BATCH_FILES');
+    const roster=store.readRosterForImport(input.scope.rosterId);
+    // Canonical batch ordering makes the same logical capture idempotent.
+    const files=[...input.files].sort((a,b)=>a.fileId<b.fileId?-1:a.fileId>b.fileId?1:0);
+    const captures=files.map(f=>{
+      const workbook=reader.read(f.fileId);
+      return attendanceFromWorkbook(workbook,f.mapping,roster,input.scope);
+    });
+    const combined={...input.scope,
+      observations:captures.flatMap(c=>c.observations.map(o=>({...o,ref:JSON.stringify([c.workbook.fileId,o.ref])}))),
+      workbooks:captures.map(c=>c.workbook),
+      physicalInventory:captures.map(c=>({fileId:c.workbook.fileId,rows:c.physicalInventory})),
+      unmatchedSourceRows:captures.flatMap(c=>c.unmatchedSourceRows.map(r=>({...r,fileId:c.workbook.fileId})))
+    };
+    const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+    const sourceKey='month-batch:'+digest(files.map(f=>f.fileId));
+    const version=digest([input.scope.rosterId,input.scope.start,input.scope.end,files.map((f,i)=>[f.fileId,f.mappingVersion,captures[i].workbook.version])]);
+    // Fail closed on every donor identity, even after host reconfiguration.
+    for(const f of files)forbidExportTarget(db,{school,provider:'xlsx',fileId:f.fileId});
+    const sourceVersionId=registerSyntheticSource(db,{school,sourceKey,version,kind:'month',payload:combined,actors:input.actors});
+    return {sourceVersionId,kind:'month',files:files.length};
+  }
   if(command==='preview-import')return store.preview(input.importId);
   if(command==='approve-import')return store.approve(input.importId,input.planHash);
   if(command==='register-copy'){
