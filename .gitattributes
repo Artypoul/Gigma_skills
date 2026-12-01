@@ -39,3 +39,7 @@ plugins/devops-skills/** text=auto eol=lf
 # Svelte Design Review: preserve upstream snapshot bytes, including line endings.
 plugins/svelte-design-review/skills/svelte-design-review/references/upstream/** -text
 .codex/skills/svelte-design-review/references/upstream/** -text
+
+# FastAPI Deep Implementation: preserve original upstream bytes and line endings.
+plugins/fastapi-deep-implementation/skills/fastapi-deep-implementation/references/upstream/** -text
+.codex/skills/fastapi-deep-implementation/references/upstream/** -text

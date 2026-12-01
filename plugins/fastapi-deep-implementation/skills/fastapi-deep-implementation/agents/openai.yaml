@@ -1,0 +1,4 @@
+interface:
+  display_name: "FastAPI Deep Implementation"
+  short_description: "Глубокая разработка FastAPI, DDD и runtime-сервисов"
+  default_prompt: "Примени $fastapi-deep-implementation: реализуй задачу до проверенного результата с учетом кода, контрактов, отказов и тестов."

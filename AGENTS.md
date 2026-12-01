@@ -106,6 +106,13 @@
 - Вход: `ddd-highload-refactoring` — рефакторинг существующих backend/distributed систем: DDD, FastAPI, нагрузка, конкурентность, стриминг, data ownership, безопасные миграции, восстановление и измеримые verification gates. По умолчанию аудит/план, реализация только по запросу.
 - Канон: `plugins/ddd-highload-refactoring/skills/ddd-highload-refactoring/`; зеркало: `.codex/skills/ddd-highload-refactoring/`. Дополняет `ddd-api-standard`, не заменяет его; подключает Perun и выбранный Fable/Superpowers lifecycle при доступности. Без обязательного дробления на микросервисы. Источники закреплены по SHA; runtime evidence не имитировать.
 
+### FastAPI Deep Implementation — скилл разработчика
+
+- Вход: `fastapi-deep-implementation` — реализация и исправление Python/FastAPI backend: контракты, DDD/use cases, SQLAlchemy/PostgreSQL/Alembic, async/capacity, durable jobs, SSE/WebSocket, tenant isolation и надёжность.
+- Канон: `plugins/fastapi-deep-implementation/skills/fastapi-deep-implementation/`; зеркало: `.codex/skills/fastapi-deep-implementation/`. По поручению на разработку выполняет полный функциональный срез до проверок и review; явные read-only/plan-only ограничения сохраняются.
+- Нормативный API-слой — доступный `ddd-api-standard`; оркестрация следует выбранному Fable/Superpowers lifecycle; Perun/Compound Engineering подключаются по риску и доступности. Скилл не заменяет эти пакеты и не устанавливает их автоматически.
+- Пять upstream источников закреплены в `sources.json`; полные выбранные каталоги и лицензии сохранены как неактивный справочный архив. Перед адаптацией примеров обязательны version check и `references/upstream-errata.md`. Проверка snapshot не означает проверку runtime.
+
 ### Frontend workflow
 Generic frontend engineering skills for reusable project work, not tied to Gigma-only business logic.
 - Вход: **`frontend-plan`** — планирует frontend-задачу до кода: читает правила репо, текущий контекст и живой код, затем возвращает scope, контракты, риски и verification.

@@ -118,6 +118,11 @@
       "name": "ddd-highload-refactoring",
       "source": "./plugins/ddd-highload-refactoring",
       "description": "DDD Highload Refactoring — evidence-based brownfield refactoring of backend and distributed services: domain boundaries, FastAPI, data integrity, concurrency, capacity, resilience and safe migration."
+    },
+    {
+      "name": "fastapi-deep-implementation",
+      "source": "./plugins/fastapi-deep-implementation",
+      "description": "Глубокая реализация Python/FastAPI backend: контракты, DDD, SQLAlchemy/PostgreSQL, асинхронность, durable jobs, SSE/WebSocket, multi-tenancy, надёжность и проверка работающих сценариев."
     }
   ]
 }

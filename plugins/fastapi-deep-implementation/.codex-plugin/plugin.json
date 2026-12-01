@@ -1,0 +1,36 @@
+{
+  "name": "fastapi-deep-implementation",
+  "version": "1.0.0",
+  "description": "Глубокая реализация Python/FastAPI backend: контракты, DDD, SQLAlchemy/PostgreSQL, асинхронность, durable jobs, SSE/WebSocket, multi-tenancy, надёжность и проверка работающих сценариев.",
+  "author": {
+    "name": "Gigma Skills contributors"
+  },
+  "license": "MIT AND Apache-2.0",
+  "repository": "https://github.com/Artypoul/Gigma_skills",
+  "skills": "./skills/",
+  "keywords": [
+    "fastapi",
+    "python",
+    "implementation",
+    "ddd",
+    "async",
+    "postgresql",
+    "streaming",
+    "reliability"
+  ],
+  "interface": {
+    "displayName": "FastAPI Deep Implementation",
+    "shortDescription": "Глубокая разработка FastAPI и runtime-сервисов",
+    "longDescription": "Глубокая реализация Python/FastAPI backend: контракты, DDD, SQLAlchemy/PostgreSQL, асинхронность, durable jobs, SSE/WebSocket, multi-tenancy, надёжность и проверка работающих сценариев.",
+    "developerName": "Gigma Skills contributors",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Примени $fastapi-deep-implementation: реализуй задачу до проверенного результата с учетом кода, контрактов, отказов и тестов."
+    ]
+  }
+}
