@@ -348,3 +348,13 @@ test('numbered report slots reconstruct the exact JSON and reject gaps before wr
   const bad=new ExportService(f.db,{school:'school',actor:'operator'},new Map([['synthetic',{...provider,read:async()=>({...structuredClone(book),fileId:'bad-chunks'})}]]));
   await assert.rejects(bad.prepare(f.j.versionId,invalid),/REPORT_MAPPING_REQUIRED/);
 });
+
+
+test('a matched class cannot hide a contradictory stable-ID observation from another class',t=>{
+  const {actor,reg,roster,stage}=setup(t),op=actor('operator'),r=op.commit(stage(reg('roster',roster()))),m=month(r);
+  m.observations.push({...m.observations[1],class:'7 B',raw:8,ref:'stable-id-wrong-class'});
+  const v=op.commit(stage(reg('month',m)));
+  assert.equal(v.status,'partial');assert.equal(v.report.totals.attendanceConflicts,1);
+  assert.equal(v.report.comparison.difference,null);
+  assert.equal(op.journalPage(v.versionId).sourceIssues[0].code,'WRONG_CLASS_DONOR');
+});

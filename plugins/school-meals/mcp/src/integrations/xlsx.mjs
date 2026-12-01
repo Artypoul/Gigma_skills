@@ -1,4 +1,4 @@
-import { realpathSync, statSync } from 'node:fs';
+import { realpathSync, lstatSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { isAbsolute, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,7 @@ export function localPathIdentity(path){
   return createHash('sha256').update(process.platform==='win32'?canonical.toLowerCase():canonical).digest('hex');
 }
 const validId=id=>typeof id==='string'&&id.trim().length>0&&id.length<=512;
+const plainFile=path=>{const s=lstatSync(path);return s.isFile()&&!s.isSymbolicLink()&&s.nlink===1;};
 // Optional Python 3 standard-library bridge. The model never chooses a
 // filename, executable, source ID mapping or working directory.
 export class XlsxReader {
@@ -18,14 +19,15 @@ export class XlsxReader {
     this.#python=pythonExecutable;
     this.#files=new Map(allowedFiles.map(f=>{
       check(f&&validId(f.id)&&isAbsolute(f.path)&&extname(f.path).toLowerCase()==='.xlsx','INVALID_XLSX_REGISTRATION');
-      const path=realpathSync(f.path);check(statSync(path).isFile(),'INVALID_XLSX_REGISTRATION');
+      check(plainFile(f.path),'INVALID_XLSX_REGISTRATION');
+      const path=realpathSync(f.path);check(plainFile(path),'INVALID_XLSX_REGISTRATION');
       return [f.id,{path,original:f.path}];
     }));
     check(this.#files.size===allowedFiles.length&&new Set([...this.#files.values()].map(f=>localPathIdentity(f.path))).size===allowedFiles.length,'XLSX_BINDING_CONFLICT');
   }
   read(id){
     const f=this.#files.get(id);check(f,'ACCESS_DENIED');
-    check(realpathSync(f.original)===f.path&&statSync(f.path).isFile(),'SOURCE_PATH_CHANGED');
+    check(plainFile(f.original)&&realpathSync(f.original)===f.path&&plainFile(f.path),'SOURCE_PATH_CHANGED');
     const result=spawnSync(this.#python,[fileURLToPath(new URL('./xlsx_bridge.py',import.meta.url)),f.path],{encoding:'utf8',timeout:15000,maxBuffer:32*1024*1024,windowsHide:true,shell:false});
     check(result.status===0&&!result.error,'XLSX_READ_FAILED');
     const snapshot=JSON.parse(result.stdout);return {...snapshot,fileId:id};
@@ -39,8 +41,9 @@ export class XlsxCopyProvider{
     const forbidden=new Set(forbiddenPaths.map(localPathIdentity));
     this.#files=new Map(allowedCopies.map(f=>{
       check(f&&validId(f.id)&&isAbsolute(f.path)&&extname(f.path).toLowerCase()==='.xlsx','INVALID_XLSX_REGISTRATION');
-      const path=realpathSync(f.path),pathIdentity=localPathIdentity(path),st=statSync(path);
-      check(!forbidden.has(pathIdentity)&&st.isFile()&&st.nlink===1,'TARGET_FORBIDDEN');
+      check(plainFile(f.path),'TARGET_FORBIDDEN');
+      const path=realpathSync(f.path),pathIdentity=localPathIdentity(path);
+      check(!forbidden.has(pathIdentity)&&plainFile(path),'TARGET_FORBIDDEN');
       return [f.id,{path,original:f.path,pathIdentity}];
     }));
     check(this.#files.size===allowedCopies.length&&new Set([...this.#files.values()].map(f=>f.pathIdentity)).size===allowedCopies.length,'XLSX_BINDING_CONFLICT');
@@ -49,8 +52,7 @@ export class XlsxCopyProvider{
   }
   pathIdentity(id){
     const f=this.#files.get(id);check(f,'TARGET_FORBIDDEN');
-    const st=statSync(f.path);
-    check(localPathIdentity(f.original)===f.pathIdentity&&st.isFile()&&st.nlink===1,'SOURCE_PATH_CHANGED');
+    check(plainFile(f.original)&&localPathIdentity(f.original)===f.pathIdentity&&plainFile(f.path),'SOURCE_PATH_CHANGED');
     return f.pathIdentity;
   }
   read(id){return {...this.#reader.read(id),pathIdentity:this.pathIdentity(id)};}

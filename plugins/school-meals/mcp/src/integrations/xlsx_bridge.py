@@ -10,6 +10,7 @@ import posixpath
 import re
 import sys
 import os
+import stat
 import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
@@ -19,6 +20,7 @@ REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 PKG = "http://schemas.openxmlformats.org/package/2006/relationships"
 MAX_FILE = 16 * 1024 * 1024
 MAX_EXPANDED = 64 * 1024 * 1024
+MAX_SNAPSHOT = 32 * 1024 * 1024
 
 def tag(n):
     return "{" + NS + "}" + n
@@ -81,10 +83,44 @@ def parse_cell(c, shared):
             "formulaAttributes": None if f is None else f.attrib, "style": c.get("s"),
             "raw": raw, "rawType": t}
 
-def read_book(path):
-    with open(path, "rb") as f:
+def plain_file(st):
+    return (stat.S_ISREG(st.st_mode) and st.st_nlink == 1
+            and not getattr(st, "st_file_attributes", 0) & 0x400)
+
+def file_state(st):
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+def read_blob(path):
+    # Reject aliases/reparse points, special files and replacement during a
+    # read. O_NOFOLLOW/O_NONBLOCK protect the final component where available.
+    before = os.lstat(path)
+    require(plain_file(before) and before.st_size <= MAX_FILE)
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(path, flags), "rb") as f:
+        opened = os.fstat(f.fileno())
+        require(plain_file(opened) and file_state(opened) == file_state(before))
         blob = f.read(MAX_FILE + 1)
-    require(len(blob) <= MAX_FILE)
+        after = os.fstat(f.fileno())
+        current = os.lstat(path)
+        require(plain_file(after) and plain_file(current)
+                and file_state(after) == file_state(opened) == file_state(current)
+                and len(blob) == opened.st_size <= MAX_FILE)
+    return blob
+
+def encode_snapshot(snapshot):
+    # Shared strings may be referenced thousands of times. Bound the encoded
+    # projection incrementally before building an unbounded JSON string.
+    encoder = json.JSONEncoder(ensure_ascii=True, separators=(",", ":"), allow_nan=False)
+    output = io.StringIO()
+    size = 0
+    for part in encoder.iterencode(snapshot):
+        size += len(part)  # ensure_ascii means bytes == characters
+        require(size < MAX_SNAPSHOT)
+        output.write(part)
+    return output.getvalue()
+
+def read_book(path):
+    blob = read_blob(path)
     with zipfile.ZipFile(io.BytesIO(blob)) as z:
         info = z.infolist()
         require(len(info) <= 2048 and sum(x.file_size for x in info) <= MAX_EXPANDED)
@@ -110,9 +146,11 @@ def read_book(path):
         shared = []
         if "xl/sharedStrings.xml" in names:
             shared = [text_runs(si) for si in xml(z, "xl/sharedStrings.xml").findall(tag("si"))]
+            require(all(len(s.encode("utf-16-le")) <= 65534 for s in shared))
         prop = wb.find(tag("workbookPr"))
         date1904 = prop is not None and prop.get("date1904") in ("1", "true")
         sheets = []
+        sheet_parts = set()
         total = 0
         sheet_nodes = wb.find(tag("sheets"))
         require(sheet_nodes is not None and len(sheet_nodes) > 0)
@@ -122,7 +160,8 @@ def read_book(path):
             target, kind, mode = relation[rid]
             require(kind.endswith("/worksheet") and mode != "External")
             file = target[1:] if target.startswith("/") else posixpath.normpath("xl/" + target)
-            require(file.startswith("xl/worksheets/") and file in names)
+            require(file.startswith("xl/worksheets/") and file in names and file not in sheet_parts)
+            sheet_parts.add(file)
             tree = xml(z, file)
             require(tree.tag == tag("worksheet"))
             rows = {}
@@ -172,8 +211,7 @@ def write_copy(path, request):
     """
     snapshot = read_book(path)
     require(snapshot["version"] == request["expectedVersion"])
-    with open(path, "rb") as f:
-        blob = f.read(MAX_FILE + 1)
+    blob = read_blob(path)
     require(hashlib.sha256(blob).hexdigest() == snapshot["version"])
     changes = request["changes"]
     require(isinstance(changes, list) and 0 < len(changes) <= 10000)
@@ -254,9 +292,8 @@ def write_copy(path, request):
             with zipfile.ZipFile(temp, "w") as zout:
                 for info in zin.infolist():
                     zout.writestr(info, modified.get(info.filename, zin.read(info.filename)))
-            read_book(temp)
-            with open(path, "rb") as f:
-                require(hashlib.sha256(f.read(MAX_FILE+1)).hexdigest() == snapshot["version"])
+            encode_snapshot(read_book(temp))
+            require(hashlib.sha256(read_blob(path)).hexdigest() == snapshot["version"])
             with open(temp, "r+b") as f:
                 f.flush()
                 os.fsync(f.fileno())
@@ -274,7 +311,7 @@ if __name__ == "__main__":
             print("{}")
         else:
             require(len(sys.argv) == 2)
-            print(json.dumps(read_book(sys.argv[1]), ensure_ascii=True, separators=(",", ":"), allow_nan=False))
+            print(encode_snapshot(read_book(sys.argv[1])))
     except Exception:
         print("XLSX_READ_FAILED", file=sys.stderr)
         sys.exit(1)

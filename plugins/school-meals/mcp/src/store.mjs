@@ -204,10 +204,10 @@ export class SchoolMealsStore {
         row.cells.push({date,ref:'db/'+source.id+'/'+encodeURIComponent(e.row_key)+'/'+date,value:null});
         if(e.student_id&&m){
           const all=obs.get(key(e.student_id,date))??[],ds=all.filter(o=>norm(o.class)===m.normalized);
-          if(ds.length===1&&!all.some(o=>o.identityConflict)){const o=ds[0];donor.days.push({date,ref:source.id+'/'+o.ref,raw:o.raw,complete:o.complete,blankIsPresent:o.blankIsPresent,nIsAbsence:o.nIsAbsence});}
+          if(ds.length===1&&all.length===1&&!all.some(o=>o.identityConflict)){const o=ds[0];donor.days.push({date,ref:source.id+'/'+o.ref,raw:o.raw,complete:o.complete,blankIsPresent:o.blankIsPresent,nIsAbsence:o.nIsAbsence});}
           else if(ds.length||all.length){
             const identityConflict=all.some(o=>o.identityConflict);
-            const conflict=identityConflict?all:ds.length?ds:all,code=identityConflict?'IDENTITY_DONOR_CONFLICT':ds.length>1?'DUPLICATE_DONOR':'WRONG_CLASS_DONOR';
+            const conflict=all,code=identityConflict?'IDENTITY_DONOR_CONFLICT':ds.length>1?'DUPLICATE_DONOR':'WRONG_CLASS_DONOR';
             const refs=conflict.map(o=>source.id+'/'+o.ref);
             issues.push({rowKey:e.row_key,date,code});
             donor.days.push({date,ref:refs[0],raw:null,complete:false,blankIsPresent:false,nIsAbsence:false,sourceConflict:{code,refs}});

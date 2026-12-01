@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, realpathSync, copyFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, realpathSync, copyFileSync, readFileSync, writeFileSync, linkSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -125,4 +125,74 @@ test('known stable ID with missing donor class generates uncertainty instead of 
   const result=attendanceFromWorkbook(workbook,cfg,roster,{rosterId:'r'});
   assert.equal(result.observations.length,1);assert.equal(result.observations[0].studentId,'a');
   assert.equal(result.observations[0].identityConflict,true);assert.equal(result.observations[0].raw,null);
+});
+
+
+test('formula caches cannot establish dates, identity or class and errors are not empty service rows',()=>{
+  const w=book([['ФИО','Класс','ID','2026-11-02'],['Synthetic A','7 A','a',8],[null,null,null,null]]);
+  const mapping={sheets:[{sheetId:'7',blocks:[{header:1,first:2,last:2,classLabels:['Класс'],externalIdLabels:['ID'],externalIdNamespace:'test',dateHeaders:[{column:4,date:'2026-11-02'}],complete:true,blankIsPresent:true,nIsAbsence:true}]}]};
+  const roster={versionId:'r',entries:[{name:'Synthetic A',class:'7 A',studentId:'a',externalIds:[{namespace:'test',externalId:'a'}]}]};
+  const read=x=>attendanceFromWorkbook(x,mapping,roster,{rosterId:'r'});
+  assert.equal(read(w).observations.length,1);
+  for(const column of [0,1,2,3]){
+    const x=structuredClone(w);x.sheets[0].rows[0].cells[column].formula='=STALE()';
+    assert.throws(()=>read(x),/UNVERIFIED_HEADER/);
+  }
+  for(const column of [0,1,2]){
+    const x=structuredClone(w);x.sheets[0].rows[1].cells[column].formula='=STALE()';
+    assert.throws(()=>read(x),/UNVERIFIED_IDENTITY_CELL/);
+  }
+  const x=structuredClone(w);x.sheets[0].rows[2].cells[0].type='error';
+  assert.throws(()=>read(x),/UNCLASSIFIED_PHYSICAL_ROW/);
+  const daily=structuredClone(w);daily.sheets[0].rows[1].cells[3].formula='=STALE()';
+  assert.equal(read(daily).observations[0].complete,false);
+});
+
+test('Excel serial dates respect both epochs, reject the fictitious leap day and out-of-range numbers',()=>{
+  const w=book([['ФИО',0],['Synthetic A',8]]),roster={versionId:'r',entries:[{name:'Synthetic A',class:'7 A',studentId:'a'}]};
+  const block={header:1,first:2,last:2,className:'7 A',dateHeaders:[{column:2,date:'1904-01-01'}],excelSerialDates:true,complete:true,blankIsPresent:true,nIsAbsence:true};
+  const read=()=>attendanceFromWorkbook(w,{sheets:[{sheetId:'7',blocks:[block]}]},roster,{rosterId:'r'});
+  w.sheets[0].date1904=true;assert.equal(read().observations[0].date,'1904-01-01');
+  w.sheets[0].date1904=false;w.sheets[0].rows[0].cells[1].value=59;block.dateHeaders[0].date='1900-02-28';assert.equal(read().observations[0].date,'1900-02-28');
+  w.sheets[0].rows[0].cells[1].value=60;assert.throws(read,/DATE_HEADER_MISMATCH/);
+  w.sheets[0].rows[0].cells[1].value=Number.MAX_SAFE_INTEGER;assert.throws(read,/DATE_HEADER_MISMATCH/);
+});
+
+test('XLSX reader rejects shared worksheet parts and expanded shared-string output before accepting a snapshot',t=>{
+  const python=realpathSync(process.env.SCHOOL_MEALS_TEST_PYTHON),dir=mkdtempSync(join(tmpdir(),'school-bad-xlsx-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const path=join(dir,'bad.xlsx');
+  const script=String.raw`import sys,zipfile
+ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+mode=sys.argv[2]
+sheets='<sheet name="A" sheetId="1" r:id="rId1"/>'
+if mode=="alias": sheets+='<sheet name="B" sheetId="2" r:id="rId1"/>'
+rows='<row r="1"><c r="A1"><v>1</v></c></row>'
+if mode=="expanded": rows=''.join('<row r="%d"><c r="A%d" t="s"><v>0</v></c></row>'%(i,i) for i in range(1,1200))
+with zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_STORED) as z:
+    z.writestr("[Content_Types].xml","<Types/>")
+    z.writestr("xl/workbook.xml",'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+sheets+'</sheets></workbook>')
+    z.writestr("xl/_rels/workbook.xml.rels",'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
+    z.writestr("xl/worksheets/sheet1.xml",'<worksheet xmlns="'+ns+'"><sheetData>'+rows+'</sheetData></worksheet>')
+    if mode=="expanded": z.writestr("xl/sharedStrings.xml",'<sst xmlns="'+ns+'"><si><t>'+'a'*32767+'</t></si></sst>')
+`;
+  for(const mode of ['alias','expanded']){
+    assert.equal(spawnSync(python,['-c',script,path,mode]).status,0);
+    const reader=new XlsxReader({syntheticOnly:true,allowedFiles:[{id:'bad',path}],pythonExecutable:python});
+    assert.throws(()=>reader.read('bad'),/XLSX_READ_FAILED/);
+  }
+});
+
+
+test('local XLSX registrations refuse hardlink aliases and refuse newly linked files',t=>{
+  const python=realpathSync(process.env.SCHOOL_MEALS_TEST_PYTHON),dir=mkdtempSync(join(tmpdir(),'school-alias-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const path=join(dir,'source.xlsx'),alias=join(dir,'alias.xlsx');writeFileSync(path,'synthetic');
+  const opts={syntheticOnly:true,allowedFiles:[{id:'source',path}],pythonExecutable:python};
+  const reader=new XlsxReader(opts);linkSync(path,alias);
+  assert.throws(()=>new XlsxReader(opts),/INVALID_XLSX_REGISTRATION/);
+  assert.throws(()=>reader.read('source'),/SOURCE_PATH_CHANGED/);
+  assert.throws(()=>new XlsxCopyProvider({syntheticOnly:true,allowedCopies:[{id:'copy',path:alias}],forbiddenPaths:[path],pythonExecutable:python}),/TARGET_FORBIDDEN/);
+  unlinkSync(alias);
 });

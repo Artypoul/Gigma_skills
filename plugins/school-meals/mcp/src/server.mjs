@@ -16,7 +16,7 @@ function importSummary(r){
   return r;
 }
 export function toolsFor(store,exports){
-  const tool=(name,description,inputSchema,run,readOnlyHint)=>({name,description,inputSchema,annotations:{readOnlyHint,destructiveHint:false,openWorldHint:false},run});
+  const tool=(name,description,inputSchema,run,readOnlyHint,destructiveHint=false)=>({name,description,inputSchema,annotations:{readOnlyHint,destructiveHint,openWorldHint:false},run});
   const list=[
     tool('prepare_roster_import','Stage a pre-registered synthetic roster; no approved roster is changed.',sourceSchema,a=>store.prepare(a.sourceVersionId,'roster'),false),
     tool('prepare_attendance_import','Stage a pre-registered synthetic monthly attendance snapshot.',sourceSchema,a=>store.prepare(a.sourceVersionId,'month'),false),
@@ -34,7 +34,7 @@ export function toolsFor(store,exports){
   ];
   if(exports){
     list.push(tool('prepare_export','Prepare an approved-copy export from a verified journal.',object({journalId:str,targetId:str},['journalId','targetId']),a=>exports.prepare(a.journalId,a.targetId),false));
-    list.push(tool('apply_export','Apply exact approved export; unknown effects remain locked.',object({planId:str,planHash:hash,approvalId:str,idempotencyKey:retry},['planId','planHash','approvalId','idempotencyKey']),a=>exports.apply(a),false));
+    list.push(tool('apply_export','Apply exact approved export; unknown effects remain locked.',object({planId:str,planHash:hash,approvalId:str,idempotencyKey:retry},['planId','planHash','approvalId','idempotencyKey']),a=>exports.apply(a),false,true));
     list.push(tool('get_export_run','Read scoped export operation state.',object({operationId:str},['operationId']),a=>exports.status(a.operationId),true));
   }
   return list;

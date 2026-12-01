@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase } from '../src/db/sqlite.mjs';
 import { SchoolMealsStore, provisionSchool, registerSyntheticSource } from '../src/store.mjs';
-import { createDispatcher } from '../src/server.mjs';
+import { createDispatcher, toolsFor } from '../src/server.mjs';
 const request=(id,method,params)=>({jsonrpc:'2.0',id,method,params});
 const init=request(1,'initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'test',version:'1'}});
 const initialized={jsonrpc:'2.0',method:'notifications/initialized'};
@@ -62,4 +62,11 @@ test('protocol state rejects premature calls and unknown tools',()=>{
   assert.equal(d(init).result.serverInfo.name,'school-meals-synthetic');
   assert.equal(d(initialized),null);
   assert.equal(d(request(2,'tools/call',{name:'approve',arguments:{}})).error.code,-32602);
+});
+
+
+test('MCP export annotations flag a copy write as destructive',()=>{
+  const tools=toolsFor({},{}),apply=tools.find(t=>t.name==='apply_export'),prepare=tools.find(t=>t.name==='prepare_export');
+  assert.equal(apply.annotations.readOnlyHint,false);assert.equal(apply.annotations.destructiveHint,true);
+  assert.equal(prepare.annotations.destructiveHint,false);
 });

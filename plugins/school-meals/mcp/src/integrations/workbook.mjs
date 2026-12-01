@@ -5,7 +5,8 @@ const string=x=>typeof x==='string'&&x.trim().length>0;
 const normal=x=>string(x)?x.trim().normalize('NFC').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '):'';
 const iso=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const unique=(xs,fn)=>new Set(xs.map(fn)).size===xs.length;
-const nonblank=c=>c.formula!==null||c.value!==null&&c.value!=='';
+const nonblank=c=>c.formula!==null||c.type==='error'||c.value!==null&&c.value!=='';
+const literal=c=>c.formula===null&&c.type!=='error';
 const rowKey=(sheet,row)=>String(sheet.id)+':'+row.index;
 const cellRef=(sheet,row,col)=>rowKey(sheet,row)+':'+col;
 const cell=(row,col)=>row.cells[col-1];
@@ -25,7 +26,8 @@ function headerColumn(row,labels,required){
   check(Array.isArray(labels)&&labels.length>0&&labels.every(string),'INVALID_HEADER_MAPPING');
   const normalized=new Set(labels.map(normal));
   const cols=row.cells.filter(c=>normalized.has(normal(c.value))).map(c=>c.column);
-  check(cols.length===1,'MISSING_OR_AMBIGUOUS_HEADER');return cols[0];
+  check(cols.length===1,'MISSING_OR_AMBIGUOUS_HEADER');
+  check(literal(cell(row,cols[0])),'UNVERIFIED_HEADER');return cols[0];
 }
 function mapRows(workbook,config,kind){
   validateWorkbook(workbook);
@@ -48,10 +50,14 @@ function mapRows(workbook,config,kind){
         dates=b.dateHeaders;
         for(const d of dates){
           check(!Object.values(fields).includes(d.column),'OVERLAPPING_HEADER_FIELDS');
-          const h=cell(header,d.column).value;
+          const headerCell=cell(header,d.column);
+          check(literal(headerCell),'UNVERIFIED_HEADER');
+          const h=headerCell.value;
           // Accept exact ISO dates or day-of-month only under explicit month mapping.
           const explicitDay=typeof h==='number'&&Number.isSafeInteger(h)?h:typeof h==='string'&&/^\d{1,2}$/.test(h.trim())?Number(h):null;
-          const serial=b.excelSerialDates===true&&typeof h==='number'&&Number.isSafeInteger(h)&&h>60?new Date(Date.UTC(sheet.date1904?1904:1899,sheet.date1904?0:11,sheet.date1904?1:30)+h*86400000).toISOString().slice(0,10):null;
+          // Excel's 1900 system contains the fictitious 1900-02-29 (serial 60).
+          // Reject it, respect the 1904 epoch, and bound before converting.
+          const serial=b.excelSerialDates===true&&typeof h==='number'&&Number.isSafeInteger(h)&&h<=(sheet.date1904?2957003:2958465)&&(sheet.date1904?h>=0:h>=1&&h!==60)?new Date(Date.UTC(sheet.date1904?1904:1899,sheet.date1904?0:11,sheet.date1904?1:h<60?31:30)+h*86400000).toISOString().slice(0,10):null;
           check(h===d.date||typeof h==='string'&&h.startsWith(d.date+'T')||serial===d.date||b.monthAnchor===d.date.slice(0,7)&&explicitDay===Number(d.date.slice(8)),'DATE_HEADER_MISMATCH');
         }
         check(['complete','blankIsPresent','nIsAbsence'].every(k=>typeof b[k]==='boolean'),'MISSING_SOURCE_LEGEND');
@@ -69,6 +75,8 @@ function mapRows(workbook,config,kind){
       // second block, hidden student, or unknown lower control area.
       check(mapped,'UNCLASSIFIED_PHYSICAL_ROW');
       const {b,fields,dates}=mapped;
+      // Cached formulas/errors are not reliable identity or class evidence.
+      check(Object.values(fields).filter(c=>c!==null).every(c=>literal(cell(r,c))),'UNVERIFIED_IDENTITY_CELL');
       const name=cell(r,fields.name).value,cls=fields.class===null?b.className:cell(r,fields.class).value,external=fields.external===null?null:cell(r,fields.external).value;
       const raw={rowKey:k,kind:'student',name:string(name)?name:null,class:string(cls)?cls:null};
       if(external!==null&&external!==''){
