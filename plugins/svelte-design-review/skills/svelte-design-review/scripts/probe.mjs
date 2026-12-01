@@ -308,14 +308,20 @@ export function exitCodeFor(report){
 }
 export async function verifyManifestArtifacts(report,runDir){
   if(exitCodeFor(report)!==0)throw Error('Incomplete manifest');
+  safeId(report.runId,'manifest run ID');
+  if(!['before','after','review'].includes(report.phase)||!/^[a-f0-9]{40}$/.test(report.revision??'')||!/^[a-f0-9]{64}$/.test(report.matrixSignature??''))throw Error('Invalid manifest identity');
   const root=await existingSafeDirectory(runDir);
-  for(const result of report.results)for(const artifact of result.artifacts){
-    const expected=report.phase+'/'+result.caseId+'/'+(artifact.kind==='geometry'?'geometry.json':artifact.kind==='screenshot'?'screenshot.png':'invalid');
-    if(artifact.path!==expected||artifact.kind!=='geometry'&&artifact.kind!=='screenshot')throw Error('Artifact identity mismatch');
-    const path=join(root,artifact.path);
-    if(await realpath(path)!==path||!(await lstat(path)).isFile())throw Error('Unsafe evidence file');
-    const bytes=await readFile(path);
-    if(bytes.length!==artifact.bytes||sha(bytes)!==artifact.sha256)throw Error('Evidence hash mismatch');
+  for(const result of report.results){
+    safeId(result.caseId,'manifest case ID');
+    if(!Array.isArray(result.artifacts)||result.artifacts.length!==2||new Set(result.artifacts.map(a=>a.kind)).size!==2)throw Error('Duplicate or missing artifacts');
+    for(const artifact of result.artifacts){
+      const expected=report.phase+'/'+result.caseId+'/'+(artifact.kind==='geometry'?'geometry.json':artifact.kind==='screenshot'?'screenshot.png':'invalid');
+      if(artifact.path!==expected||artifact.kind!=='geometry'&&artifact.kind!=='screenshot')throw Error('Artifact identity mismatch');
+      const path=join(root,artifact.path);
+      if(!path.startsWith(root+sep)||await realpath(path)!==path||!(await lstat(path)).isFile())throw Error('Unsafe evidence file');
+      const bytes=await readFile(path);
+      if(bytes.length!==artifact.bytes||sha(bytes)!==artifact.sha256)throw Error('Evidence hash mismatch');
+    }
   }
   return true;
 }

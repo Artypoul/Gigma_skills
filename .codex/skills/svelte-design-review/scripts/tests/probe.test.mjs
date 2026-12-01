@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp,readFile,rm,symlink } from 'node:fs/promises';
+import { mkdtemp,readFile,rm,symlink,mkdir,writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseArgs,loadChromium,inspectWidth,allowedFixtureRequest,run,exitCodeFor } from '../probe.mjs';
+import { parseArgs,loadChromium,inspectWidth,allowedFixtureRequest,run,exitCodeFor,verifyManifestArtifacts } from '../probe.mjs';
 const local=['--url','http://localhost:5173','--fixture-id','test'];
 const revision='a'.repeat(40);
 const browserTest={skip:process.env.RUN_BROWSER_TESTS!=='1'};
@@ -85,4 +86,26 @@ test('Chromium: unstable geometry remains incomplete',browserTest,async()=>{
     const report=await run('layout',['--url',url,'--fixture-id','test','--widths','320','--selector','main','--ready-selector','[data-ready]','--out',out,'--revision',revision,'--screenshots']);
     assert.equal(exitCodeFor(report),2);assert.ok(report.results[0].limitations.includes('capture-drift'));
   })}finally{await rm(out,{recursive:true,force:true})}
+});
+
+test('manifest validation rejects traversal, duplicate artifacts and tampered bytes',async()=>{
+  const root=await mkdtemp(join(tmpdir(),'sdr-verify-'));
+  try{
+    await mkdir(join(root,'before','w320-h900'),{recursive:true});
+    const artifacts=[];
+    for(const [kind,name] of [['geometry','geometry.json'],['screenshot','screenshot.png']]){
+      const path='before/w320-h900/'+name,bytes=Buffer.from(kind);
+      await writeFile(join(root,path),bytes);
+      artifacts.push({kind,path,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
+    }
+    const base={schemaVersion:2,runId:'baseline',revision,phase:'before',matrixSignature:'b'.repeat(64),matrix:[{caseId:'w320-h900'}],status:'measured',results:[{caseId:'w320-h900',status:'measured',appReady:true,stable:true,fontsReady:true,imagesReady:true,beforeHash:'same',afterHash:'same',artifacts}]};
+    assert.equal(await verifyManifestArtifacts(base,root),true);
+    for(const value of ['../before','before/../before','/before'])await assert.rejects(verifyManifestArtifacts({...base,phase:value},root),/identity/);
+    const traversal=structuredClone(base);traversal.matrix[0].caseId=traversal.results[0].caseId='../w320-h900';
+    await assert.rejects(verifyManifestArtifacts(traversal,root),/case ID/);
+    const duplicate=structuredClone(base);duplicate.results[0].artifacts.push(artifacts[0]);
+    await assert.rejects(verifyManifestArtifacts(duplicate,root),/Duplicate/);
+    await writeFile(join(root,artifacts[0].path),'changed');
+    await assert.rejects(verifyManifestArtifacts(base,root),/hash mismatch/);
+  }finally{await rm(root,{recursive:true,force:true})}
 });

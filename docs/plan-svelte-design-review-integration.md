@@ -1,6 +1,6 @@
 # План: Svelte Design Review 1.1.0 — сохранность исходников, интеграция и устранение конфликтов
 
-Статус: **план к реализации**, изменения ниже ещё не выполнены.  
+Статус: **реализация A–D внесена в PR, E — verification/review gate**. Исходные требования плана ниже сохранены; актуальные доказательства в разделе 9 и PR.  
 Целевой PR: [#98](https://github.com/Artypoul/Gigma_skills/pull/98), ветка `feat/svelte-design-review`.  
 Ревьюируемая реализация: [74559149](https://github.com/Artypoul/Gigma_skills/commit/745591490076ff783c92e9227526ca7777919d69).  
 Канон: `plugins/svelte-design-review/skills/svelte-design-review/`; зеркало: `.codex/skills/svelte-design-review/`.
@@ -267,10 +267,20 @@ node --test plugins/svelte-design-review/skills/svelte-design-review/scripts/tes
 
 ## 9. Прогресс реализации
 
-- [ ] A — восстановить исходники и dependency closure, подтвердить provenance
-- [ ] B — реализовать общий контракт, adapters, routing и conflict resolution
-- [ ] C — доработать и протестировать browser evidence engine
-- [ ] D — подключить fix lifecycle и исполняемые integration/CI tests
+- [x] A — восстановлены исходники и зафиксирован dependency closure (external runtime execution остаётся NOT_RUN)
+- [x] B — реализован общий контракт, валидируемый manual mapping, routing и conflict resolution (native donor adapters не запускались)
+- [x] C — доработан browser evidence engine, Chromium fixture прошёл на проверенной ревизии
+- [x] D — подключены fix lifecycle, contract suite и реальные Svelte 4/5 fixtures; проверка exact final SHA обязательна
 - [ ] E — финальное ревью, версии, синхронизация и проверка required gates
 
 Обновлять progress по фактическим результатам с commit/evidence links. При блокерах фиксировать точный неподтверждённый критерий и продолжать независимые этапы. Не отмечать выполненным только потому, что написан план.
+
+
+### Зафиксированные результаты реализации
+
+- A: [1dab582](https://github.com/Artypoul/Gigma_skills/commit/1dab58239bc90fe2aab5c69e126ee2aef2906243), [f12606c](https://github.com/Artypoul/Gigma_skills/commit/f12606c20f809d62b0079b8a8a4ac0da4e2608bd) — 375 архивных оригиналов + 8 inventories в каждой копии; 134/134 первоначальных оригиналов сохранены. Git tree: 766 архивных путей, 0 расхождений SHA/mode/size, 422/422 canonical/mirror, 0 удалённых файлов относительно 85c2025. Link-only источники и external runtime pins задокументированы.
+- B: [c63e22c](https://github.com/Artypoul/Gigma_skills/commit/c63e22cb481a4d039ea3df25dc7e9f1260ba2f2c) — unified registry, evidence/severity contract, router, ownership, manual mapping.
+- C: [eff6072](https://github.com/Artypoul/Gigma_skills/commit/eff607226a20098679494ae746f0ee0015f635c0) — isolated loopback probes, readiness, immutable evidence.
+- D: [cf0e1e3](https://github.com/Artypoul/Gigma_skills/commit/cf0e1e324b40da8c4d61776490020eff479ddd96), [95d91fc](https://github.com/Artypoul/Gigma_skills/commit/95d91fc6a6033f1f8d08be2bdaeb7fe740364188), [9eda696](https://github.com/Artypoul/Gigma_skills/commit/9eda696d41c72bb023a9b543396a349802cf8a6a) — fixtures, gate hardening, CI and synchronized versions.
+- Evidence on f12606c: [CI run 46580175366](https://github.com/Artypoul/Gigma_skills/actions/runs/46580175366) — contract, Chromium, Svelte 4, Svelte 5, Windows marketplace acceptance completed successfully. Other jobs were in progress when recorded. These results are not a claim about a newer commit.
+- E remains open: re-run exact-head CI after manifest path hardening; independent Codex review is blocked by [usage limit](https://github.com/Artypoul/Gigma_skills/pull/98#issuecomment-7300296952). No release-ready claim, no merge. External native runtimes remain pinned references, not executed. Browser isolation is not an OS sandbox; no real target application is certified by fixtures alone.
