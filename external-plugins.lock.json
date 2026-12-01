@@ -3,14 +3,14 @@
   "plugins": [
     {
       "name": "fable5-codex",
-      "version": "1.4.5",
+      "version": "1.4.6",
       "runtimes": [
         "codex"
       ],
       "source": {
         "source": "url",
         "url": "https://github.com/Artypoul/claude-fable-5-system-prompt.git",
-        "sha": "44138aa5bd71ab3b0aa597d51a3deaaf7105b3f5"
+        "sha": "40617443077ceacc2d1b6079b1ad1b4041760b71"
       },
       "skills": [
         "fable5-codex"

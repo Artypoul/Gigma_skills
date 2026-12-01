@@ -58,12 +58,15 @@ If `backend-workflow` is not installed, use a project-local backend plan/review 
 
 ## ddd-highload-refactor
 
-Use for brownfield domain decomposition, FastAPI/high-load architecture, service extraction, performance bottlenecks, streaming, reliability or cross-system migrations.
+Use for brownfield decomposition, FastAPI/high-load architecture, service extraction, bottlenecks, streaming, reliability or cross-system migrations.
 
-Chain:
-`project-context-bootstrap` -> `ddd-highload-refactoring` when available (composes `ddd-api-standard` for API/data invariants) -> one selected implementation lifecycle if authorized -> actual correctness/capacity/recovery evidence -> `deep-code-review` (Perun) when available -> handoff.
+Within one selected Fable/Superpowers/project lifecycle: `project-context-bootstrap` + Task Acceptance/router → `ddd-highload-refactoring:ddd-highload-refactoring` (primary) + `backend-workflow:ddd-api-standard` for applicable API/data/domain invariants → `perun:deep-code-review` R1/G1 before design → architecture/ADR → plan → Perun R2/G3 before affected edits → `fastapi-deep-implementation:fastapi-deep-implementation` for authorized Python/FastAPI G4 → verification G5 → Perun R3/G6 on final diff → G7 handoff. Use `compound-engineering-review:ce-code-review` for substantive multi-risk review when available; retain required independent/human review and Fable-selected roles. Relevant security and First Pass Quality gates remain binding.
 
-Default audit/plan only. Do not force service extraction, CQRS or event sourcing; keep runtime/CI checks unverified when unavailable. For overlapping auth, tenant, payment or migration tasks retain security-sensitive execution and DDD API/data gates inside this lifecycle; see the highload specialist's lifecycle-composition reference when installed. Preflight is mandatory before any data-affecting operation, even under an unchanged writer. No commit/push/publication, deployment, migration, cutover, destructive cleanup or live load testing by implication.
+Default audit/plan only: R1; R2 if plan requested; G4 and R3 N/A without code changes. Revalidate affected checkpoints for inherited plan. Source read and phase application receipts are separate; report actual qualified identity/version/digest and each applicable stage. Missing required specialist blocks dependent phase; independent safe work continues. Do not silently substitute, install or recursively launch another full lifecycle. Do not force service extraction, CQRS/event sourcing. Retain security, DDD API/data gates and migration preflight even with unchanged writer. No commit/push/publication, deployment, migration, cutover, destructive cleanup or live load testing by implication.
+
+## fastapi-implementation
+
+Use for authorized FastAPI/Python endpoint, worker, streaming or bug implementation without broad redesign. Primary `fastapi-deep-implementation:fastapi-deep-implementation`; apply `backend-workflow:ddd-api-standard` for domain/API risk, Perun for substantive/high-risk code review, Compound for applicable multi-risk reviewer orchestration. One lifecycle, actual current-head tests and required independent review. If highload selected, FastAPI contributes only its G4 slice; no recursive routing. Missing required source blocks affected implementation. Read-only stays read-only; simple low-risk questions do not force full refactor.
 
 ## data-flow-change
 
