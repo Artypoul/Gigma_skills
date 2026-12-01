@@ -1,0 +1,93 @@
+{
+  "repository": "sveltejs/ai-tools",
+  "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+  "tree": "6c5b407f661e4b26dd62e4575c4b48e3e3394291",
+  "license": "MIT",
+  "scope": "complete canonical code-writer and core-bestpractices skills, not duplicate editor copies",
+  "files": [
+    {
+      "path": "LICENSE",
+      "destination": "LICENSE",
+      "blob_sha": "5e7bda158fbdedf06fbeddbe701643b2b02da44e",
+      "mode": "100644",
+      "bytes": 1136
+    },
+    {
+      "path": "tools/skills/svelte-code-writer/SKILL.md",
+      "destination": "tools/skills/svelte-code-writer/UPSTREAM-SKILL.md",
+      "blob_sha": "491c425652184a6f37e7154ac73d0d5217dbb0ff",
+      "mode": "100644",
+      "bytes": 2093
+    },
+    {
+      "path": "tools/skills/svelte-core-bestpractices/SKILL.md",
+      "destination": "tools/skills/svelte-core-bestpractices/UPSTREAM-SKILL.md",
+      "blob_sha": "dfd99f64e00a06d714dc28d72ba89b68a281b286",
+      "mode": "100644",
+      "bytes": 7643
+    },
+    {
+      "path": "tools/skills/svelte-core-bestpractices/references/attach.md",
+      "destination": "tools/skills/svelte-core-bestpractices/references/attach.md",
+      "blob_sha": "64c6cd9478666b1692a2ef86f95a58a111bf842c",
+      "mode": "100644",
+      "bytes": 4916
+    },
+    {
+      "path": "tools/skills/svelte-core-bestpractices/references/await-expressions.md",
+      "destination": "tools/skills/svelte-core-bestpractices/references/await-expressions.md",
+      "blob_sha": "dd7d8c6e7c7cf8959f7b5fbbe84ab9333ec814f5",
+      "mode": "100644",
+      "bytes": 6528
+    },
+    {
+      "path": "tools/skills/svelte-core-bestpractices/references/bind.md",
+      "destination": "tools/skills/svelte-core-bestpractices/references/bind.md",
+      "blob_sha": "f847cdc2d6859554030d254d2056aa7f6f1be1c7",
+      "mode": "100644",
+      "bytes": 522
+    },
+    {
+      "path": "tools/skills/svelte-core-bestpractices/references/each.md",
+      "destination": "tools/skills/svelte-core-bestpractices/references/each.md",
+      "blob_sha": "283b754f1c759280ddb2cf21907a6f97accfa89d",
+      "mode": "100644",
+      "bytes": 1197
+    },
+    {
+      "path": "tools/skills/svelte-core-bestpractices/references/hydratable.md",
+      "destination": "tools/skills/svelte-core-bestpractices/references/hydratable.md",
+      "blob_sha": "acc665eaeb7829f730625996ca95c8e4940e05fc",
+      "mode": "100644",
+      "bytes": 4169
+    },
+    {
+      "path": "tools/skills/svelte-core-bestpractices/references/inspect.md",
+      "destination": "tools/skills/svelte-core-bestpractices/references/inspect.md",
+      "blob_sha": "dfbe3e9c43e781b8835dd8cdb9d14215cdf96606",
+      "mode": "100644",
+      "bytes": 2241
+    },
+    {
+      "path": "tools/skills/svelte-core-bestpractices/references/render.md",
+      "destination": "tools/skills/svelte-core-bestpractices/references/render.md",
+      "blob_sha": "f8290e9534618eb8076c40aa951d763fb1df7a49",
+      "mode": "100644",
+      "bytes": 841
+    },
+    {
+      "path": "tools/skills/svelte-core-bestpractices/references/snippet.md",
+      "destination": "tools/skills/svelte-core-bestpractices/references/snippet.md",
+      "blob_sha": "4cdece32e52e32fa6404a7383b3030b0475d8917",
+      "mode": "100644",
+      "bytes": 8388
+    },
+    {
+      "path": "tools/skills/svelte-core-bestpractices/references/svelte-reactivity.md",
+      "destination": "tools/skills/svelte-core-bestpractices/references/svelte-reactivity.md",
+      "blob_sha": "7f2cd5a059af608d8da53d61e203234e679f21cf",
+      "mode": "100644",
+      "bytes": 1820
+    }
+  ]
+}

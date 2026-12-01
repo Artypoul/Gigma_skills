@@ -1,0 +1,7 @@
+# Responsive audit
+
+Брать supported browsers, viewport и breakpoints из требований и фактического CSS, а не из универсальной таблицы. Базовая диагностическая матрица: узкий mobile (320/375/390), tablet (~768), compact desktop (~1024), desktop (~1280/1440); добавлять b-1, b, b+1 для каждого реально используемого media/container breakpoint и проблемные промежуточные размеры. Ширины — примеры, не жёсткий критерий. Проверять heights/landscape, 200% zoom/reflow, dynamic viewport и touch/pointer в поддерживаемых условиях. Container queries проверять при изменении ширины родителя, не только окна.
+
+Для каждой комбинации route/state/viewport: screenshot, root scroll, overflow and clipping, navigation and primary CTA, grid track distribution, text wrapping, hidden/duplicated content, touch targets, sticky/fixed/overlays, focus reachability, scroll end, theme/locale. Убедиться, что intentional table/carousel scrolling не превращается в whole-page overflow. Не тестировать только endpoints: минимальный track или длинное слово ломаются между breakpoints. 
+При обнаружении проблемы найти ширину перехода, parent constraints, computed CSS, owner. Исправлять constraint, wrapping или breakpoint, основанный на содержимом. Повторить соседние размеры и все affected consumers; не переносить проблему с desktop на mobile. 
+Скрипт responsive-check поддерживает произвольные --widths; mobile keyboard/device emulation и реальные touch/zoom тестируются отдельным браузерным сценарием, не имитируются изменением width.

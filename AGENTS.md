@@ -95,6 +95,12 @@
 - Вход: `svelte-deep-review` — проверка Svelte 4/5 и SvelteKit с учетом фактических версий, SSR/hydration, реактивности, авторизации, гонок и тестов. По умолчанию только ревью; исправления по явному запросу.
 - Канон: `plugins/svelte-deep-review/skills/svelte-deep-review/`; зеркало: `.codex/skills/svelte-deep-review/`. Оригинальные профильные материалы трех MIT upstream закреплены по SHA в `sources.json` с лицензиями. Поддерживает GitHub-only без CLI; не подменяет Perun, Compound Engineering или Fable.
 
+### Svelte Design Review — глубокое визуальное ревью и исправление вёрстки
+
+- Вход: `svelte-design-review` — оценка композиции, layout, spacing, alignment, типографики, адаптивности, дизайн-системы и интерактивных состояний Svelte/SvelteKit. По умолчанию read-only; если пользователь просит исправить — цикл root cause → правки → повторная проверка по той же матрице.
+- Канон: `plugins/svelte-design-review/skills/svelte-design-review/`; зеркало: `.codex/skills/svelte-design-review/`. 375 исходных файлов восьми лицензированных доноров (134 исходных сохранены, добавлены полный UI Design и UI Audit) в справочном архиве; точные SHA, размеры, режимы, лицензии и границы переноса в sources.json и inventory.json. Архивные команды не запускаются автоматически, внешний runtime не устанавливается.
+- Проверка: 100-балльная шкала с coverage и NOT_RUN, Playwright/DOM/computed styles, отдельные read-only layout/spacing/responsive probes, отчёт с evidence и before/after. GitHub-only не подменяет реальную браузерную проверку. Не заменяет `svelte-deep-review`, Perun и Compound Engineering.
+
 ### DDD Highload Refactoring
 
 - Вход: `ddd-highload-refactoring` — рефакторинг существующих backend/distributed систем: DDD, FastAPI, нагрузка, конкурентность, стриминг, data ownership, безопасные миграции, восстановление и измеримые verification gates. По умолчанию аудит/план, реализация только по запросу.
@@ -147,3 +153,7 @@ Generic backend engineering skills for API work with real domain risk, not tied 
 ## Принцип для всех
 
 Не выдумывать возможности — сверять с reference/каноном; говорить с пользователем простым языком; при реальной поломке/спорной развилке — эскалировать (Gigma — письмом владельцу; «Твой ВПС» — в Telegram @artypoul).
+
+### Svelte review routing
+
+Visual layout/spacing/responsive/design QA: `svelte-design-review`; reactivity/SSR/data/security: `svelte-deep-review`. Combined requests: shared Design visual registry plus bounded Deep pass; H2D retains reference geometry gates. Upstream archives are inert. Canonical integration contract: `plugins/svelte-design-review/skills/svelte-design-review/references/orchestration.md`.

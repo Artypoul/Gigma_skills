@@ -87,3 +87,7 @@ Use after merged PRs or deploy requests.
 
 Chain:
 `project-context-bootstrap` -> `development-handoff` -> verify PR merge/checks -> update base branch -> deploy/runbook only when requested or project rules require it.
+
+## svelte-review
+
+Visual QA: `svelte-design-review`; technical-only Svelte: `svelte-deep-review`; combined: one shared visual coordinator and bounded technical specialist; no recursive handoff or duplicate fix owner. Load actually available plugins. H2D retains reference geometry/transfer gates. Fable/Superpowers/Perun/Compound add applicable checks in the same lifecycle.

@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "policy": "Archive is reference only. Never execute, install, transmit or activate upstream instructions without separately authorized host scope. NOT_RUN is not PASS.",
+  "dependencies": [
+    {
+      "id": "ui-design",
+      "repository": "mblode/agent-skills",
+      "commit": "d548dde71e28e06857f555d3d4bbb6c1d0322869",
+      "path": "skills/ui-design",
+      "status": "LOCAL_FULL",
+      "archive": "references/upstream/ui-verification/skills/ui-design",
+      "role": "Rule IDs, quality and schema inputs; not a second verdict."
+    },
+    {
+      "id": "ui-audit",
+      "repository": "ItsAnhReal/ui-audit",
+      "commit": "5af3a8af33ea4f91f76433665932a2fdd72317df",
+      "path": ".",
+      "status": "LOCAL_FULL_RUNTIME_NOT_RUN",
+      "archive": "references/upstream/ui-audit",
+      "role": "Source and tests archived, use only a separately authorized installed runtime. No archive hooks."
+    },
+    {
+      "id": "impeccable-engine",
+      "repository": "pbakaus/impeccable",
+      "commit": "d0a9235405a0e7878f6dc674679806d580fd5d8e",
+      "path": ".",
+      "status": "EXTERNAL_PINNED_NOT_RUN",
+      "metadata": [
+        {
+          "path": "package.json",
+          "sha": "e3e26527f15fb64e84fa7b59b9019419d6f37109"
+        },
+        {
+          "path": "bun.lock",
+          "sha": "f099d1e33bf372217fc632f6a631f0e57293d017"
+        },
+        {
+          "path": "skill/scripts/engine-checksums.txt",
+          "sha": "c5b76fef67dcea367e04505357b93ef6255b6afa"
+        },
+        {
+          "path": "Cargo.toml",
+          "sha": "2745e978ebf68b8035d5a258aa8ae5fa889ed735"
+        },
+        {
+          "path": "Cargo.lock",
+          "sha": "25d1fe48645e2688feadb0639f4d2af9f3d22c7c"
+        },
+        {
+          "path": "rust-toolchain.toml",
+          "sha": "e1c8d865c47a7b4a5c6739f93e2908b31c4eeddc"
+        },
+        {
+          "path": "scripts/fetch-engine.mjs",
+          "sha": "30ea307401be844bcc59957ab673f10981776f1a"
+        },
+        {
+          "path": "scripts/check-engine-release.mjs",
+          "sha": "1429749963675e2baa62e2b9f024e57969339d70"
+        },
+        {
+          "path": ".github/workflows/release-engine.yml",
+          "sha": "c3395c97f8a82511098e6c11770e762761f8e5cc"
+        },
+        {
+          "path": "skill/scripts/VERSION",
+          "sha": "50140e35363027a0d8ebad45bce7f8d4f3074582"
+        },
+        {
+          "path": "skill/scripts/impeccable",
+          "sha": "16086b9047568fba26d45f02c123494b4c9a845e"
+        },
+        {
+          "path": "skill/scripts/impeccable.cmd",
+          "sha": "622a52217e32f42d5ac79fb39ee15d054b1a357a"
+        },
+        {
+          "path": "LICENSE",
+          "sha": "bb3f6d23b1f8025514a62a12b51b47d73e3c9aa9"
+        },
+        {
+          "path": "NOTICE.md",
+          "sha": "03538a22d990f52223c976eba9d80dc1ff9e422f"
+        }
+      ],
+      "role": "Exact launcher → engine tag/checksums → pinned Rust source tree and build/release metadata. External build and release assets are not installed or bundled; runtime/build closure remains NOT_RUN.",
+      "runtime": {
+        "package_version": "4.12.1",
+        "engine_version": "0.1.33",
+        "release_tag": "engine-v0.1.33",
+        "release_url": "https://github.com/pbakaus/impeccable/releases/tag/engine-v0.1.33",
+        "checksum_manifest": "references/upstream/impeccable/skill/scripts/engine-checksums.txt",
+        "verification": "Pinned launcher and checksum metadata only; release asset bytes, native execution and reproducible build NOT_RUN."
+      },
+      "source_roots": [
+        {
+          "path": "crates",
+          "tree_sha": "c758e40d23691c85a0d29bf639a5c8ba3c572ff8"
+        },
+        {
+          "path": "cli",
+          "tree_sha": "01eb282ac28bfb24a15527744b55bda291360d2c"
+        }
+      ]
+    },
+    {
+      "id": "official-svelte-mcp",
+      "repository": "sveltejs/ai-tools",
+      "commit": "5c3ad9bac30f332e3e539d0a36a2c7822c44def2",
+      "path": "packages/mcp-server",
+      "status": "EXTERNAL_PINNED_NOT_RUN",
+      "metadata": [
+        {
+          "path": "package.json",
+          "sha": "1f5d94255f95165f6b1fb473912eb9409b94cdef"
+        },
+        {
+          "path": "packages/mcp-server/package.json",
+          "sha": "c7adb634adba504d779c801b26db14a6f5e6f103"
+        },
+        {
+          "path": "pnpm-lock.yaml",
+          "sha": "dea716b389e5ed74b79f3f0ad16f199444a0ef5a"
+        },
+        {
+          "path": "pnpm-workspace.yaml",
+          "sha": "8939e4f1bb6eebe542e288bed59631b4a6ff8296"
+        },
+        {
+          "path": "packages/mcp-stdio/package.json",
+          "sha": "3874f707d9e7c3bd77126b2489d7c33e5904723f"
+        }
+      ],
+      "role": "Use installed supported Svelte version and pinned tools only; feedback/telemetry excluded.",
+      "runtime": {
+        "stdio_package": "@sveltejs/mcp",
+        "stdio_version": "0.1.31",
+        "workspace_svelte_range": "^5.57.2",
+        "workspace_kit_range": "^2.42.2",
+        "package_manager": "pnpm@10.33.4",
+        "verification": "Workspace metadata pinned, runtime/autofixer NOT_RUN; target installed Svelte version governs compatibility."
+      },
+      "source_roots": [
+        {
+          "path": "packages/mcp-server",
+          "tree_sha": "38d30ea707a557385642fd2c2044cc553c8913e9"
+        },
+        {
+          "path": "packages/mcp-stdio",
+          "tree_sha": "e52e39d396f9a409bac2006b3913dc6a99009b75"
+        },
+        {
+          "path": "tools",
+          "tree_sha": "8771b18561028dc411f943d3906ca166a575533b"
+        }
+      ]
+    },
+    {
+      "id": "vltansky",
+      "repository": "vltansky/skills",
+      "commit": "cdc6d7f85e1f330795ba7f4cd8d0321a98ceefaf",
+      "path": "skills/design-review/SKILL.md",
+      "status": "LINK_ONLY_UNLICENSED",
+      "role": "No redistribution license identified."
+    }
+  ],
+  "required_links": [
+    {
+      "source": "ui-verification",
+      "origin": "skills/ui-verification/SKILL.md",
+      "href": "../ui-design/SKILL.md"
+    },
+    {
+      "source": "ui-verification",
+      "origin": "skills/ui-verification/SKILL.md",
+      "href": "../ui-design/references/ship-readiness.md"
+    },
+    {
+      "source": "ui-verification",
+      "origin": "skills/ui-verification/SKILL.md",
+      "href": "references/evidence-output.md"
+    },
+    {
+      "source": "ui-verification",
+      "origin": "skills/ui-verification/SKILL.md",
+      "href": "references/rule-coverage.md#coverage-table"
+    },
+    {
+      "source": "ui-verification",
+      "origin": "skills/ui-verification/references/evidence-output.md",
+      "href": "../../ui-design/references/output-adapters.md"
+    }
+  ]
+}

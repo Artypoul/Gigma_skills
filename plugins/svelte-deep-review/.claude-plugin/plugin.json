@@ -1,6 +1,6 @@
 {
   "name": "svelte-deep-review",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Svelte Deep Review — глубокое доказательное ревью Svelte 4/5 и SvelteKit: реактивность, SSR, архитектура, безопасность, конкурентность, TypeScript, производительность и тесты.",
   "author": {
     "name": "Gigma Skills contributors"

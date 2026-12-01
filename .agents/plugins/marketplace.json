@@ -320,6 +320,22 @@
       }
     },
     {
+      "name": "svelte-design-review",
+      "source": {
+        "source": "local",
+        "path": "./plugins/svelte-design-review"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools",
+      "description": "Svelte Design Review — глубокая оценка и исправление вёрстки Svelte/SvelteKit: layout, spacing, alignment, typography, responsive, design system, browser evidence and visual regression.",
+      "interface": {
+        "displayName": "Svelte Design Review — глубокое визуальное ревью"
+      }
+    },
+    {
       "name": "ddd-highload-refactoring",
       "source": {
         "source": "local",

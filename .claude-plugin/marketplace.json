@@ -110,6 +110,11 @@
       "description": "Svelte Deep Review — глубокое доказательное ревью Svelte 4/5 и SvelteKit: реактивность, SSR, архитектура, безопасность, конкурентность, TypeScript, производительность и тесты."
     },
     {
+      "name": "svelte-design-review",
+      "source": "./plugins/svelte-design-review",
+      "description": "Svelte Design Review — глубокая оценка и исправление вёрстки Svelte/SvelteKit: layout, spacing, alignment, typography, responsive, design system, browser evidence and visual regression."
+    },
+    {
       "name": "ddd-highload-refactoring",
       "source": "./plugins/ddd-highload-refactoring",
       "description": "DDD Highload Refactoring — evidence-based brownfield refactoring of backend and distributed services: domain boundaries, FastAPI, data integrity, concurrency, capacity, resilience and safe migration."
