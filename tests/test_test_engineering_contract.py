@@ -30,7 +30,15 @@ def fixture_digest(row):
     return "sha256:" + hashlib.sha256(payload).hexdigest()
 
 
+def fixture_criterion_digest(criterion):
+    payload = json.dumps({key: criterion[key] for key in ("id", "source", "required", "disposition")},
+                         ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return "sha256:" + hashlib.sha256(payload).hexdigest()
+
+
 def fixture():
+    criterion = {"id": "R-01", "source": "AC-01", "required": True,
+                 "disposition": "ACTIVE"}
     row = {
         "id": "S-01", "requirement_id": "R-01", "required": True,
         "priority": "P0", "risk": "cross-tenant disclosure",
@@ -43,6 +51,7 @@ def fixture():
     for kind, revision, result in (("RED", OLD, "FAILED"), ("GREEN", CURRENT, "PASSED")):
         record = {"kind": kind, "revision": revision, "result": result,
                   "test_id": row["test_id"], "scenario_digest": fixture_digest(row),
+                  "criterion_digest": fixture_criterion_digest(criterion),
                   "tool": "test runner", "run_ref": "fixture:run/" + kind,
                   "observation": "asserted HTTP status and no write"}
         if kind == "RED":
@@ -51,8 +60,7 @@ def fixture():
         row["evidence"].append(record)
     return {
         "schema_version": 1, "candidate_revision": CURRENT,
-        "criteria": [{"id": "R-01", "source": "AC-01", "required": True,
-                      "disposition": "ACTIVE"}],
+        "criteria": [criterion],
         "scenarios": [row], "changes": [],
     }
 
@@ -242,6 +250,57 @@ class MatrixContractTests(unittest.TestCase):
         row["status"] = "PLANNED"
         row["evidence"] = []
         self.assertIn("R-01", self.assert_open(data, baseline)["open_required"])
+
+    def test_requirement_source_change_invalidates_receipt(self):
+        baseline = fixture()
+        data = copy.deepcopy(baseline)
+        data["criteria"][0]["source"] = "AC-01 revised contract"
+        data["changes"] = [{"entity": "criterion", "id": "R-01",
+                            "before": {"source": "AC-01"},
+                            "after": {"source": "AC-01 revised contract"}, **decision()}]
+        self.assert_open(data, baseline)
+
+    def test_missing_or_wrong_criterion_receipt_not_passed(self):
+        for kind in (0, 1):
+            for wrong in (None, TEST_DIGEST):
+                data = fixture()
+                record = data["scenarios"][0]["evidence"][kind]
+                if wrong is None:
+                    del record["criterion_digest"]
+                else:
+                    record["criterion_digest"] = wrong
+                with self.subTest(kind=kind, wrong=wrong):
+                    self.assert_open(data)
+
+    def test_malformed_baseline_rejected(self):
+        baseline = fixture()
+        baseline["criteria"][0]["required"] = 1  # Python 1 == True; not a valid JSON boolean.
+        self.assert_open(fixture(), baseline)
+
+    def test_planned_baseline_is_valid_and_can_be_closed_with_current_proof(self):
+        baseline = fixture()
+        baseline["candidate_revision"] = OLD
+        baseline["scenarios"][0].update(status="PLANNED", test_digest=None, evidence=[])
+        result = self.check(fixture(), baseline)
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["open_required"], [])
+        self.assertTrue(result["baseline_checked"])
+        self.assertTrue(result["structurally_complete"])
+
+    def test_explicit_cancellation_retains_ids_and_is_not_a_pass(self):
+        baseline = fixture()
+        data = copy.deepcopy(baseline)
+        data["criteria"][0].update(disposition="CANCELLED", decision=decision())
+        data["changes"] = [{"entity": "criterion", "id": "R-01",
+                            "before": {"disposition": "ACTIVE"},
+                            "after": {"disposition": "CANCELLED"}, **decision()}]
+        data["scenarios"][0].update(status="N/A", evidence=[], decision=decision())
+        result = self.check(data, baseline)
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["open_required"], [])
+        self.assertEqual(result["cancelled"], ["R-01"])
+        self.assertEqual(result["not_applicable"], ["S-01"])
+        self.assertFalse(result["evidence_verified"])
 
     def test_waived_not_counted_as_pass(self):
         for status in ("WAIVED", "N/A"):
