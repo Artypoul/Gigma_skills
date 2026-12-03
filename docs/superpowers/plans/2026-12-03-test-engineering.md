@@ -10,6 +10,17 @@
 
 **Spec:** этот документ фиксирует предложенные решения и критерии приёмки; основание — повторный аудит Superpowers/Fable/Perun/Compound 03.12.2026. PR только с планом, не разрешение на реализацию или merge.
 
+## Что делаем
+
+| Что делаем | Было | Стало | Как делаем | БД | Endpoint / команда |
+| --- | --- | --- | --- | --- | --- |
+| Проектирование проверок до кода | TDD определяет порядок реализации; отдельный общий design-stage не подтверждён | В текущем согласованном плане у значимых требований есть сценарии, oracle, уровень и доказательство | Один `development-workflow:test-engineering`, references и template | БД не меняется | без endpoint; существующий skill invocation |
+| Трассировка и защита проверок | DoneWhen и Perun/Compound проверяют качество, но не гарантируют универсальную предварительную матрицу | Каждый обязательный criterion связан с тестом и актуальным evidence; пропуск, устаревание и ослабление проверки не закрывают ready | Встроенная матрица с неизменяемыми ID и invalidation, существующий acceptance | БД не меняется | без endpoint |
+| Углублённое тестирование | PBT, fuzz и mutation уже условно присутствуют в ревью | Выбор применимости и доказательств до реализации, существующее ревью после | Reference с риск-ориентированным выбором, без дублирующих runner и review | БД не меняется | существующие проектные команды; новые команды не требуются |
+| Маршрутизация | Router и прямой feature-entry запускают существующий lifecycle | Design перед implementation, trace перед final acceptance, один lifecycle | Минимальная правка двух точек входа после проверки обходов; mirror из канона | БД не меняется | существующий skill discovery |
+| Проверка самого скилла | Общие regression suites и eval conventions | Структурные регрессии и 16 наблюдаемых сценариев с фиксированным oracle | Корпус + тесты в уже используемом unittest discovery; live eval отдельно | БД не меняется | существующие validate_plugin.py и unittest |
+| Не меняем | Fable/Superpowers external pins, Perun/Compound, CI, hooks и production contracts | Без изменений | Не расширять scope; внешняя интеграция требует отдельного решения | БД не меняется | без новых endpoint/команд |
+
 ## 1. Baseline и проверенные источники
 
 - Gigma_skills: [f46b223ee7f5e9c31c4e8c7ac848563bdd928d58](https://github.com/Artypoul/Gigma_skills/tree/f46b223ee7f5e9c31c4e8c7ac848563bdd928d58). Перед реализацией проверить актуальный HEAD и влияние открытых PR #100/#101; не включать их изменения в данный PR и не перезаписывать чужую работу.
@@ -188,3 +199,25 @@ BMAD: [LICENSE MIT](https://github.com/bmad-code-org/bmad-method-test-architectu
 План предлагается к согласованию: один скилл внутри development-workflow; строгий дизайн/traceability для meaningful behavior; пропорциональная risk-based глубина; отсутствие второго orchestrator; donor material с раздельной лицензией; сохранение текущих gates и внешних pins. Подтвердить это решение в review перед реализацией. Если потребуется механическое принуждение вне текущих возможностей, вынести в отдельную согласованную итерацию, не скрывать instruction-only nature.
 
 На стадии плана проверены опубликованный registry baseline, lock/marketplace, инструкции и донорские источники; исходные файлы реализации не менялись. Нативный Fable MCP, поведенческий eval, runtime installation и отдельное независимое Astra-review в ChatGPT GitHub-сеансе не подтверждены. Plan approval, implementation, review и final product acceptance остаются открытыми. Саморевью автора не равно независимому review.
+
+## 10. Уточнения по повторному плановому саморевью (перед реализацией)
+
+Основание: владелец запросил реализацию в том же PR #102. Проверены текущий head `59c0e114c5749d0bdacd0c9dbc03f81df21e8a74`, base `f46b223ee7f5e9c31c4e8c7ac848563bdd928d58`, `AGENTS.md`, `plugins/codex-toolkit/skills/feature/SKILL.md`, mandatory-plan-table, Router, manifests, sync-codex.sh, существующий validate.yml и eval conventions. Роли ниже — последовательное саморевью автора, не отдельные агенты и не независимый verdict.
+
+| Роль | Наблюдение / замечание | Уточнение плана |
+| --- | --- | --- |
+| Product contract | В исходном плане отсутствовала обязательная таблица «Что делаем» из feature. Также нельзя считать новый автоматический режим разрешением на изменение требований. | Добавлена таблица выше; источник требований, N/A, waiver и явное изменение контракта остаются обязательными. |
+| Architecture / integration | Прямой вход `codex-toolkit:feature` содержит собственные стадии plan→review→implementation→review и может не проходить через Router. Внешний Fable repository — отдельный immutable package. | T4 должен проверить прямой feature-entry и включить минимальную условную маршрутизацию до кода и перед acceptance; синхронизировать соответствующее зеркало, поднять обе версии codex-toolkit при фактической правке. Не менять внешний Fable pin молча и не считать его native/ChatGPT direct entry проверенным только по тексту Router. |
+| Tests / maintainability | В текущем CI уже выполняются `tests/test_*.py`, `plugins/development-workflow/tests/test_*.py` и двукратный sync зеркала с diff/untracked gate. Существующий behavioral-evaluation reference требует свежего агента и observable evidence, но сам по себе не запускает модель. | Структурные тесты T1–T4 размещать в `tests/test_test_engineering_contract.py`, проверять действительный каталог/manifest/mirror/links и fixtures; не утверждать, что поиск слов в SKILL.md или сравнение golden текста доказывает поведение. Для E01–E16 хранить ожидаемый outcome и запреты отдельно от actual observation; при отсутствии live harness — NOT_RUN. Не добавлять fake evaluator и не менять CI. |
+| Evidence / release | На момент preflight в PR не наблюдалось review submission, review comments, requested reviewer или workflow run на текущем HEAD. Branch protection read возвращает 403; это не подтверждает отсутствие обязательных checks. | Состояние plan review-gate открыто. До снятия gate разрешены только плановые правки/комментарии. Не считать пустой список ревью или mergeable=true одобрением. |
+
+### Уточнение последовательности T1–T5
+
+- T1: до новых файлов снять точные pins, проверить фактическую лицензию материалов и канонические источники; исходные доноры оставить внешними ссылками, а не неатрибутированной копией.
+- T2/T3: distinction между планируемой матрицей, структурной проверкой артефакта и реальным доказательством выполнения; независимый oracle и отрицательные сценарии обязательны там, где это применимо.
+- T4: development-workflow currently 0.4.18, codex-toolkit currently 0.1.8 на прочитанном head; если версии изменились до реализации, пересчитать bump от текущего значения. При изменении feature — обе его plugin manifests и generated mirror. Существующий sync копирует все файлы skills subtree с фильтрацией cache; проверить точное равенство канона и зеркала, включая fixtures/templates/references. Не добавлять новую запись внешнего плагина ради внутреннего скилла.
+- T5: реальный RED/GREEN должен быть наблюдаемым через разрешённый execution/CI; отсутствие runner или CI runs не заменять эвристикой. На опубликованном HEAD проверять фактические workflow/check-run/review outcomes. Без доступного требуемого независимого reviewer финальный статус остаётся partial/blocked; авторский review — только self-review.
+
+### Gate перед implementation commits
+
+Владелец подтвердил направление и попросил реализовать план. Это не является подтверждением независимого ревью или прохождения CI. По `feature/SKILL.md` (шаг 2, строки 107–126) переход к коду разрешён только после закрытия применимых обязательных project/CI/review gates. На текущем плановом проходе ни runtime CI, ни независимый Fable reviewer не подтверждены. Саморевью трёх технических ролей выше не снимает обязательный независимый gate. Следующая проверка — на обновлённом head PR после плановой правки; выполнить доступные обязательные проверки и получить реальный verdict, не подменять отсутствие evidence. Все реализации T1–T5 и C1–C8 остаются незакрыты.
