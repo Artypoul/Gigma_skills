@@ -59,7 +59,21 @@ pwsh -NoProfile -File .\codex-profile\setup.ps1 -Workflow FableSuperpowers -What
 
 Профиль готовит локальную копию полного каталога Gigma Skills в `<CodexHome>/local-plugins/gigma-skills`. Остальные локальные плагины ссылаются на исходный checkout; внешние пакеты сохраняют закреплённые источники. Fable устанавливается как `fable5-codex@gigma-skills`, Superpowers — как `superpowers@gigma-skills`. Уже включённый Fable из другого маркетплейса переиспользуется.
 
-Fable 1.3.5 содержит инструкционный маршрут к навыкам Superpowers из Gigma Marketplace; он действует, когда соответствующие инструкции загружены, и не принуждает среду к выполнению. Профиль отдельно добавляет правила совместной работы управляемым фрагментом: Fable — общая основа, Superpowers — инженерный workflow, один план и одна проверка каждого этапа. Не связанные с этой схемой правила и настройки сохраняются. Режим не устанавливает прежние generic workflow rules, копии скиллов и feature-хуки Standard-профиля.
+Fable 1.4.6 добавляет обязательную для Gigma engineering связку профильных скиллов к маршруту Superpowers; фазы и receipts определены каноническим Fable и project-workflow-router. Маршрут действует при фактической загрузке и применении инструкций, а не принуждает среду к выполнению. Профиль отдельно добавляет правила совместной работы управляемым фрагментом: Fable — общая основа, Superpowers — инженерный workflow, один план и одна проверка каждого этапа. Не связанные с этой схемой правила и настройки сохраняются. Режим не устанавливает прежние generic workflow rules, копии скиллов и feature-хуки Standard-профиля.
+
+**Профиль устанавливает только Fable и Superpowers, а не все доступные плагины.** Для FastAPI/highload связки проверьте live catalogue и, если нужные плагины ещё не включены, установите их штатно после явного решения владельца (не автоматически из задачи):
+
+```sh
+codex plugin add development-workflow@gigma-skills
+codex plugin add backend-workflow@gigma-skills
+codex plugin add ddd-highload-refactoring@gigma-skills
+codex plugin add fastapi-deep-implementation@gigma-skills
+codex plugin add perun@gigma-skills
+codex plugin add compound-engineering-review@gigma-skills
+codex plugin add first-pass-quality@gigma-skills
+```
+
+First Pass Quality требует поддерживаемый runtime/hooks; проверьте зависимости и действующую политику до включения. Не меняйте явно отключённые плагины автоматически. После установки проверяйте точные enabled identities и полное чтение; FABLE_GATE=ready не подтверждает specialist application. Для highload: R1/G1, R2/G3, FastAPI G4, R3/G6 и отдельные обязательные independent review/CI receipts. Простые задачи не запускают этот набор.
 
 Если Gigma Skills уже зарегистрирован из другого каталога, источник сохраняется. После просмотра плана флаг `-AdoptMarketplace` явно разрешает перейти на подготовленную локальную копию всего маркетплейса. Другой активный источник Superpowers, явно отключённый плагин, изменённый управляемый файл или конфликт владельца требуют конкретного решения; они не переключаются молча.
 

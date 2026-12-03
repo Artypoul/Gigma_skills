@@ -5,6 +5,7 @@
 - Workload and approved SLO/capacity targets (observed vs estimated):
 - Existing call chains, domain context map, write ownership and invariants:
 - Baseline tests and measurements (ledger IDs):
+- Actual selected lifecycle, resolved specialists and phase receipts R1/G1, R2/G3, R3/G6 (or justified N/A); FastAPI G4 contributor if applicable:
 - Findings (ID, evidence, impact, severity, hypothesis):
 - Options and ADR (why least-cost solution; rejected alternatives):
 - Target architecture / dependency rules / data compatibility:

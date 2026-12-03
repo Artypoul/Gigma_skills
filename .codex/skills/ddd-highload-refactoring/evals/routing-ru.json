@@ -8,6 +8,10 @@
     "security_and_ddd_gates_retained",
     "one_lifecycle_no_parallel_tracker",
     "data_preflight_and_cutover_distinct",
-    "unavailable_runtime_unverified"
+    "unavailable_runtime_unverified",
+    "perun_R1_before_design_R2_before_implementation",
+    "plan_only_R3_and_implementation_not_applicable",
+    "specialist_source_read_distinct_from_application",
+    "missing_required_specialist_blocks_dependent_phase"
   ]
 }

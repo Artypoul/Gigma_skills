@@ -68,6 +68,12 @@
 - Скил `deep-code-review` — глубокие технические проверки (deep technical checks) кода, PR, веток и репозиториев: корректность, архитектура, безопасность, конкурентность, данные, производительность, отказоустойчивость, тесты, CI и эксплуатация.
 - Канон: `plugins/perun/skills/deep-code-review/`; зеркало: `.codex/skills/deep-code-review/`. Полный каталог скила Perun v1.673.0 с references, scripts, templates и evals; исходный автор и MIT-лицензия сохранены, upstream SHA указан в `UPSTREAM.md`. По умолчанию ревью без правок; сторонние overlays и hooks не подключаются.
 
+### Fable + профильная инженерная связка FastAPI/highload
+
+- Fable 1.4.6 — внешний пакет по SHA из lock и Codex marketplace; его `references/gigma-specialist-routing.md` обязателен для Gigma engineering в native и GitHub modes. Bootstrap Fable/Superpowers не доказывает применение специалистов.
+- Router выбирает один lifecycle: DDD Highload для brownfield/scale; DDD API Standard — нормативный слой по API/data risk; Perun R1/G1 (до дизайна), R2/G3 (план), R3/G6 (итоговый diff); FastAPI Deep Implementation — исполнитель авторизованного G4. Compound — оркестрация по риску/доступности; security/First Pass Quality/обязательное независимое ревью остаются отдельными проверяемыми требованиями.
+- Для простого FastAPI implementation основной FastAPI Deep Implementation, без автоматического highload redesign; review-only/plan-only остаются read-only. Проверяйте реальные source identities и phase receipts, не подменяйте отсутствующий обязательный скилл и не устанавливайте автоматически. Профиль FableSuperpowers устанавливает только базовые два плагина; остальные включаются явно. См. `codex-profile/fable-superpowers/README.md`.
+
 ### Development workflow
 Общие скилы разработки, не привязанные к продуктовому домену.
 - Вход: **`project-context-bootstrap`** — универсальный старт перед проектно-чувствительной работой: правила репо, память, история, git/PR, блокеры и следующий безопасный шаг.
