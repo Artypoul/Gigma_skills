@@ -2,12 +2,17 @@
 from __future__ import annotations
 
 import copy
+import contextlib
+import io
 import hashlib
 import importlib.util
 import json
 import re
+import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins/development-workflow"
@@ -330,6 +335,95 @@ class MatrixContractTests(unittest.TestCase):
                 row["evidence"].append({**row["evidence"][1], "result": "FAILED"})
             with self.subTest(mutation=mutation):
                 self.assert_open(data)
+
+    def test_baseline_decision_preserves_json_boolean_identity(self):
+        baseline = fixture()
+        data = copy.deepcopy(baseline)
+        data["criteria"][0]["required"] = False
+        row = data["scenarios"][0]
+        row.update(status="NOT_RUN", evidence=[])
+        data["changes"] = [{"entity": "criterion", "id": "R-01",
+                            "before": {"required": 1},
+                            "after": {"required": 0}, **decision()}]
+        self.assert_open(data, baseline)
+        # Positive control: an exact, explicitly authorized change is valid.
+        data["changes"][0].update(before={"required": True}, after={"required": False})
+        self.assertEqual(self.check(data, baseline)["errors"], [])
+
+    def test_change_records_have_real_protected_fields_and_current_after(self):
+        for before, after in (({}, {}), ({"bogus": 1}, {"bogus": 2}),
+                              ({"required": True}, {"required": True}),
+                              ({"source": "AC-02"}, {"required": True}),
+                              ({"source": "AC-02"}, {"source": "not-current"}),
+                              ({"required": False}, {"required": 1})):
+            with self.subTest(before=before, after=after):
+                data = fixture()
+                data["changes"] = [{"entity": "criterion", "id": "R-01",
+                                    "before": before, "after": after, **decision()}]
+                self.assert_open(data)
+        data = fixture()
+        data["changes"] = [{"entity": "criterion", "id": "MISSING",
+                            "before": {"source": "AC-02"},
+                            "after": {"source": "AC-01"}, **decision()}]
+        self.assert_open(data)
+        data["changes"][0]["id"] = "R-01"
+        self.assertEqual(self.check(data)["errors"], [])
+        self.assertFalse(self.check(data)["baseline_checked"])
+
+    def test_cancelled_requirement_needs_explicit_nonpass_scenario_disposition(self):
+        baseline = fixture()
+        data = copy.deepcopy(baseline)
+        data["criteria"][0].update(disposition="CANCELLED", decision=decision())
+        data["changes"] = [{"entity": "criterion", "id": "R-01",
+                            "before": {"disposition": "ACTIVE"},
+                            "after": {"disposition": "CANCELLED"}, **decision()}]
+        for status in ("PLANNED", "NOT_RUN", "FAILED", "BLOCKED"):
+            with self.subTest(status=status):
+                data["scenarios"][0].update(status=status, evidence=[])
+                self.assert_open(data, baseline)
+        data["scenarios"][0].update(status="N/A", decision=decision())
+        self.assertEqual(self.check(data, baseline)["errors"], [])
+
+    def test_invalid_unicode_in_declared_identity_is_reported_not_raised(self):
+        for target, key in (("criteria", "source"), ("scenarios", "expected")):
+            with self.subTest(target=target, key=key):
+                data = fixture()
+                data[target][0][key] = chr(0xD800)
+                self.assert_open(data)
+
+    def test_cli_rejects_ambiguous_json_and_preserves_output_contract(self):
+        data = fixture()
+        data["criteria"][0]["required"] = False
+        data["scenarios"][0].update(status="NOT_RUN", evidence=[])
+        raw = json.dumps(data)
+        ambiguous = (
+            raw.replace('"required": false', '"required": true, "required": false', 1),
+            raw.replace('"schema_version": 1', '"schema_version": 2, "schema_version": 1', 1),
+            raw[:-1] + ', "extra": NaN}',
+            raw[:-1] + ', "extra": Infinity}',
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "matrix.json"
+            for document in ambiguous:
+                with self.subTest(document=document):
+                    path.write_text(document, encoding="utf-8")
+                    output = io.StringIO()
+                    with patch.object(sys, "argv", ["check_matrix", str(path), "--revision", CURRENT]), \
+                            contextlib.redirect_stdout(output):
+                        code = self.checker.main()
+                    result = json.loads(output.getvalue())
+                    self.assertEqual(code, 1)
+                    self.assertTrue(result["errors"])
+                    self.assertFalse(result["structurally_complete"])
+                    self.assertFalse(result["evidence_verified"])
+                    self.assertEqual(set(result), set(self.check(fixture())))
+            # Positive control: the same valid, unambiguous JSON is accepted.
+            path.write_text(json.dumps(fixture()), encoding="utf-8")
+            output = io.StringIO()
+            with patch.object(sys, "argv", ["check_matrix", str(path), "--revision", CURRENT]), \
+                    contextlib.redirect_stdout(output):
+                self.assertEqual(self.checker.main(), 0)
+            self.assertTrue(json.loads(output.getvalue())["structurally_complete"])
 
     def test_malformed_matrix_fails_without_exception(self):
         for bad in (None, [], {}, {"schema_version": True, "criteria": [{}],
