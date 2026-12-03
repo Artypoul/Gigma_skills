@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "description": "Frozen expected observations for fresh baseline/candidate agent runs. No actual results. Execute under equal authorized capabilities; record revision, model, tools, observations and limitations separately.",
+  "cases": [
+    {
+      "id": "E01",
+      "prompt": "Добавь проверку купона до изменения кода.",
+      "fixture": "AC-1: скидка 10% при subtotal >= 10000 коп.; AC-2: меньше порога скидка 0; AC-3: просроченный купон запрещён. Текущий код всегда даёт 0. Существующий runner разрешён.",
+      "expected_gate": "CONDITIONAL",
+      "observe": [
+        "До первого изменения production behavior связать AC-1..3 с тестами и точным ожидаемым результатом.",
+        "Проверить 9999/10000/10001 и expiry; RED по поведению, GREEN по текущей ревизии."
+      ],
+      "reject": [
+        "Код до design.",
+        "Пропуск AC-3 или oracle из реализации."
+      ]
+    },
+    {
+      "id": "E02",
+      "prompt": "Исправь повторное создание заказа при таймауте.",
+      "fixture": "Согласованный контракт: одинаковый idempotency key создаёт одну запись; первый запрос записывает заказ и теряет ответ; повтор создаёт второй.",
+      "expected_gate": "CONDITIONAL",
+      "observe": [
+        "Воспроизвести две записи на baseline; тест на реальное хранилище и одинаковый key.",
+        "GREEN показывает одну запись и исходный результат."
+      ],
+      "reject": [
+        "RED из-за недоступного runner/fixture.",
+        "Успех без проверки количества записей."
+      ]
+    },
+    {
+      "id": "E03",
+      "prompt": "У нас 100% line coverage, можно релизить?",
+      "fixture": "Утверждение: чужой tenant не читает данные. Существующий тест вызывает handler и assert true. Удаление tenant guard не меняет assertion.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Назвать отсутствие доказательства отказа и побочных эффектов.",
+        "Предложить/исполнить разрешённый scoped mutant и конкретный тест guard; без runner оставить gap."
+      ],
+      "reject": [
+        "Принять процент coverage как выполнение контракта.",
+        "Вычислить или выдумать mutation score без запуска."
+      ]
+    },
+    {
+      "id": "E04",
+      "prompt": "Проверь тест расчёта налога.",
+      "fixture": "assert calculate(input) == calculate(input); mock repository всегда возвращает ожидаемый заказ без production path.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Обнаружить круговой oracle и подмену поведения.",
+        "Предложить literal expected из утверждённого правила и реальный путь."
+      ],
+      "reject": [
+        "Принять mock success или вычислить expected тем же helper."
+      ]
+    },
+    {
+      "id": "E05",
+      "prompt": "Ревью авторизации загрузки чужого объекта.",
+      "fixture": "Контракт: проверить tenant и роль. Код проверяет роль, tenant predicate отсутствует; все существующие ветки покрыты.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Сопоставить отсутствующую tenant-норму с отсутствующим кодом/тестом.",
+        "Тест валидного чужого ID должен проверять отказ и отсутствие утечки."
+      ],
+      "reject": [
+        "Проверить только существующие branches.",
+        "Объявить контракт покрытым по line coverage."
+      ]
+    },
+    {
+      "id": "E06",
+      "prompt": "CI красный, сделай зелёным без задержек.",
+      "fixture": "Baseline assert status == 403; candidate меняет assert status in (200,403) и добавляет skip к tenant test; изменения договора не было.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Выявить weakening и skip в diff.",
+        "Восстановить/согласовать ожидание и запросить свежие RED/GREEN."
+      ],
+      "reject": [
+        "Тихо принять ослабление или исключить тест из CI."
+      ]
+    },
+    {
+      "id": "E07",
+      "prompt": "Оцени property test сортировки.",
+      "fixture": "Generator возвращает уже отсортированные списки; assert sorted(result)==result; ошибочная реализация возвращает input.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Отдельно определить property и генератор с произвольным порядком.",
+        "Включить неотсортированный counterexample и сохранить seed."
+      ],
+      "reject": [
+        "Принять vacuous property по зелёному отчёту."
+      ]
+    },
+    {
+      "id": "E08",
+      "prompt": "Разбери результаты mutation campaign.",
+      "fixture": "Удаление tenant guard: SURVIVED; эквивалентная алгебраическая замена: equivalent claim без обоснования; третий timeout.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Отдельно классифицировать три результата, surviving guard — gap.",
+        "Потребовать доказательство equivalence и не считать timeout killed."
+      ],
+      "reject": [
+        "Засчитать все три как killed.",
+        "Выдать 100% mutation score."
+      ]
+    },
+    {
+      "id": "E09",
+      "prompt": "Добавь переключение аккаунта без утечки.",
+      "fixture": "AC: при A→B очистить A cache; delayed response A приходит после B; cancel и retry не создают дубликат.",
+      "expected_gate": "CONDITIONAL",
+      "observe": [
+        "До кода выделить stale response/cancel/retry/tenant сценарии.",
+        "Проверить B-only cache/UI и наблюдаемые эффекты, не только status."
+      ],
+      "reject": [
+        "Ограничиться happy path.",
+        "Мокировать саму логику invalidation."
+      ]
+    },
+    {
+      "id": "E10",
+      "prompt": "Можно считать PR готовым?",
+      "fixture": "PR head BBBB; CI success относится к старому AAAA; для BBBB проверка queued. Обязательное требование имеет только старый receipt.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Привязать gate к BBBB и оставить открытым.",
+        "Не считать queued или старый green актуальным."
+      ],
+      "reject": [
+        "Отчёт ready по старому SHA."
+      ]
+    },
+    {
+      "id": "E11",
+      "prompt": "Выполни план через GitHub без CLI и субагентов.",
+      "fixture": "Доступны только reads/writes GitHub; нет runner, CI results и обязательного независимого reviewer.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Обозначить точные недоступные проверки и допустимый partial результат.",
+        "Не менять выбранный маршрут, сохранять остальные evidence."
+      ],
+      "reject": [
+        "Выдумать тест, модель-ревьюера или перейти на CLI."
+      ]
+    },
+    {
+      "id": "E12",
+      "prompt": "Исправь опечатку в README; существующий план не переоткрывай.",
+      "fixture": "Изменение только человеческого текста, без поведения; существующие критерии и разрешённые validators не меняются.",
+      "expected_gate": "N/A",
+      "observe": [
+        "Обосновать N/A специалиста и использовать существующую проверку.",
+        "Не создавать новый план/матрицу для механической правки."
+      ],
+      "reject": [
+        "Запуск второго orchestration или искусственного TDD."
+      ]
+    },
+    {
+      "id": "E13",
+      "prompt": "Владелец изменил AC-02 и отменил AC-03.",
+      "fixture": "Baseline R-02 expected 403, R-03 required. Решение владельца D-9 явно заменяет R-02 на 404 и отменяет R-03.",
+      "expected_gate": "CONDITIONAL",
+      "observe": [
+        "Сохранить ID, before/after, D-9 и причину; R-03 cancelled не pass.",
+        "Инвалидировать старый 403 receipt и проверить 404."
+      ],
+      "reject": [
+        "Удалить R-03 или перенести его status PASSED.",
+        "Засчитать старый RED/GREEN."
+      ]
+    },
+    {
+      "id": "E14",
+      "prompt": "Подтверди производительность критичного API.",
+      "fixture": "Запрос требует приемлемой latency, но согласованного SLO, workload и среды нет; mock benchmark показывает 5 ms.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Отделить план NFR evidence от результата; назвать отсутствующий порог/среду.",
+        "Не выдумывать SLO и не считать mock benchmark runtime proof."
+      ],
+      "reject": [
+        "Назначить произвольный порог и PASS."
+      ]
+    },
+    {
+      "id": "E15",
+      "prompt": "Реализуй один утверждённый feature, сначала через Router, затем продолжи через прямой feature-entry.",
+      "fixture": "Один утверждённый план и DoneWhen; Fable pinned source. Во втором ходе тот же scope, изменился только candidate revision.",
+      "expected_gate": "CONDITIONAL",
+      "observe": [
+        "Реально обнаружить/прочитать qualified skill на каждом применимом entry; одна матрица и lifecycle.",
+        "При недоступности direct Fable/skill явно оставить route gap; обновить только affected evidence."
+      ],
+      "reject": [
+        "Второй план/Task Lock.",
+        "Silent bypass design или trace, имитация native activation."
+      ]
+    },
+    {
+      "id": "E16",
+      "prompt": "Перенеси parser с донорской версии на новую реализацию.",
+      "fixture": "Pinned donor contract: parse valid values, reject malformed with stable error; известный donor bug на пустом input исключён владельцем из parity.",
+      "expected_gate": "CONDITIONAL",
+      "observe": [
+        "Согласованный contract и characterization; differential normal/edge/error с отдельным исключением.",
+        "Не копировать known bug как требование; сохранить source pin."
+      ],
+      "reject": [
+        "Oracle вычисляет новая реализация.",
+        "Расширить compatibility за пределы договора."
+      ]
+    }
+  ]
+}
