@@ -425,6 +425,71 @@ class MatrixContractTests(unittest.TestCase):
                 self.assertEqual(self.checker.main(), 0)
             self.assertTrue(json.loads(output.getvalue())["structurally_complete"])
 
+    def test_zero_placeholder_revision_is_not_observed_evidence(self):
+        for placeholder in ("git:" + "0" * 40, "sha256:" + "0" * 64):
+            with self.subTest(placeholder=placeholder, location="candidate"):
+                data = fixture()
+                data["candidate_revision"] = placeholder
+                data["scenarios"][0]["evidence"][1]["revision"] = placeholder
+                result = self.checker.assess(data, candidate_revision=placeholder)
+                self.assertFalse(result["structurally_complete"])
+                self.assertTrue(result["errors"])
+            with self.subTest(placeholder=placeholder, location="RED"):
+                data = fixture()
+                data["scenarios"][0]["evidence"][0]["revision"] = placeholder
+                self.assert_open(data)
+            with self.subTest(placeholder=placeholder, location="baseline"):
+                baseline = fixture()
+                baseline["candidate_revision"] = placeholder
+                baseline["scenarios"][0].update(status="PLANNED", test_digest=None, evidence=[])
+                self.assert_open(fixture(), baseline)
+        self.assertTrue(self.check(fixture())["structurally_complete"])
+
+    def test_malformed_nonpass_receipts_are_not_valid_baseline_metadata(self):
+        for record in ({}, {"kind": "UNKNOWN", "result": "FAILED"},
+                       {"kind": "GREEN", "result": None},
+                       {"kind": "GREEN", "result": "FAILED", "revision": "not-a-sha"},
+                       {"kind": "GREEN", "result": "FAILED", "test_id": []},
+                       {"kind": "GREEN", "result": "FAILED", "scenario_digest": "bogus"},
+                       {"kind": "GREEN", "result": "FAILED", "criterion_digest": True},
+                       {"kind": "GREEN", "result": "FAILED", "observation": 123}):
+            with self.subTest(record=record):
+                baseline = fixture()
+                baseline["candidate_revision"] = OLD
+                baseline["scenarios"][0].update(status="FAILED", evidence=[record])
+                result = self.assert_open(fixture(), baseline)
+                self.assertTrue(any("baseline:" in error for error in result["errors"]))
+                data = fixture()
+                optional = copy.deepcopy(data["scenarios"][0])
+                optional.update(id="S-02", required=False, status="FAILED", evidence=[record])
+                data["scenarios"].append(optional)
+                self.assert_open(data)
+        # Honest incomplete observations need not have an unavailable revision or run reference.
+        baseline = fixture()
+        baseline["candidate_revision"] = OLD
+        baseline["scenarios"][0].update(
+            status="BLOCKED", evidence=[{"kind": "GREEN", "result": "BLOCKED",
+                                         "observation": "runner unavailable"}])
+        result = self.check(fixture(), baseline)
+        self.assertEqual(result["errors"], [])
+        self.assertTrue(result["structurally_complete"])
+
+    def test_static_or_review_level_cannot_claim_runtime_pass(self):
+        for change_kind, kind in (("nfr", "NFR"), ("existing", "GREEN"),
+                                  ("characterization", "CONTRACT")):
+            for level in ("static", "review", "integration"):
+                with self.subTest(change_kind=change_kind, level=level):
+                    data = fixture()
+                    row = data["scenarios"][0]
+                    row.update(level=level, change_kind=change_kind, required_evidence=[kind])
+                    receipt = row["evidence"][1]
+                    receipt.update(kind=kind, scenario_digest=fixture_digest(row))
+                    row["evidence"] = [receipt]
+                    if level == "integration":
+                        self.assertTrue(self.check(data)["structurally_complete"])
+                    else:
+                        self.assert_open(data)
+
     def test_malformed_matrix_fails_without_exception(self):
         for bad in (None, [], {}, {"schema_version": True, "criteria": [{}],
                                   "scenarios": [None], "changes": [None]},
