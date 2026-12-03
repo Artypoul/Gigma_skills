@@ -14,7 +14,9 @@ Chain:
 Use for meaningful implementation.
 
 Chain:
-`project-context-bootstrap` -> `feature` -> local planning skill -> plan review gate -> implementation -> tests/checks -> code review/monster feedback -> local finalization skill.
+`project-context-bootstrap` -> one selected lifecycle with `feature` and local planning skill -> `development-workflow:test-engineering` Design in the same plan/DoneWhen -> plan review gate -> implementation/TDD -> tests/checks -> code review/monster feedback -> test-engineering Trace -> local finalization skill.
+
+This Design/Trace contribution also applies to meaningful implementation using the other bundles below (including security, frontend, backend, and highload), without a second plan or review. Reuse already verified applicable stages; for mechanical nonbehavioral work record N/A and the existing validator. If the specialist is required but unavailable, keep the affected stage open rather than silently bypassing it.
 
 Ready only after both plan review and post-code review gates are clear, locally substituted under the project's fallback rule, or explicitly waived by Art.
 
