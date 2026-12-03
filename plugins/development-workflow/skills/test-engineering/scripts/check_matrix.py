@@ -71,11 +71,19 @@ def scenario_digest(row):
     return "sha256:" + hashlib.sha256(payload).hexdigest()
 
 
-def _receipt_ok(record, kind, row, digest, candidate):
+def criterion_digest(criterion):
+    """Fingerprint of the declared requirement identity and source."""
+    payload = json.dumps({k: criterion[k] for k in ("id", *CRITERION_FIELDS)},
+                         ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return "sha256:" + hashlib.sha256(payload).hexdigest()
+
+
+def _receipt_ok(record, kind, row, digest, required_digest, candidate):
     if not isinstance(record, dict):
         return False
     if (record.get("kind") != kind or record.get("test_id") != row["test_id"]
             or record.get("scenario_digest") != digest
+            or record.get("criterion_digest") != required_digest
             or not _match(REVISION, record.get("revision"))
             or not all(_text(record.get(k)) for k in ("tool", "run_ref", "observation"))):
         return False
@@ -132,13 +140,19 @@ def _scenario(row, criteria, candidate, errors):
     if not _match(DIGEST, row.get("test_digest")):
         errors.append(f"{key}: PASSED requires observed test fingerprint")
         return False
+    criterion = criteria[row["requirement_id"]]
+    if (not _text(criterion.get("source")) or type(criterion.get("required")) is not bool
+            or criterion.get("disposition") != "ACTIVE"):
+        errors.append(f"{key}: PASSED requires valid active requirement identity")
+        return False
     digest = scenario_digest(row)
+    required_digest = criterion_digest(criterion)
     if len(evidence) != len(needed):
         errors.append(f"{key}: select exactly one receipt for each required kind")
         return False
     for kind in needed:
         matches = [e for e in evidence if e.get("kind") == kind]
-        if len(matches) != 1 or not _receipt_ok(matches[0], kind, row, digest, candidate):
+        if len(matches) != 1 or not _receipt_ok(matches[0], kind, row, digest, required_digest, candidate):
             errors.append(f"{key}: missing, stale, conflicting or invalid {kind} receipt")
     return len(errors) == start
 
@@ -163,6 +177,13 @@ def _compare_baseline(baseline, criteria, scenarios, decisions, errors):
     if not isinstance(baseline, dict) or type(baseline.get("schema_version")) is not int \
             or baseline["schema_version"] != 1 or not _match(REVISION, baseline.get("candidate_revision")):
         errors.append("baseline: invalid matrix identity")
+        return
+    # The frozen plan may still have open tests. Validate its shape and
+    # declared evidence, not its completeness; an invalid baseline cannot
+    # establish change integrity (including JSON bool vs int confusion).
+    prior_result = assess(baseline, candidate_revision=baseline["candidate_revision"])
+    if prior_result["errors"]:
+        errors.extend("baseline: " + error for error in prior_result["errors"])
         return
     used = set()
     for label, field, now, protected in (
