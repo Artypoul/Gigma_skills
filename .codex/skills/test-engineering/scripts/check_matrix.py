@@ -58,6 +58,12 @@ def _match(pattern, value):
     return isinstance(value, str) and pattern.fullmatch(value) is not None
 
 
+def _revision(value):
+    # All-zero Git OIDs are sentinels, not commits; reserve the equivalent
+    # snapshot placeholder too. A well-formed identifier is not authenticity.
+    return _match(REVISION, value) and value.split(":", 1)[1].strip("0") != ""
+
+
 def _decision(value):
     return isinstance(value, dict) and all(_text(value.get(k)) for k in
                                           ("authority", "reference", "reason"))
@@ -105,7 +111,7 @@ def _receipt_ok(record, kind, row, digest, required_digest, candidate):
     if (record.get("kind") != kind or record.get("test_id") != row["test_id"]
             or record.get("scenario_digest") != digest
             or record.get("criterion_digest") != required_digest
-            or not _match(REVISION, record.get("revision"))
+            or not _revision(record.get("revision"))
             or not all(_text(record.get(k)) for k in ("tool", "run_ref", "observation"))):
         return False
     if kind == "RED":
@@ -114,6 +120,21 @@ def _receipt_ok(record, kind, row, digest, required_digest, candidate):
                 and record.get("failure_kind") == "EXPECTED_BEHAVIOR"
                 and _text(record.get("failure_reason")))
     return record["revision"] == candidate and record.get("result") == "PASSED"
+
+
+def _observation_shape_ok(record):
+    """Incomplete historical observations may omit unknown fields, not invent types."""
+    if record.get("kind") not in KINDS or not _text(record.get("result")):
+        return False
+    if record.get("revision") is not None and not _revision(record["revision"]):
+        return False
+    for field in ("scenario_digest", "criterion_digest"):
+        if record.get(field) is not None and not _match(DIGEST, record[field]):
+            return False
+    return all(record.get(field) is None or _text(record[field]) for field in (
+        "test_id", "tool", "run_ref", "observation", "red_mode", "failure_kind",
+        "failure_reason",
+    ))
 
 
 def _scenario(row, criteria, candidate, errors):
@@ -159,8 +180,12 @@ def _scenario(row, criteria, candidate, errors):
     evidence = row.get("evidence")
     if not isinstance(evidence, list) or not all(isinstance(e, dict) for e in evidence):
         errors.append(f"{key}: evidence must be an array of objects")
+    elif status != "PASSED" and not all(_observation_shape_ok(e) for e in evidence):
+        errors.append(f"{key}: malformed incomplete or historical evidence")
     if status != "PASSED":
         return False
+    if row.get("level") in ("static", "review"):
+        errors.append(f"{key}: static/review-only level cannot establish a runtime PASS")
     if len(errors) != start:
         return False
     if not _match(DIGEST, row.get("test_digest")):
@@ -237,7 +262,7 @@ def _changes(records, criteria, scenarios, errors):
 
 def _compare_baseline(baseline, criteria, scenarios, decisions, errors):
     if not isinstance(baseline, dict) or type(baseline.get("schema_version")) is not int \
-            or baseline["schema_version"] != 1 or not _match(REVISION, baseline.get("candidate_revision")):
+            or baseline["schema_version"] != 1 or not _revision(baseline.get("candidate_revision")):
         errors.append("baseline: invalid matrix identity")
         return
     # The frozen plan may still have open tests. Validate its shape and
@@ -289,8 +314,8 @@ def assess(matrix, *, candidate_revision, baseline=None):
         matrix = {}
     if type(matrix.get("schema_version")) is not int or matrix.get("schema_version") != 1:
         errors.append("schema_version: expected integer 1")
-    if (not _match(REVISION, candidate_revision)
-            or not _match(REVISION, matrix.get("candidate_revision"))
+    if (not _revision(candidate_revision)
+            or not _revision(matrix.get("candidate_revision"))
             or matrix.get("candidate_revision") != candidate_revision):
         errors.append("candidate revision missing or does not match observed revision")
     criteria = _index(_list(matrix, "criteria", errors), "criteria", errors)
