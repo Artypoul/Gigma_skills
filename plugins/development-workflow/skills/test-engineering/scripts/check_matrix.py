@@ -30,7 +30,28 @@ IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]*\Z")
 
 
 def _text(value):
-    return isinstance(value, str) and bool(value.strip())
+    if not isinstance(value, str) or not value.strip():
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _same_json(left, right):
+    """JSON booleans and numbers are distinct even though True == 1 in Python."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(
+            _same_json(value, right[key]) for key, value in left.items()
+        )
+    if isinstance(left, list):
+        return len(left) == len(right) and all(
+            _same_json(a, b) for a, b in zip(left, right)
+        )
+    return left == right
 
 
 def _match(pattern, value):
@@ -114,6 +135,11 @@ def _scenario(row, criteria, candidate, errors):
         errors.append(f"{key}: invalid status")
     if status in ("N/A", "WAIVED") and not _decision(row.get("decision")):
         errors.append(f"{key}: {status} needs decision")
+    if _match(IDENTIFIER, row.get("requirement_id")):
+        criterion = criteria.get(row["requirement_id"])
+        if (criterion is not None and criterion.get("disposition") == "CANCELLED"
+                and status not in ("N/A", "WAIVED")):
+            errors.append(f"{key}: cancelled requirement needs explicit N/A or WAIVED disposition")
     if "test_digest" not in row or (row.get("test_digest") is not None
                                     and not _match(DIGEST, row.get("test_digest"))):
         errors.append(f"{key}: invalid test_digest")
@@ -157,7 +183,29 @@ def _scenario(row, criteria, candidate, errors):
     return len(errors) == start
 
 
-def _changes(records, errors):
+def _valid_change_value(field, value):
+    if field == "required":
+        return type(value) is bool
+    if field == "disposition":
+        return value in ("ACTIVE", "CANCELLED")
+    if field == "priority":
+        return value in ("P0", "P1", "P2", "P3")
+    if field == "level":
+        return value in LEVELS
+    if field == "change_kind":
+        return value in CHANGE_KINDS
+    if field == "requirement_id":
+        return _match(IDENTIFIER, value)
+    if field == "test_digest":
+        return value is None or _match(DIGEST, value)
+    if field == "required_evidence":
+        return (isinstance(value, list) and bool(value)
+                and all(isinstance(kind, str) and kind in KINDS for kind in value)
+                and len(value) == len(set(value)))
+    return _text(value)
+
+
+def _changes(records, criteria, scenarios, errors):
     result = {}
     for i, record in enumerate(records):
         if (not _decision(record) or record.get("entity") not in ("criterion", "scenario")
@@ -169,6 +217,20 @@ def _changes(records, errors):
         key = (record["entity"], record["id"])
         if key in result:
             errors.append(f"changes: duplicate decision for {key}")
+            continue
+        current, protected = ((criteria.get(key[1]), CRITERION_FIELDS)
+                              if key[0] == "criterion"
+                              else (scenarios.get(key[1]), SCENARIO_FIELDS))
+        before, after = record["before"], record["after"]
+        if (current is None or not before or before.keys() != after.keys()
+                or not before.keys() <= set(protected)
+                or any(not _valid_change_value(k, before[k])
+                       or not _valid_change_value(k, after[k])
+                       or _same_json(before[k], after[k])
+                       or k not in current or not _same_json(after[k], current[k])
+                       for k in before)):
+            errors.append(f"changes[{i}]: invalid protected fields or current after value for {key}")
+            continue
         result[key] = record
     return result
 
@@ -201,15 +263,16 @@ def _compare_baseline(baseline, criteria, scenarios, decisions, errors):
             if any(k not in previous or k not in current for k in protected):
                 errors.append(f"{label} {key}: missing protected field")
                 continue
-            changed = [k for k in protected if previous[k] != current[k]
+            changed = [k for k in protected if not _same_json(previous[k], current[k])
                        and not (k == "test_digest" and previous[k] is None
                                 and _match(DIGEST, current[k]))]
             if not changed:
                 continue
             identity = (label, key)
             record = decisions.get(identity)
-            if (record is None or record["before"] != {k: previous[k] for k in changed}
-                    or record["after"] != {k: current[k] for k in changed}):
+            if (record is None
+                    or not _same_json(record["before"], {k: previous[k] for k in changed})
+                    or not _same_json(record["after"], {k: current[k] for k in changed})):
                 errors.append(f"{label} {key}: baseline changed without matching decision")
             else:
                 used.add(identity)
@@ -234,7 +297,7 @@ def assess(matrix, *, candidate_revision, baseline=None):
     scenarios = _index(_list(matrix, "scenarios", errors), "scenarios", errors)
     if not criteria:
         errors.append("criteria: at least one criterion is required")
-    decisions = _changes(_list(matrix, "changes", errors), errors)
+    decisions = _changes(_list(matrix, "changes", errors), criteria, scenarios, errors)
     for key, criterion in criteria.items():
         if not _text(criterion.get("source")) or type(criterion.get("required")) is not bool:
             errors.append(f"{key}: criterion needs source and boolean required")
@@ -269,6 +332,25 @@ def assess(matrix, *, candidate_revision, baseline=None):
     }
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value):
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
+def _read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"),
+                      object_pairs_hook=_unique_json_object,
+                      parse_constant=_reject_json_constant)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("matrix", type=Path)
@@ -276,13 +358,14 @@ def main():
     parser.add_argument("--baseline", type=Path, help="frozen previous matrix, if available")
     args = parser.parse_args()
     try:
-        matrix = json.loads(args.matrix.read_text(encoding="utf-8"))
-        baseline = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
+        matrix = _read_json(args.matrix)
+        baseline = _read_json(args.baseline) if args.baseline else None
         if args.baseline and baseline is None:
             raise ValueError("baseline must not be null")
         result = assess(matrix, candidate_revision=args.revision, baseline=baseline)
-    except (OSError, ValueError, UnicodeError) as exc:
-        result = {"errors": [str(exc)], "open_required": [], "structurally_complete": False,
+    except (OSError, ValueError, UnicodeError, RecursionError) as exc:
+        result = {"errors": [str(exc)], "open_required": [], "cancelled": [],
+                  "waived": [], "not_applicable": [], "structurally_complete": False,
                   "baseline_checked": False, "evidence_verified": False}
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["structurally_complete"] else 1
