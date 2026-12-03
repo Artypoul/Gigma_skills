@@ -1,7 +1,7 @@
 {
   "name": "development-workflow",
-  "version": "0.4.18",
-  "description": "Generic development workflow skills for Codex agents: high-agency complex-task execution, real-capability routing, session control, security-sensitive execution, project context bootstrap, workflow routing, code-first evidence gathering, prompt architecture porting, evidence-first research, explicit outcome clarification for ambiguous code tasks, evidence-based handoff, post-merge protocol, PR fix continuation, review gates, decision-lock checks, deploy checks, dirty worktree safety, and wrong-direction recovery after user feedback. Graphify setup, graph and process-map queries, refresh, audits, and MCP verification.",
+  "version": "0.4.19",
+  "description": "Generic development workflow skills for Codex agents: high-agency complex-task execution, real-capability routing, session control, security-sensitive execution, project context bootstrap, workflow routing, code-first evidence gathering, prompt architecture porting, evidence-first research, explicit outcome clarification for ambiguous code tasks, evidence-based handoff, post-merge protocol, PR fix continuation, review gates, decision-lock checks, deploy checks, dirty worktree safety, and wrong-direction recovery after user feedback. Graphify setup, graph and process-map queries, refresh, audits, and MCP verification. Risk-based test design and requirements-to-evidence traceability.",
   "author": {
     "name": "Artypoul"
   },
@@ -29,7 +29,7 @@
   "interface": {
     "displayName": "Development workflow",
     "shortDescription": "Project context, code evidence, Graphify",
-    "longDescription": "Helps Codex agents work from project evidence: repository context bootstrap, workflow routing, read-code-first guardrails, prompt architecture porting from untrusted third-party prompts into safe Codex surfaces, evidence-first research with citations and conflict handling, explicit outcome clarification for ambiguous code requests, branch and PR state, post-merge updates, same-PR fixes, review tracking, decision-lock checks, deploy checks, prod-ready checks, dirty worktree handling, wrong-direction recovery after user feedback, and redacted handoff output. Graphify workflows for installing or configuring its skill, querying and refreshing code/process graphs, and verifying graph evidence and MCP behavior.",
+    "longDescription": "Helps Codex agents work from project evidence: repository context bootstrap, workflow routing, read-code-first guardrails, prompt architecture porting from untrusted third-party prompts into safe Codex surfaces, evidence-first research with citations and conflict handling, explicit outcome clarification for ambiguous code requests, branch and PR state, post-merge updates, same-PR fixes, review tracking, decision-lock checks, deploy checks, prod-ready checks, dirty worktree handling, wrong-direction recovery after user feedback, and redacted handoff output. Graphify workflows for installing or configuring its skill, querying and refreshing code/process graphs, and verifying graph evidence and MCP behavior. Test engineering plans risk-based scenarios before code and traces agreed requirements to evidence within the existing lifecycle.",
     "developerName": "Artypoul",
     "category": "Productivity",
     "capabilities": [
@@ -49,7 +49,8 @@
       "Use $code-evidence-first when a code request is broad or ambiguous and you need one short outcome question before reading code.",
       "Use $development-handoff after a merge, PR fix, review, deploy, decision-drift complaint, or interrupted agent session.",
       "Use $feedback-recovery when the user says the current result is wrong, off-spec, drifted from an accepted decision, or not pixel-perfect.",
-      "Use $graphify-workflow for Graphify setup, graph queries, refresh, or verification."
+      "Use $graphify-workflow for Graphify setup, graph queries, refresh, or verification.",
+      "Use $test-engineering within the existing plan before meaningful behavior changes and trace agreed requirements to actual evidence before final acceptance."
     ]
   }
 }

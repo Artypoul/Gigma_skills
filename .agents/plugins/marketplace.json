@@ -63,7 +63,7 @@
         "authentication": "ON_USE"
       },
       "category": "Productivity",
-      "description": "Generic development workflows for project context, code evidence, safe handoff and Graphify graph/process-map queries and verification."
+      "description": "Generic development workflows for project context, code evidence, safe handoff, risk-based test design and traceability, and Graphify graph/process-map queries and verification."
     },
     {
       "name": "h2d-transfer",
