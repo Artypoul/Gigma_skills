@@ -1,0 +1,44 @@
+name: School Meals SQLite synthetic
+on:
+  pull_request:
+    paths:
+      - 'plugins/school-meals/mcp/**'
+      - 'plugins/school-meals/skills/fill-meal-attendance/scripts/**'
+      - '.github/workflows/school-meals-mcp.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'plugins/school-meals/mcp/**'
+      - 'plugins/school-meals/skills/fill-meal-attendance/scripts/**'
+      - '.github/workflows/school-meals-mcp.yml'
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: plugins/school-meals/mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.12"
+      - name: Install locked package
+        run: npm ci --ignore-scripts
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Run SQLite service and persistence tests
+        env:
+          SCHOOL_MEALS_TEST_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: npm test
+      - name: Check existing canonical attendance validator
+        run: node ../skills/fill-meal-attendance/scripts/test-validator.cjs
