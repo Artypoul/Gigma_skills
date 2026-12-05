@@ -29,6 +29,13 @@ DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]*\Z")
 
 
+GITHUB_RUN = re.compile(
+    r"https?://(?:(?:www\.)?github\.com/[^/]+/[^/]+/(?:actions/runs/[0-9]+|pull/[0-9]+/checks)"
+    r"|api\.github\.com/repos/[^/]+/[^/]+/actions/(?:runs|jobs)/[0-9]+)(?:[/?#]|$)",
+    re.IGNORECASE,
+)
+
+
 def _text(value):
     if not isinstance(value, str) or not value.strip():
         return False
@@ -105,7 +112,23 @@ def criterion_digest(criterion):
     return "sha256:" + hashlib.sha256(payload).hexdigest()
 
 
-def _receipt_ok(record, kind, row, digest, required_digest, candidate):
+def _git_oid(value):
+    return isinstance(value, str) and _revision("git:" + value)
+
+
+def _github_context_ok(context, revision):
+    if not isinstance(context, dict) or not _git_oid(context.get("checkout_sha")):
+        return False
+    event = context.get("event")
+    if not isinstance(event, str) or re.fullmatch(r"[a-z][a-z0-9_]*", event) is None:
+        return False
+    head = context.get("pr_head_sha")
+    if (event.startswith("pull_request") or head is not None) and not _git_oid(head):
+        return False
+    return revision == "git:" + context["checkout_sha"]
+
+
+def _receipt_ok(record, kind, row, digest, required_digest, candidate, historical):
     if not isinstance(record, dict):
         return False
     if (record.get("kind") != kind or record.get("test_id") != row["test_id"]
@@ -114,6 +137,13 @@ def _receipt_ok(record, kind, row, digest, required_digest, candidate):
             or not _revision(record.get("revision"))
             or not all(_text(record.get(k)) for k in ("tool", "run_ref", "observation"))):
         return False
+    if "github_actions" in record:
+        if not _github_context_ok(record["github_actions"], record["revision"]):
+            return False
+    elif not historical:
+        source = record["tool"].lower().replace("-", " ").replace("_", " ").strip()
+        if source in ("github actions", "githubactions") or GITHUB_RUN.match(record["run_ref"]):
+            return False
     if kind == "RED":
         return (record["revision"] != candidate and record.get("result") == "FAILED"
                 and record.get("red_mode") in ("BASELINE", "INVERTED_FIX")
@@ -137,7 +167,7 @@ def _observation_shape_ok(record):
     ))
 
 
-def _scenario(row, criteria, candidate, errors):
+def _scenario(row, criteria, candidate, errors, historical):
     key = row["id"]
     start = len(errors)
     for field in ("requirement_id", "risk", "expected", "oracle", "test_id"):
@@ -203,7 +233,8 @@ def _scenario(row, criteria, candidate, errors):
         return False
     for kind in needed:
         matches = [e for e in evidence if e.get("kind") == kind]
-        if len(matches) != 1 or not _receipt_ok(matches[0], kind, row, digest, required_digest, candidate):
+        if len(matches) != 1 or not _receipt_ok(
+                matches[0], kind, row, digest, required_digest, candidate, historical):
             errors.append(f"{key}: missing, stale, conflicting or invalid {kind} receipt")
     return len(errors) == start
 
@@ -268,7 +299,9 @@ def _compare_baseline(baseline, criteria, scenarios, decisions, errors):
     # The frozen plan may still have open tests. Validate its shape and
     # declared evidence, not its completeness; an invalid baseline cannot
     # establish change integrity (including JSON bool vs int confusion).
-    prior_result = assess(baseline, candidate_revision=baseline["candidate_revision"])
+    # Legacy baselines predate checkout metadata. They detect contract drift;
+    # their receipts are never used to establish a current pass.
+    prior_result = _assess(baseline, baseline["candidate_revision"], None, historical=True)
     if prior_result["errors"]:
         errors.extend("baseline: " + error for error in prior_result["errors"])
         return
@@ -307,6 +340,10 @@ def _compare_baseline(baseline, criteria, scenarios, decisions, errors):
 
 def assess(matrix, *, candidate_revision, baseline=None):
     """Return consistency/open obligations; never return READY or verified evidence."""
+    return _assess(matrix, candidate_revision, baseline, historical=False)
+
+
+def _assess(matrix, candidate_revision, baseline, *, historical):
     errors = []
     opened, cancelled, waived, not_applicable = [], [], [], []
     if not isinstance(matrix, dict):
@@ -334,7 +371,7 @@ def assess(matrix, *, candidate_revision, baseline=None):
                 errors.append(f"{key}: cancellation needs decision")
     valid_pass = set()
     for key, row in scenarios.items():
-        if _scenario(row, criteria, candidate_revision, errors):
+        if _scenario(row, criteria, candidate_revision, errors, historical):
             valid_pass.add(key)
         if row.get("status") == "WAIVED":
             waived.append(key)

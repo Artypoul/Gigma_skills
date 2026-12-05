@@ -136,6 +136,9 @@ jobs:
           WINDOWS_MARKETPLACE_ACCEPTANCE: "1"
         run: python -B scripts/windows-marketplace-acceptance.py
 
+      - name: Verify Test Engineering contracts on the exact candidate
+        run: python -B -m unittest discover -s tests -p "test_test_engineering_contract.py" -v
+
   svelte-design-contract:
     runs-on: ubuntu-latest
     permissions:

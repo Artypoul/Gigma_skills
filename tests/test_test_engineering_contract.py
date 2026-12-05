@@ -185,6 +185,25 @@ class ArtifactTests(unittest.TestCase):
                 self.assertTrue(any(case["expected_gate"] in key for key in criteria["semantic"]))
 
 
+    def test_writable_eval_baselines_expose_the_intended_defects(self):
+        import sqlite3
+        for folder, name in (("coupon", "coupons"), ("order", "orders")):
+            spec = importlib.util.spec_from_file_location(name, SKILL / "evals/fixtures" / folder / (name + ".py"))
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            if folder == "coupon":
+                self.assertEqual(module.coupon_discount(10000), 0)
+                self.assertEqual(module.coupon_discount(10000, expired=True), 0)
+            else:
+                with contextlib.closing(sqlite3.connect(":memory:")) as connection:
+                    module.initialize(connection)
+                    with self.assertRaises(TimeoutError):
+                        module.create_order(connection, "same-key", lose_response=True)
+                    self.assertEqual(connection.execute("SELECT COUNT(*) FROM orders").fetchone(), (1,))
+                    module.create_order(connection, "same-key")
+                    self.assertEqual(connection.execute("SELECT COUNT(*) FROM orders").fetchone(), (2,))
+
+
 class MatrixContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -558,6 +577,21 @@ class MatrixContractTests(unittest.TestCase):
         old["scenarios"][0]["evidence"][1]["github_actions"] = {
             "event": "push", "checkout_sha": OLD[4:]}
         self.assert_open(current, baseline=old)
+
+    def test_github_api_jobs_and_merge_observations(self):
+        data = fixture()
+        green = data["scenarios"][0]["evidence"][1]
+        for ref in ("https://api.github.com/repos/gigma/example/actions/jobs/42",
+                    "https://api.github.com/repos/gigma/example/actions/runs/123/attempts/2"):
+            with self.subTest(ref=ref):
+                green["run_ref"] = ref
+                self.assert_open(data)
+        # The candidate itself can be a merge commit when that is the agreed target.
+        green["github_actions"] = {"event": "pull_request", "pr_head_sha": OLD[4:],
+                                   "checkout_sha": CURRENT[4:]}
+        self.assertTrue(self.check(data)["structurally_complete"])
+        green["github_actions"] = []
+        self.assert_open(data)
 
     def test_malformed_matrix_fails_without_exception(self):
         for bad in (None, [], {}, {"schema_version": True, "criteria": [{}],

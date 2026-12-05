@@ -6,6 +6,16 @@ Keep the agreed criterion IDs and their source in the existing DoneWhen/plan. Th
 
 Record all relevant expected and observed behavior, including the absence of forbidden effects. Verify RED for new behavior and reproduced bugs at a real baseline or authorized isolated inverse of the fix, for the named missing behavior rather than setup or compilation. Verify GREEN on the actual candidate and run the complete applicable suite. Tie evidence to the exact candidate (Git SHA or a reproducible snapshot digest), test, observation, tool/run and assertion. A RED receipt must bind to the same test and expectation as the current scenario. Read logs and results; do not infer them from code, a command string, a link, a successful unrelated job or previous green status.
 
+## Reading GitHub Actions through the connector
+
+Start from the agreed candidate commit and target (PR head, integration merge or push). Get the run, attempt, event, associated PR head if applicable, and the job/step which actually executed the named test. Inspect its checkout log and any later step that selects a different source, worktree or artifact. Use the revision of the code actually under test. Inspect the assertion and its observed result, including failures, skips and partial suites. A job with multiple checkouts needs evidence identifying the one used by the test. Keep an unresolved identity open.
+
+For selected GitHub Actions receipts record `github_actions` with the event name, full raw `checkout_sha` of the tested checkout, and full raw `pr_head_sha` for pull-request events. Put the job/attempt link in `run_ref`, the test command or runner in `tool`, and the actual assertion/result in `observation`. The existing `revision` is `git:` plus the checkout SHA. With an opaque or enterprise job reference, explicitly identify GitHub Actions using that block. A push without an associated PR may omit its head.
+
+If a PR job ran on a synthetic merge commit, preserve its integration result. Compare the two Git tree IDs when file-content equivalence matters. Equal trees do not establish a literal head checkout or equality of event data, history or environment. If acceptance requires the head, keep it open until a test job actually checks out the head. If the agreed target is the merge commit, a test on that merge commit can satisfy it. Close an existing behavior criterion once every required observation for that criterion is confirmed on the agreed target.
+
+The checker rejects a selected, identifiable GitHub Actions receipt missing this attribution or disagreeing with its declared revision. A dated v1 baseline without these fields can still be compared for contract drift; it cannot supply a current pass. The checker cannot identify a disguised source or verify remote logs.
+
 ## Status contract
 
 - PLANNED: planned, not executed.
