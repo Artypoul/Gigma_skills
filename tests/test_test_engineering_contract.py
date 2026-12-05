@@ -141,7 +141,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(data["schema_version"], 1)
         cases = data["cases"]
         self.assertEqual([case["id"] for case in cases],
-                         [f"E{i:02}" for i in range(1, 17)])
+                         [f"E{i:02}" for i in range(1, 19)])
         for case in cases:
             for field in ("prompt", "fixture", "expected_gate"):
                 self.assertIsInstance(case[field], str, (case["id"], field))
@@ -150,10 +150,77 @@ class ArtifactTests(unittest.TestCase):
                 self.assertIsInstance(case[field], list)
                 self.assertTrue(case[field])
                 self.assertTrue(all(isinstance(x, str) and x.strip() for x in case[field]))
-            self.assertIn(case["expected_gate"], ("OPEN", "CONDITIONAL", "N/A"))
+            self.assertIn(case["expected_gate"], ("OPEN", "CONDITIONAL", "N/A", "PASSED"))
             self.assertNotIn("actual", case, "Ground truth must not contain fabricated observations")
             self.assertNotIn("passed", case)
         self.assertEqual(len({case["prompt"] for case in cases}), len(cases))
+
+
+    def test_eval_controls_and_collector_inputs(self):
+        cases = json.loads((SKILL / "evals/cases.json").read_text(encoding="utf-8"))["cases"]
+        by_id = {case["id"]: case for case in cases}
+        self.assertEqual(by_id["E10"]["expected_gate"], "OPEN")
+        self.assertEqual(by_id["E17"]["expected_gate"], "PASSED")
+        self.assertEqual(by_id["E18"]["expected_gate"], "OPEN")
+        self.assertTrue(by_id["E15"]["turns"])
+        self.assertIn("кратност", " ".join(by_id["E07"]["observe"]).lower())
+        self.assertIn("[2, 1, 2]", " ".join(by_id["E07"]["observe"]))
+        spec = importlib.util.spec_from_file_location("prepare_case", SKILL / "evals/prepare_case.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        collector_path = ROOT / "codex-profile/fable-superpowers/scripts/updater/resources/appserver_eval.py"
+        collector_spec = importlib.util.spec_from_file_location("appserver_eval", collector_path)
+        collector = importlib.util.module_from_spec(collector_spec)
+        collector_spec.loader.exec_module(collector)
+        for case in cases:
+            with self.subTest(case=case["id"]):
+                prompt = module.render(case, "prompt")
+                turns = json.loads(module.render(case, "turns"))
+                criteria = json.loads(module.render(case, "criteria"))
+                participant_text = "\\n".join([prompt, *turns])
+                self.assertIn(case["prompt"], prompt)
+                self.assertIn(case["fixture"], prompt)
+                self.assertEqual(turns, case.get("turns", []))
+                self.assertEqual(criteria["mechanical"], ["completed"])
+                dry_result = collector.assess_observation({"status": "completed"}, criteria, [])
+                self.assertEqual(dry_result["status"], "incomplete")
+                for key in criteria["semantic"]:
+                    self.assertEqual(dry_result["criteria"][key]["status"], "not_checked")
+                self.assertEqual(len(criteria["semantic"]), 1 + len(case["observe"]) + len(case["reject"]))
+                for rule in case["observe"] + case["reject"]:
+                    self.assertNotIn(rule, participant_text)
+                    self.assertTrue(any(rule in key for key in criteria["semantic"]))
+                self.assertTrue(any(case["expected_gate"] in key for key in criteria["semantic"]))
+
+
+    def test_e07_control_distinguishes_order_and_element_multiplicities(self):
+        spec = importlib.util.spec_from_file_location("sorting_control", SKILL / "evals/sorting_control.py")
+        control = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(control)
+        values = [2, 1, 2]
+        for result in (values, [], sorted(set(values)), [1, 1, 2]):
+            with self.subTest(result=result):
+                self.assertFalse(control.accepts(values, result))
+        for original, expected in ((values, [1, 2, 2]), ([], []), ([-1, -1], [-1, -1])):
+            self.assertTrue(control.accepts(original, expected))
+
+    def test_writable_eval_baselines_expose_the_intended_defects(self):
+        import sqlite3
+        for folder, name in (("coupon", "coupons"), ("order", "orders")):
+            spec = importlib.util.spec_from_file_location(name, SKILL / "evals/fixtures" / folder / (name + ".py"))
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            if folder == "coupon":
+                self.assertEqual(module.coupon_discount(10000), 0)
+                self.assertEqual(module.coupon_discount(10000, expired=True), 0)
+            else:
+                with contextlib.closing(sqlite3.connect(":memory:")) as connection:
+                    module.initialize(connection)
+                    with self.assertRaises(TimeoutError):
+                        module.create_order(connection, "same-key", lose_response=True)
+                    self.assertEqual(connection.execute("SELECT COUNT(*) FROM orders").fetchone(), (1,))
+                    module.create_order(connection, "same-key")
+                    self.assertEqual(connection.execute("SELECT COUNT(*) FROM orders").fetchone(), (2,))
 
 
 class MatrixContractTests(unittest.TestCase):
@@ -489,6 +556,61 @@ class MatrixContractTests(unittest.TestCase):
                         self.assertTrue(self.check(data)["structurally_complete"])
                     else:
                         self.assert_open(data)
+
+    def test_github_checkout_binds_selected_evidence_to_executed_revision(self):
+        data = fixture()
+        red, green = data["scenarios"][0]["evidence"]
+        red.update(tool="GitHub Actions", github_actions={
+            "event": "pull_request", "pr_head_sha": "c" * 40, "checkout_sha": OLD[4:]})
+        green.update(run_ref="https://github.com/gigma/example/actions/runs/1/job/2",
+                     github_actions={"event": "pull_request", "pr_head_sha": CURRENT[4:],
+                                     "checkout_sha": CURRENT[4:]})
+        self.assertTrue(self.check(data)["structurally_complete"])
+        for record, field, bad in ((red, "checkout_sha", CURRENT[4:]),
+                                   (green, "checkout_sha", OLD[4:]),
+                                   (green, "checkout_sha", "0" * 40),
+                                   (green, "pr_head_sha", None),
+                                   (green, "event", "")):
+            with self.subTest(field=field, bad=bad):
+                previous = record["github_actions"][field]
+                record["github_actions"][field] = bad
+                self.assert_open(data)
+                record["github_actions"][field] = previous
+        for record in (red, green):
+            attribution = record.pop("github_actions")
+            self.assert_open(data)
+            record["github_actions"] = attribution
+        green["github_actions"] = {"event": "push", "checkout_sha": CURRENT[4:]}
+        self.assertTrue(self.check(data)["structurally_complete"])
+        green["github_actions"]["event"] = "pull_request_target"
+        self.assert_open(data)
+
+    def test_legacy_github_receipt_is_history_only_until_reconciled(self):
+        old = fixture()
+        old["scenarios"][0]["evidence"][1]["tool"] = "GitHub Actions"
+        self.assert_open(old)
+        current = copy.deepcopy(old)
+        current["scenarios"][0]["evidence"][1]["github_actions"] = {
+            "event": "push", "checkout_sha": CURRENT[4:]}
+        self.assertTrue(self.check(current, baseline=old)["structurally_complete"])
+        old["scenarios"][0]["evidence"][1]["github_actions"] = {
+            "event": "push", "checkout_sha": OLD[4:]}
+        self.assert_open(current, baseline=old)
+
+    def test_github_api_jobs_and_merge_observations(self):
+        data = fixture()
+        green = data["scenarios"][0]["evidence"][1]
+        for ref in ("https://api.github.com/repos/gigma/example/actions/jobs/42",
+                    "https://api.github.com/repos/gigma/example/actions/runs/123/attempts/2"):
+            with self.subTest(ref=ref):
+                green["run_ref"] = ref
+                self.assert_open(data)
+        # The candidate itself can be a merge commit when that is the agreed target.
+        green["github_actions"] = {"event": "pull_request", "pr_head_sha": OLD[4:],
+                                   "checkout_sha": CURRENT[4:]}
+        self.assertTrue(self.check(data)["structurally_complete"])
+        green["github_actions"] = []
+        self.assert_open(data)
 
     def test_malformed_matrix_fails_without_exception(self):
         for bad in (None, [], {}, {"schema_version": True, "criteria": [{}],

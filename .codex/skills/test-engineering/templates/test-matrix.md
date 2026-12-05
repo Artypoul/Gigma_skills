@@ -8,7 +8,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | R-01 | AC-01, approved spec section | S-01 | yes | foreign tenant disclosure / P0 | 403; no foreign row read/written; contract section 2 | integration / test_cross_tenant | RED + GREEN | PLANNED |
 
-**Evidence:** for each scenario record the actual test, observation, assertion, revision, tool/command, run reference and result. For RED name its baseline/isolated inversion and expected failure reason. Preserve prior evidence and decisions in the existing task record. **Changes:** list before/after, authority/source/reason and affected evidence to invalidate. **Open:** list uncovered required criteria, blockers, cancellations, exceptions, and missing real checks.
+**Evidence:** for each scenario record the actual test, observation, assertion, revision, tool/command, run reference and result. For a GitHub Actions receipt record the run/attempt and job link, event, PR head when applicable, actual tested checkout SHA, and named test result. A merge and a head receipt retain distinct revision identities. For RED name its baseline/isolated inversion and expected failure reason. Preserve prior evidence and decisions in the existing task record. **Changes:** list before/after, authority/source/reason and affected evidence to invalidate. **Open:** list uncovered required criteria, blockers, cancellations, exceptions, and missing real checks.
 
 Optional JSON export of the same record (illustrative, not evidence; replace the placeholder revision and test identifiers with observed values):
 
