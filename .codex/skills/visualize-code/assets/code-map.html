@@ -1,29 +1,435 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-register="blueprint">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Карта кода</title>
-<style>
-:root{color-scheme:light;--ink:#192821;--muted:#4b6156;--line:#bbcabe;--green:#165c42;--paper:#f6f8f4;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--paper)}
-*{box-sizing:border-box}body{max-width:1100px;margin:0 auto;padding:clamp(16px,4vw,48px)}h1{font-size:clamp(1.8rem,4.5vw,3.5rem);letter-spacing:-.045em;line-height:1.08;margin:0;max-width:24ch}h2{font-size:1.18rem;line-height:1.3;margin:.2rem 0 .7rem}p{margin:.35rem 0 .8rem}header p,#caption,.muted{color:var(--muted)}header{border-bottom:2px solid var(--green);padding-bottom:16px}nav{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:20px 0 8px}select,button{font:inherit;color:var(--ink);background:white;border:1px solid var(--line);border-radius:7px;padding:8px 12px}select{max-width:100%}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}a{color:var(--green);overflow-wrap:anywhere}button:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #007bba;outline-offset:2px}.map{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:white;margin:12px 0 22px}.board{position:relative;margin:auto}.board svg{position:absolute;inset:0}.node{position:absolute;display:flex;flex-direction:column;justify-content:center;background:white;border:1px solid #9bad9f;border-radius:7px;padding:5px 10px;font-size:.86rem;line-height:1.24;overflow:auto;overflow-wrap:anywhere}.node small{color:var(--muted);font-size:.72rem}.node.active{background:#e5f3e9;border:2px solid var(--green)}.edge{fill:none;stroke:#a3b2a8;stroke-width:2}.edge.active{stroke:var(--green);stroke-width:3}.edge.uncertain{stroke-dasharray:5 5}.panels{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px}.steps{padding-left:1.6rem;margin:0}.steps li{margin:0 0 .4rem}.steps button{width:100%;text-align:left}.steps button[aria-current="step"]{background:var(--green);color:white}.detail{padding:16px 20px;background:#fff;border:1px solid var(--line);border-radius:8px;min-width:0}.detail p,li{overflow-wrap:anywhere}#sources{padding-left:1.15rem}.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}#state{font-weight:650;color:var(--green)}#problem{white-space:pre-wrap;color:#7c1d17}footer{margin-top:22px;font-size:.83rem;color:var(--muted);overflow-wrap:anywhere}@media(max-width:650px){.panels{grid-template-columns:1fr;gap:14px}.detail{padding:12px}.map{margin-bottom:14px}}
-#inventory{margin:0 0 1.25rem}summary{cursor:pointer;color:var(--green);font-weight:650}#components li{margin:.5rem 0}#components ul{font-size:.88rem}#components p{margin:.15rem 0}#actions[hidden],#stepsPanel[hidden]{display:none}.panels:has(#stepsPanel[hidden]){grid-template-columns:minmax(0,1fr)}
+<!-- Visual Explainer · Nico Bailon · MIT · 916b21212eac7ed002d00ef5dd12695099775521
+MIT License
+
+Copyright (c) 2025 Nico Bailon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+<style data-ve-kit>
+/* visual-explainer kit. The renderer inlines this file at <link rel="stylesheet" data-ve-kit>.
+   Tokens sit in :where(), so a page's own :root rules (topic motif, a named palette) always win.
+   A page picks its register with <html data-register="instrument|blueprint|paper|editorial">; Instrument is the default. */
+
+/* scale, shared by every register */
+:where(:root) {
+  color-scheme: light dark;
+  --t-label: .75rem; --t-small: .875rem; --t-body: 1rem; --t-lead: 1.25rem; --t-h2: 1.625rem; --t-h1: clamp(2.25rem, 5.5vw, 4rem);
+  --s-1: .25rem; --s-2: .5rem; --s-3: .75rem; --s-4: 1rem; --s-5: 1.5rem; --s-6: 2rem; --s-7: 3rem; --s-8: 4.5rem;
+  --r-1: 4px; --r-2: 10px;
+  --ease: cubic-bezier(.16,1,.3,1); --fast: 150ms; --med: 300ms; --slow: 500ms;
+}
+
+/* Instrument (default): Geist, near-black and amber; dark first */
+:where(:root) {
+  --bg: #0b0d0c; --surface: #121614; --border: #1f2522; --border-bright: #5e6662;
+  --text: #e6ebe8; --text-dim: #919d97; --accent: #f2a93b; --accent-dim: rgba(242,169,59,.14);
+  --ok: #6fcf97; --warn: #e8c547; --risk: #ef6f5c; --info: #6cb6e0;
+  --node-top: color-mix(in srgb, var(--text) 7%, var(--surface)); --lift: rgb(0 0 0 / .45); --halo: 32%;
+  --font-body: 'Geist', 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --font-display: var(--font-body); --display-weight: 600;
+  --stage: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1.5px) 0 0 / 20px 20px;
+}
+@media (prefers-color-scheme: light) {
+  :where(:root) {
+    --bg: #f4f5f3; --surface: #ffffff; --border: #dfe3e0; --border-bright: #888e8b;
+    --text: #121614; --text-dim: #545e59; --accent: #955700; --accent-dim: rgba(149,87,0,.12);
+    --ok: #1c7443; --warn: #7a5e00; --risk: #b0341e; --info: #1a6890;
+    --node-top: var(--surface); --lift: rgb(18 22 20 / .12); --halo: 22%;
+  }
+}
+
+/* Blueprint: IBM Plex, blue-black, a 24px line grid on the stage, r-1 everywhere; dark first */
+:where(:root[data-register="blueprint"]) {
+  --bg: #0d1520; --surface: #132031; --border: #22324a; --border-bright: #596b87;
+  --text: #e3ecf5; --text-dim: #92a6bb; --accent: #ffb547; --accent-dim: rgba(255,181,71,.14);
+  --ok: #6fd3a0; --warn: #e8d36a; --risk: #ff7b6b; --info: #7cc0f0;
+  --font-body: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --r-2: 4px;
+  --stage: linear-gradient(color-mix(in srgb, var(--border) 55%, transparent) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, color-mix(in srgb, var(--border) 55%, transparent) 1px, transparent 1px) 0 0 / 24px 24px;
+}
+@media (prefers-color-scheme: light) {
+  :where(:root[data-register="blueprint"]) {
+    --bg: #f2f6fa; --surface: #ffffff; --border: #d6e0ea; --border-bright: #818f9e;
+    --text: #0f1a26; --text-dim: #4d6074; --accent: #a34700; --accent-dim: rgba(163,71,0,.12);
+    --ok: #1c7443; --warn: #776300; --risk: #b0341e; --info: #145f99;
+  }
+}
+
+/* Paper: Newsreader headings over Atkinson Hyperlegible, ink blue; light first */
+:where(:root[data-register="paper"]) {
+  --bg: #f7f7f4; --surface: #ffffff; --border: #e3e3dc; --border-bright: #8e8e8a;
+  --text: #17191c; --text-dim: #575c63; --accent: #2c4cd0; --accent-dim: rgba(44,76,208,.12);
+  --ok: #1d7443; --warn: #836000; --risk: #b3301d; --info: #1b6a94;
+  --node-top: var(--surface); --lift: rgb(18 22 20 / .12); --halo: 22%;
+  --font-body: 'Atkinson Hyperlegible Next', 'Segoe UI', sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
+  --font-display: 'Newsreader', Georgia, serif; --display-weight: 500;
+}
+@media (prefers-color-scheme: dark) {
+  :where(:root[data-register="paper"]) {
+    --bg: #111316; --surface: #181b1f; --border: #262a30; --border-bright: #62676c;
+    --text: #e8e8e3; --text-dim: #9ba1a9; --accent: #93a6ff; --accent-dim: rgba(147,166,255,.14);
+    --ok: #6cc492; --warn: #e3b94d; --risk: #f0806b; --info: #6fb8dc;
+    --node-top: color-mix(in srgb, var(--text) 7%, var(--surface)); --lift: rgb(0 0 0 / .45); --halo: 32%;
+  }
+}
+
+/* Editorial: Instrument Serif display over Instrument Sans; light first */
+:where(:root[data-register="editorial"]) {
+  --bg: #fbfbf9; --surface: #f1f0ec; --border: #e2e0da; --border-bright: #8c8a85;
+  --text: #111111; --text-dim: #5a5853; --accent: #cc3418; --accent-dim: rgba(204,52,24,.12);
+  --ok: #1d7443; --warn: #836000; --risk: #a01d48; --info: #1b6a94;
+  --node-top: var(--surface); --lift: rgb(18 22 20 / .12); --halo: 22%;
+  --font-body: 'Instrument Sans', 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-display: 'Instrument Serif', Georgia, serif; --display-weight: 400;
+}
+@media (prefers-color-scheme: dark) {
+  :where(:root[data-register="editorial"]) {
+    --bg: #0f0f0f; --surface: #1a1a19; --border: #2b2a28; --border-bright: #696763;
+    --text: #f2f0eb; --text-dim: #a4a19b; --accent: #ff6e50; --accent-dim: rgba(255,110,80,.14);
+    --ok: #6cc492; --warn: #e3b94d; --risk: #f57fa2; --info: #7cb8e8;
+    --node-top: color-mix(in srgb, var(--text) 7%, var(--surface)); --lift: rgb(0 0 0 / .45); --halo: 32%;
+  }
+}
+
+/* base */
+html { font-size: 17px; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 400 var(--t-body)/1.6 var(--font-body); text-wrap: pretty; font-kerning: normal; font-synthesis: none; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--accent-dim); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { max-width: 64rem; margin: 0 auto; padding: var(--s-8) var(--s-5); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-8); }
+section, figure, header { min-width: 0; }
+header { display: grid; gap: var(--s-4); }
+header + figure { margin-top: calc(var(--s-6) - var(--s-8)); }
+/* text-box trims to cap height and baseline, so gaps are measured from the letters, not the line box */
+h1, h2, .kpi .val { text-box: trim-both cap alphabetic; }
+h1 { font-size: var(--t-h1); line-height: 1.05; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: -.035em; text-wrap: balance; max-width: 16ch; margin-bottom: var(--s-2); }
+h1 .num { color: var(--accent); font-variant-numeric: tabular-nums; }
+h2 { font-size: var(--t-h2); line-height: 1.2; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: -.015em; text-wrap: balance; }
+/* section opener: hairline, mono label in columns 1–3, h2 in 4–12, on one baseline */
+.sec-head { display: grid; gap: var(--s-3) var(--s-5); align-items: baseline; border-top: 1px solid var(--border); padding-top: var(--s-5); margin-bottom: var(--s-6); }
+@media (min-width: 52rem) { .sec-head { grid-template-columns: 3fr 9fr; } }
+/* the other opener, a bare label above the h2, gets the same gaps, so the h2 never sits on the figure below */
+section > .ve-label:has(+ h2) { margin-bottom: var(--s-3); }
+section > h2 { margin-bottom: var(--s-6); }
+h3 { font-size: var(--t-body); line-height: 1.3; font-weight: 600; }
+.eyebrow { display: flex; align-items: center; gap: var(--s-2); font: 600 var(--t-label) var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.eyebrow::before { content: ''; width: 1.25rem; height: 2px; background: currentColor; }
+.ve-label { font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); }
+.caps { text-transform: uppercase; letter-spacing: .08em; font-weight: 600; color: var(--text); }
+.lead { font-size: var(--t-lead); line-height: 1.5; color: var(--text-dim); max-width: 44ch; }
+.lead b { color: var(--text); font-weight: 600; }
+.meta { font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.unit { font-size: .5em; font-weight: 500; color: var(--text-dim); letter-spacing: 0; }
+code { font: .875em var(--font-mono); font-variant-ligatures: none; }
+/* prose by element, at zero specificity so a page's own rules win: the measure on a section's own text (a card or a table sets
+   its own), code blocks, bare lists, and the gaps between a section's blocks (text to text closer than a block, the line after
+   an h3 closest). The opener keeps its own gaps, so h2 gets none. */
+:where(main, section:not(.sources)) > :where(p, ul, ol) { max-width: 65ch; }
+:where(pre) { font: 500 var(--t-small)/1.55 var(--font-mono); font-variant-ligatures: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-2); padding: var(--s-4); overflow-x: auto; }
+:where(pre) code { font: inherit; }
+:where(main :is(ul, ol):not([class])) { padding-left: 1.25rem; display: grid; gap: var(--s-2); }
+:where(section:not(.sources) > * + :not(h2)) { margin-top: var(--s-5); }
+:where(section:not(.sources) > :is(p, ul, ol) + :is(p, ul, ol)) { margin-top: var(--s-3); }
+:where(section:not(.sources) > h3 + *) { margin-top: var(--s-2); }
+
+/* section nav for 4+ sections: a sticky bar before <main>, aligned to its column; the links alone scroll sideways on a phone, and
+   kit.js marks the section in view */
+.ve-toc { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--s-4); padding: 0 max(var(--s-5), (100% - 64rem) / 2 + var(--s-5)); background: var(--bg); border-bottom: 1px solid var(--border); }
+.ve-toc > div { display: flex; flex: 1; gap: var(--s-1); min-width: 0; padding: var(--s-2) 0; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.ve-toc > div::-webkit-scrollbar { display: none; }
+.ve-toc a { font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); text-decoration: none; padding: var(--s-2); border-radius: var(--r-1); white-space: nowrap; }
+.ve-toc a:hover { color: var(--text); }
+.ve-toc a[aria-current] { color: var(--text); background: var(--accent-dim); }
+.ve-toc .pos { font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:where(body:has(> .ve-toc) main > *, body:has(> .ve-toc) main [id]) { scroll-margin-top: 4rem; }
+/* a.sub links an h3 subsection: the top bar leaves it out (its section is marked instead); data-layout="side" turns the bar into a
+   left column on a wide screen, where subsections show indented */
+.ve-toc a.sub { display: none; }
+@media screen and (min-width: 72rem) {
+  body:has(> .ve-toc[data-layout="side"]) main { margin-left: max(16rem, (100% - 64rem) / 2); max-width: min(64rem, 100% - 16rem); }
+  .ve-toc[data-layout="side"] { position: fixed; inset: 0 auto 0 0; width: 14rem; flex-direction: column; align-items: stretch; gap: var(--s-3); padding: var(--s-8) var(--s-4); border-bottom: 0; overflow-y: auto; }
+  .ve-toc[data-layout="side"] > div { flex: none; flex-direction: column; gap: 0; padding: 0; overflow: visible; mask-image: none; }
+  .ve-toc[data-layout="side"] a { padding: var(--s-1) var(--s-2); white-space: normal; }
+  .ve-toc[data-layout="side"] a.sub { display: block; padding-left: calc(var(--s-2) + 1.2em); }
+  .ve-toc[data-layout="side"] .pos { order: -1; padding: 0 var(--s-2); }
+}
+
+/* figure: the stage is a faint dot grid, so nodes read as objects placed on it */
+.frame { background: var(--stage), var(--bg); border: 1px solid var(--border); border-radius: var(--r-2); padding: var(--s-5); overflow-x: auto; }
+figcaption { font-size: var(--t-body); color: var(--text-dim); margin-top: var(--s-3); max-width: 65ch; }
+.fig-n { font: 600 var(--t-label) var(--font-mono); color: var(--text); margin-right: var(--s-2); }
+
+/* diagram kit (references/diagrams.md) */
+/* min-width keeps 14-unit labels >= 12px as rendered; narrow screens scroll the frame instead. kit/render.mjs sets --ve-min for a viewBox wider than 816. */
+.ve-svg { width: 100%; min-width: var(--ve-min, 700px); height: auto; display: block; font: 500 17px var(--font-body); }
+.ve-n .sh { fill: url(#ve-node); stroke: var(--border-bright); stroke-width: 1.5; filter: drop-shadow(0 6px 14px var(--lift)); transition: stroke var(--fast) var(--ease), opacity var(--med) var(--ease); }
+.ve-n .lid { fill: var(--node-top); }
+.ve-n.is-key .sh { fill: color-mix(in srgb, var(--accent) 11%, var(--surface)); stroke: var(--accent); stroke-width: 2; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--accent) var(--halo), transparent)); }
+.ve-n text { fill: var(--text); text-anchor: middle; dominant-baseline: central; font-weight: 600; }
+.ve-n .sub { fill: var(--text-dim); font: 500 14px var(--font-mono); }
+.ve-n .gl { fill: none; stroke: var(--text-dim); stroke-width: 1.5; stroke-linejoin: round; }
+.ve-n .ve-kind { fill: var(--text-dim); font: 600 14px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.ve-n.is-key .gl { stroke: var(--accent); }
+.ve-e { fill: none; stroke: var(--text-dim); stroke-width: 1.75; marker-end: url(#ve-ah); }
+.ve-e.is-hot { stroke: var(--accent); stroke-width: 2.75; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 55%, transparent)); }
+.ve-e.is-async { stroke-dasharray: 6 5; }
+.ve-el { fill: var(--text-dim); font: 500 14px var(--font-mono); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.ve-el.l { text-anchor: end; } .ve-el.r { text-anchor: start; }
+/* a dashed boundary around a group, with a mono tag in its corner */
+.ve-bnd { fill: none; stroke: var(--border-bright); stroke-width: 1; stroke-dasharray: 6 5; }
+.ve-bnd-t { fill: var(--text-dim); font: 600 14px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+/* a plain mono label on a drawing (a note, a count); .key and .risk color it */
+.ve-tag { fill: var(--text-dim); font: 500 14px var(--font-mono); }
+.ve-tag.key { fill: var(--accent); } .ve-tag.risk { fill: var(--risk); }
+/* a slot in a queue or worker pool; .is-on fills it (.on is the stepper's) */
+.ve-slot { fill: var(--surface); stroke: var(--border-bright); stroke-width: 1.25; }
+.ve-slot.is-on { fill: var(--accent-dim); stroke: var(--accent); stroke-width: 1.75; }
+/* chart axes and ticks, and their labels */
+.ve-axis { fill: none; stroke: var(--border-bright); stroke-width: 1; }
+.ve-axis-t { fill: var(--text-dim); font: 500 14px var(--font-mono); text-anchor: middle; font-variant-numeric: tabular-nums; }
+/* <ve-flow> on a page: its labels stay at 12 px or more, and a small drawing grows no more than 1.3× (kit/flow.mjs sets both) */
+.ve-svg.ve-flow { min-width: var(--min); max-width: var(--max); }
+/* flags on <ve-flow> parts: new, gone (an arrow also gets ✕) */
+.ve-n.is-new .sh { stroke: var(--ok); stroke-dasharray: 6 4; }
+.ve-n.is-gone .sh { stroke: var(--risk); stroke-dasharray: 3 4; opacity: .7; }
+.ve-n.is-gone text { text-decoration: line-through; }
+.ve-e.is-new { stroke: var(--ok); }
+.ve-e.is-gone { stroke: var(--risk); stroke-dasharray: 3 4; }
+/* a walked machine (references/machines.md): a state that can still reach a broken rule, the shortest way there, and the state
+   that breaks it; later rules win, so the breaking state stays red on the path */
+.ve-n.is-may-break .sh { stroke: var(--warn); } .ve-n.is-may-break:not(.is-key) .sh { fill: color-mix(in srgb, var(--warn) 10%, var(--surface)); }
+/* in a stepper the path lights only on its last step, the full picture; elsewhere it is always lit. :where() keeps the
+   condition from adding specificity, so .is-breaks below still wins and the breaking state stays red */
+.ve-n.is-bug-path:not(:where(.ve-steps:not(.is-full) *)) .sh, .ve-e.is-bug-path:not(:where(.ve-steps:not(.is-full) *)) { stroke: var(--accent); }
+.ve-n.is-breaks .sh, .ve-steps .ve-n.is-breaks.now > .sh { stroke: var(--risk); stroke-width: 2.5; stroke-dasharray: 6 3; }
+.ve-x { fill: var(--risk); font: 600 16px var(--font-mono); text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
+/* <ve-stack>: one bar split in proportion; labels under their segments */
+.ve-stack rect { fill: color-mix(in srgb, var(--text) 9%, var(--surface)); stroke: var(--border-bright); stroke-width: 1.5; }
+.ve-stack rect.hot { fill: var(--accent-dim); stroke: var(--accent); }
+.ve-stack text { fill: var(--text-dim); font: 500 14px var(--font-mono); text-anchor: middle; dominant-baseline: central; }
+
+/* numbered callouts and edge numbers (references/diagrams.md): .now fills the current one; .q keeps an edge number quiet until its step */
+.ve-co circle { fill: var(--surface); stroke: var(--accent); stroke-width: 1.75; }
+.ve-co text { fill: var(--accent); font: 600 14px var(--font-mono); text-anchor: middle; dominant-baseline: central; }
+.ve-co.now circle { fill: var(--accent); } .ve-co.now text { fill: var(--surface); }
+.ve-co.q circle { stroke: var(--border-bright); } .ve-co.q text { fill: var(--text-dim); }
+.ve-co.q.now circle { fill: var(--accent); stroke: var(--accent); } .ve-co.q.now text { fill: var(--surface); }
+
+/* dimension lines (references/diagrams.md) */
+.ve-dim path { fill: none; stroke-width: 1; } .ve-dim .ext { stroke: var(--border-bright); } .ve-dim .ln { stroke: var(--text-dim); }
+.ve-dim text { fill: var(--text); font: 500 14px var(--font-mono); text-anchor: middle; }
+.ve-dim.is-key .ln { stroke: var(--accent); } .ve-dim.is-key text { fill: var(--accent); }
+
+/* flow dots: they travel under the nodes, so a dot enters a box and leaves from the far side */
+[data-flow] { fill: none; stroke: none; }
+.ve-dots circle { fill: var(--text); }
+.ve-dots .hit { fill: var(--accent); filter: drop-shadow(0 0 4px var(--accent)); }
+.ve-steps:not(.is-full) .ve-dots { display: none; }
+
+/* linked highlighting: same data-ref lights up together */
+/* Dim shapes, never text below 4.5:1: unlit labels drop to --text-dim instead of fading. */
+.ve-ref { text-decoration: underline dotted var(--text-dim) 1px; text-underline-offset: .22em; border-radius: var(--r-1); transition: background var(--fast) var(--ease); }
+.ve-ref.is-lit { background: var(--accent-dim); text-decoration-color: var(--accent); }
+svg [data-ref] { transition: opacity var(--med) var(--ease); }
+svg.has-lit path[data-ref]:not(.is-lit), svg.has-lit g[data-ref]:not(.is-lit) .sh { opacity: .25; }
+svg.has-lit g[data-ref]:not(.is-lit) text, svg.has-lit text[data-ref]:not(.is-lit) { fill: var(--text-dim); }
+.ve-n.is-lit .sh { stroke: var(--accent); }
+.ve-e.is-lit { stroke: var(--accent); }
+.ve-el.is-lit { fill: var(--text); }
+.case.is-lit { border-color: var(--accent); }
+
+/* stepper / scene player */
+/* Future steps: shapes stay as a faint outline; their labels are hidden, not faded to an unreadable gray. */
+.ve-steps [data-s] { transition: opacity var(--slow) var(--ease), stroke-dashoffset var(--slow) var(--ease); }
+.ve-steps [data-s]:not(.on) { opacity: .15; }
+.ve-steps g[data-s]:not(.on) text, .ve-steps text[data-s]:not(.on) { opacity: 0; }
+.ve-steps path[pathLength][data-s] { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.ve-steps path[pathLength][data-s].on { stroke-dashoffset: 0; }
+.ve-steps .ve-n.now > .sh { stroke: var(--accent); }
+/* replay: the edges that fired light until the full picture, and each token runs its path once, after --d; edges and nodes still show the step without tokens */
+.ve-steps:not(.is-full) .ve-e.now { stroke: var(--accent); stroke-width: 2.75; }
+.ve-tok { fill: var(--accent); visibility: hidden; }
+.ve-steps:not(.is-still) .ve-tok.now { visibility: visible; animation: ve-run var(--dur, 900ms) ease-in-out var(--d, 0ms) both; }
+@keyframes ve-run { from { offset-distance: 0%; opacity: 0; } 10%, 75% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
+/* a part that comes and goes (a queued job, a busy slot): shown only on the steps its data-s lists, arriving after --d */
+.ve-steps .ve-at { transition: opacity var(--med) var(--ease); }
+.ve-steps .ve-at:not(.now) { opacity: 0; }
+.ve-steps .ve-at.now { transition-delay: var(--d, 0ms); }
+/* a changing value: one text per step at one spot; the latest step's shows, swapped without a crossfade */
+/* zero-specificity parent, so a value inside a node, a dimension, or a stack keeps that part's own fill and font */
+:where(.ve-vals) text { fill: var(--text-dim); } :where(.ve-vals) .sub { font: 500 14px var(--font-mono); }
+.ve-steps .ve-vals text { transition: none; }
+.ve-vals text.on:has(~ text.on) { opacity: 0; }
+.ve-player { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-2) var(--s-3); margin-top: var(--s-4); }
+.ve-cap { grid-column: 1 / -1; list-style: none; padding: 0; min-height: 3.2em; }
+.ve-cap li::before { content: attr(data-n); font: 600 var(--t-label) var(--font-mono); color: var(--accent); margin-right: var(--s-3); font-variant-numeric: tabular-nums; }
+.ve-player input { accent-color: var(--accent); min-width: 0; }
+button { font: 500 var(--t-small) var(--font-mono); color: var(--text); background: var(--surface); border: 1px solid var(--border-bright); border-radius: var(--r-1); padding: var(--s-2) var(--s-3); cursor: pointer; transition: border-color var(--fast) var(--ease); }
+button:hover, button:focus-visible { border-color: var(--accent); }
+
+/* KPI strip: one frame, cells split by hairlines, each number with its picture. Flex, so a wrapped last row stretches instead of leaving an empty gray cell. */
+.kpis { display: flex; flex-wrap: wrap; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--r-2); overflow: hidden; }
+.kpi { flex: 1 1 14rem; background: var(--surface); padding: var(--s-5); display: grid; grid-template-rows: auto auto 1fr; gap: var(--s-3); min-width: 0; }
+.kpi .val { font: 600 2.75rem/1 var(--font-body); font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.ve-waffle { align-self: end; width: 11rem; height: auto; font: 500 13px var(--font-mono); overflow: visible; }
+.ve-waffle text { fill: var(--text-dim); dominant-baseline: central; }
+.ann { fill: none; stroke: var(--text-dim); stroke-width: 1; }
+.ve-bars { align-self: end; width: 100%; max-width: 16rem; height: auto; font: 500 13px var(--font-mono); overflow: visible; }
+.ve-bars text { fill: var(--text-dim); dominant-baseline: central; }
+.ve-bars rect { fill: var(--border-bright); transform-box: fill-box; transform-origin: left; transition: transform 900ms var(--ease) 150ms; }
+.ve-bars .hot { fill: var(--accent); }
+.ve-bars .hot + text { fill: var(--text); }
+
+/* small multiples: one mini diagram per case; the changed part takes the case's status color */
+.cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr)); gap: var(--s-4); }
+.case { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-2); padding: var(--s-4); display: grid; gap: var(--s-3); align-content: start; transition: border-color var(--fast) var(--ease); }
+.case[data-st=ok] { --st: var(--ok); } .case[data-st=warn] { --st: var(--warn); } .case[data-st=risk] { --st: var(--risk); }
+.ve-mini { width: 100%; height: auto; font: 600 15px var(--font-body); }
+.ve-mini .ve-n .sh { filter: none; }
+/* a .cases column is never under 14.5rem, so a mini is ≥ 211 px and 14 units render ≥ 12.3 px */
+.ve-mini .ve-n .sub { font-size: 14px; }
+.ve-mini .is-st.ve-e { stroke: var(--st); stroke-width: 2.75; }
+.ve-mini .is-st .sh { stroke: var(--st); stroke-width: 2; }
+.ve-mini .is-st .sub { fill: var(--st); }
+.ve-mini .is-off { stroke-dasharray: 5 4; }
+.ve-mini .ve-e.is-off { opacity: .35; }
+
+/* chips */
+.chip { display: inline-flex; align-items: center; gap: var(--s-2); font: 600 var(--t-label) var(--font-mono); padding: 2px var(--s-2); border: 1px solid currentColor; border-radius: var(--r-1); white-space: nowrap; justify-self: start; }
+.chip::before { content: ''; width: .5rem; height: .5rem; background: currentColor; }
+.chip.ok { color: var(--ok); } .chip.ok::before { border-radius: 50%; }
+.chip.warn { color: var(--warn); } .chip.warn::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.chip.risk { color: var(--risk); }
+
+/* a table: a scroll frame, the header in the label style, row rules only; .num cells are right-aligned numbers */
+.ve-table { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-2); }
+.ve-table table { border-collapse: collapse; width: 100%; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
+.ve-table th, .ve-table td { padding: var(--s-3) var(--s-4); text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.ve-table thead th { background: var(--surface); font: 600 var(--t-label)/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
+.ve-table tbody th { font-weight: 600; }
+.ve-table tbody tr:last-child > * { border-bottom: 0; }
+.ve-table .num { text-align: right; font-family: var(--font-mono); }
+.ve-table td small { display: block; color: var(--text-dim); font-size: var(--t-small); }
+
+details { border-top: 1px solid var(--border); padding-top: var(--s-4); color: var(--text-dim); font-size: var(--t-body); }
+summary { cursor: pointer; font: 500 var(--t-label) var(--font-mono); margin-bottom: var(--s-2); }
+/* sources stay visible: readers check them without hunting for a toggle */
+.sources { border-top: 1px solid var(--border); padding-top: var(--s-4); display: grid; gap: var(--s-2); }
+
+/* entrance: blocks rise in once; bars grow as their block arrives (JS adds .js-motion only when motion is allowed) */
+.js-motion main > * { transition: opacity var(--slow) var(--ease), transform var(--slow) var(--ease); }
+.js-motion main > :not(.in) { opacity: 0; transform: translateY(1rem); }
+.js-motion main > :not(.in) .ve-bars rect { transform: scaleX(0); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .ve-tok { display: none; } }
+
+@media print {
+  /* Print uses the register's light foregrounds on white, every step fully drawn, and no effects. */
+  :where(:root) { --bg: #fff; --surface: #fff; --border: #dfe3e0; --border-bright: #888e8b; --text: #121614; --text-dim: #545e59; --accent: #955700; --ok: #1c7443; --warn: #7a5e00; --risk: #b0341e; --info: #1a6890; --node-top: #fff; }
+  :where(:root[data-register="blueprint"]) { --border: #d6e0ea; --border-bright: #818f9e; --text: #0f1a26; --text-dim: #4d6074; --accent: #a34700; --warn: #776300; --info: #145f99; }
+  :where(:root[data-register="paper"]) { --border: #e3e3dc; --border-bright: #8e8e8a; --text: #17191c; --text-dim: #575c63; --accent: #2c4cd0; --ok: #1d7443; --warn: #836000; --risk: #b3301d; --info: #1b6a94; }
+  :where(:root[data-register="editorial"]) { --border: #e2e0da; --border-bright: #8c8a85; --text: #111111; --text-dim: #5a5853; --accent: #cc3418; --ok: #1d7443; --warn: #836000; --risk: #a01d48; --info: #1b6a94; }
+  .ve-player button, .ve-player input, .ve-dots { display: none; }
+  .ve-toc { display: none; }
+  .frame { overflow: visible; background: #fff; } .ve-svg, .ve-svg.ve-flow { min-width: 0; }
+  .frame, .case, .kpi { break-inside: avoid; } h2 { break-after: avoid; }
+  svg * { filter: none !important; }
+  .js-motion main > * { opacity: 1 !important; transform: none !important; }
+  .js-motion .ve-bars rect { transform: none !important; }
+  .ve-steps [data-s]:not(.on), .ve-steps g[data-s]:not(.on) text, .ve-steps text[data-s]:not(.on) { opacity: 1; }
+  .ve-steps .ve-at:not(.now) { opacity: 0; }
+  .ve-steps path[pathLength][data-s] { stroke-dashoffset: 0; }
+  .ve-tok, .ve-vals text:not(:last-child) { display: none; }
+}
 </style>
-<header><h1 id="title">Карта кода</h1><p id="intro"></p></header>
-<noscript>Для переключения шагов включите JavaScript в браузере.</noscript>
+<style>
+[hidden]{display:none!important}
+body{padding:0 clamp(12px,3vw,40px);overflow-wrap:anywhere}
+main{max-width:73rem;padding:clamp(18px,3.8vw,48px) 0;gap:clamp(16px,2vw,26px);margin-inline:auto}
+header{gap:10px}.revisions{font:500 .76rem/1.5 var(--font-mono);color:var(--text-dim);overflow-wrap:anywhere}
+h1{max-width:30ch;font-size:clamp(2rem,4.9vw,3.9rem);margin:0}header p{color:var(--text-dim);max-width:77ch}
+nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-block:1px solid var(--border);padding:10px 0}
+nav label{color:var(--text-dim);font-size:.85rem}select{font:inherit;color:var(--text);background:var(--surface);max-width:100%;padding:7px 10px;border:1px solid var(--border-bright);border-radius:var(--r-1)}
+#viewTabs{display:flex;gap:6px;flex-wrap:wrap}#viewTabs button[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+@media(min-width:671px){nav.has-tabs label,nav.has-tabs select{display:none}}
+@media(max-width:670px){#viewTabs{display:none}nav{justify-content:space-between}}
+figure.stage{border:1px solid var(--border-bright);border-radius:var(--r-2);background:var(--surface);overflow:hidden;min-width:0}
+.stage-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:13px clamp(12px,2vw,24px);border-bottom:1px solid var(--border)}
+h2{margin:0;font-size:clamp(1.12rem,2.15vw,1.55rem)}.stage-head small{font:500 .78rem var(--font-mono);color:var(--text-dim)}
+.map{overflow:auto;background:var(--stage),var(--bg);position:relative}.board{position:relative;margin:0 auto}.board>svg{position:absolute;inset:0}
+.node{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:3px;background:var(--surface);color:var(--text);border:1px solid var(--border-bright);border-radius:var(--r-1);padding:5px 10px;overflow:auto;line-height:1.15}
+.node small{font:500 .70rem/1.2 var(--font-mono);color:var(--text-dim)}.node strong{font:600 .89rem/1.23 var(--font-mono);overflow-wrap:anywhere}
+.node.origin{border:2px solid var(--accent)}.node.target{box-shadow:inset 4px 0 0 var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--surface) 92%,var(--accent))}
+.edge{fill:none;stroke:var(--border-bright);stroke-width:1.8}.edge.active{stroke:var(--accent);stroke-width:3}.edge.uncertain{stroke-dasharray:6 5}.edge.unknown{stroke-dasharray:1 5;stroke-linecap:round}.edge-badge{pointer-events:none}.edge-badge circle{fill:var(--surface);stroke:var(--accent);stroke-width:1.5}.edge-badge text{fill:var(--accent);font:600 10px var(--font-mono);text-anchor:middle;dominant-baseline:central}
+.edge-verb{font:600 12px var(--font-mono);fill:var(--text);stroke:var(--bg);stroke-width:4;paint-order:stroke;stroke-linejoin:round}.pulse{fill:var(--accent);stroke:var(--surface);stroke-width:2;pointer-events:none}
+figcaption.scene{padding:12px clamp(12px,2vw,24px);margin:0;max-width:none;color:var(--text);border-top:1px solid var(--border);display:grid;gap:4px}
+#relation{display:block;font:500 .84rem/1.5 var(--font-mono);color:var(--text-dim);overflow-wrap:anywhere}
+.actions{padding:10px clamp(12px,2vw,24px);border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button{min-height:38px}button:disabled{opacity:.4;cursor:default}#play{color:var(--accent)}#scrub{flex:1 1 90px;min-width:44px;accent-color:var(--accent)}#count{min-width:3.5em;text-align:right;font:500 .78rem var(--font-mono)}
+:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.panels{display:grid;grid-template-columns:minmax(210px,.7fr) minmax(0,1.45fr);gap:clamp(18px,3vw,38px)}
+.panels:has(#stepsPanel[hidden]){grid-template-columns:minmax(0,1fr)}
+.steps{list-style:none;padding:0;counter-reset:step;margin:.6rem 0 0}.steps li{counter-increment:step}.steps button{width:100%;display:flex;align-items:baseline;gap:12px;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;padding:9px 2px;font-family:var(--font-body)}
+.steps button::before{content:counter(step,decimal-leading-zero);font:500 .72rem var(--font-mono);color:var(--text-dim)}.steps button[aria-current="step"]{font-weight:650;color:var(--accent)}.steps button[aria-current="step"]::before{color:inherit}
+.detail{min-width:0}.detail p{margin:.5rem 0}.status{font:600 .78rem/1.4 var(--font-mono);color:var(--info)}.status::before{content:'✓ ';}.status[data-kind="trace"]::before{content:'◉ '}.status[data-kind="inferred"]::before{content:'≈ '}.status[data-kind="unknown"]::before{content:'? '}.status[data-kind="inferred"],.status[data-kind="unknown"]{color:var(--warn)}.status:empty{display:none}
+#sources,#components{padding-left:1.2rem}a{color:var(--info);overflow-wrap:anywhere}#sources a,#components a{font:500 .82rem/1.5 var(--font-mono)}
+#caption{max-width:82ch;color:var(--text-dim)}#effect{margin-top:12px;padding:12px 0;border-block:1px solid var(--border)}#effect h3,#compare h3{font-size:1rem;margin:0 0 6px}
+.delta{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}.delta>span{color:var(--text-dim)}.values{display:flex;gap:3px;flex-wrap:wrap;margin-top:5px}.values span{font:.83rem var(--font-mono);border:1px solid var(--border-bright);padding:5px 8px;border-radius:2px}.values.after span{border-color:var(--accent)}.phase{font-size:.78rem;color:var(--text-dim)}
+#compare{border-block:1px solid var(--border);padding-block:14px}.variants{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}.variant{background:var(--surface);padding:12px;border:1px solid var(--border-bright);border-radius:var(--r-1);min-width:0}.variant button{color:var(--accent);text-align:left}.variant p{font-size:.9rem;margin:8px 0}.variant a{font-size:.8rem}
+#inventory{padding:12px 0;border-top:1px solid var(--border)}summary{cursor:pointer;font-weight:600}#components li{margin:.4rem 0}#versions{font:.75rem/1.5 var(--font-mono);color:var(--text-dim);overflow-wrap:anywhere}
+#problem:not(:empty),noscript{display:block;max-width:73rem;margin:1rem auto;color:var(--risk)}
+@media(max-width:670px){.panels{grid-template-columns:minmax(0,1fr)}.detail{grid-row:1}.node{gap:1px}button{min-height:40px}.actions{gap:6px}.actions button{padding:6px 8px}}
+@media(prefers-reduced-motion:reduce){.pulse{display:none}*,*::before,*::after{scroll-behavior:auto!important;transition-duration:0s!important}}
+</style></head>
+<body>
+<noscript>Для переключения шагов включите JavaScript.</noscript>
 <p id="problem" role="alert"></p>
 <main id="viewer" hidden>
-<nav><label for="view">Представление</label><select id="view"></select></nav>
+<header><div class="revisions" id="repos"></div><h1 id="title"></h1><p id="intro"></p></header>
+<nav aria-label="Представления карты"><label for="view">Представление</label><select id="view"></select><div id="viewTabs"></div></nav>
+<figure class="stage"><div class="stage-head"><h2 id="viewName"></h2><small id="viewKind"></small></div>
+<div class="map" tabindex="0" role="region" aria-label="Карта связей"><div class="board" id="board"></div></div>
+<figcaption class="scene"><h2 id="stepTitle"></h2><span id="relation"></span><div id="effect" hidden><h3 id="effectTitle"></h3><div class="delta"><div><span class="phase">До</span><div class="values" id="before"></div></div><span aria-hidden="true">→</span><div><span class="phase">После</span><div class="values after" id="after"></div></div></div></div></figcaption>
+<div class="actions" id="actions"><button id="play" type="button" aria-pressed="false">▶ Пуск</button><button id="prev" type="button" aria-label="Предыдущий шаг">Назад</button><button id="next" type="button" aria-label="Следующий шаг">Далее</button><input id="scrub" type="range" min="0" value="0" aria-label="Выбрать шаг"><span id="count"></span></div>
+</figure>
 <p id="caption"></p>
-<div class="map" tabindex="0" role="region" aria-label="Карта связей, доступна горизонтальная прокрутка"><div class="board" id="board"></div></div>
-<details id="inventory"><summary>Компоненты представления</summary><ul id="components"></ul></details>
-<div class="panels"><section id="stepsPanel"><h2>Связи</h2><ol class="steps" id="steps"></ol></section>
-<section class="detail" aria-live="polite" aria-atomic="true"><div id="state"></div><h2 id="stepTitle"></h2><p id="relation" class="muted"></p><p id="detail"></p><p id="trace"></p><ul id="sources"></ul></section></div>
-<div class="actions" id="actions"><button id="prev" type="button">Назад</button><button id="next" type="button">Далее</button><span id="count" class="muted"></span></div>
-</main><footer id="versions"></footer>
+<section id="compare" hidden><h3>Альтернативные реализации</h3><div class="variants" id="variants"></div></section>
+<div class="panels"><section id="stepsPanel"><h2 id="listTitle">Шаги сценария</h2><ol class="steps" id="steps"></ol></section>
+<section class="detail" aria-label="Обоснование выбранной связи" aria-live="polite">
+<div class="status" id="state"></div><p id="detail"></p><p id="trace"></p>
+<ul id="sources"></ul>
+</section></div><details id="inventory"><summary>Компоненты представления</summary><ul id="components"></ul></details><footer id="versions"></footer></main>
 <script type="application/json" id="model">
 {
   "title": "Как Python добавляет элемент в очередь",
-  "intro": "CPython 3.13.0 · queue.Queue. Выберите сценарий и пройдите по вызовам. Ссылки открывают ту версию кода, на которой построена карта.",
+  "intro": "CPython 3.13.0 · Один вызов put_nowait: запись, переполнение и выбор реализации _put.",
   "sources": [
     {
       "id": "py",
@@ -141,7 +547,17 @@
               220,
               226
             ]
-          ]
+          ],
+          "verb": "block=False",
+          "effect": {
+            "label": "Передача аргументов",
+            "before": [
+              "put_nowait(B)"
+            ],
+            "after": [
+              "put(B, block=False)"
+            ]
+          }
         },
         {
           "from": "put",
@@ -162,7 +578,18 @@
               261,
               272
             ]
-          ]
+          ],
+          "verb": "append",
+          "effect": {
+            "label": "Содержимое FIFO · пример",
+            "before": [
+              "A"
+            ],
+            "after": [
+              "A",
+              "B"
+            ]
+          }
         },
         {
           "from": "put",
@@ -183,9 +610,20 @@
               176,
               178
             ]
-          ]
+          ],
+          "verb": "notify",
+          "effect": {
+            "label": "Счётчик незавершённых задач",
+            "before": [
+              "n"
+            ],
+            "after": [
+              "n + 1"
+            ]
+          }
         }
-      ]
+      ],
+      "kind": "sequence"
     },
     {
       "name": "Очередь заполнена",
@@ -204,7 +642,17 @@
               220,
               226
             ]
-          ]
+          ],
+          "verb": "block=False",
+          "effect": {
+            "label": "Передача аргументов",
+            "before": [
+              "put_nowait(B)"
+            ],
+            "after": [
+              "put(B, block=False)"
+            ]
+          }
         },
         {
           "from": "put",
@@ -225,9 +673,20 @@
               176,
               178
             ]
-          ]
+          ],
+          "verb": "raise Full",
+          "effect": {
+            "label": "Содержимое при maxsize = 1 · пример",
+            "before": [
+              "A"
+            ],
+            "after": [
+              "A"
+            ]
+          }
         }
-      ]
+      ],
+      "kind": "sequence"
     },
     {
       "name": "Шаблонный метод",
@@ -252,7 +711,18 @@
               259,
               272
             ]
-          ]
+          ],
+          "verb": "append",
+          "effect": {
+            "label": "FIFO · добавление числа 1 к числу 2",
+            "before": [
+              "2"
+            ],
+            "after": [
+              "2",
+              "1"
+            ]
+          }
         },
         {
           "from": "put",
@@ -273,9 +743,21 @@
               281,
               294
             ]
-          ]
+          ],
+          "verb": "heappush",
+          "effect": {
+            "label": "Куча · добавление числа 1 к числу 2",
+            "before": [
+              "2"
+            ],
+            "after": [
+              "1",
+              "2"
+            ]
+          }
         }
-      ]
+      ],
+      "kind": "comparison"
     }
   ],
   "schemaVersion": 2
@@ -289,6 +771,9 @@ let graph;
 const nodes = new Map();
 const sources = new Map();
 let viewIndex = 0, current = 0;
+let timer = null;
+const narrow = matchMedia('(max-width:670px)');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 function requireValue(value, message) { if (!value) throw new Error(message); }
 function index(items, map) {
   for (const item of items) {
@@ -326,12 +811,19 @@ function verify() {
   }
   for (const v of graph.views) {
     requireValue(v.name && v.caption && Array.isArray(v.steps), 'Нужны название, пояснение и список связей.');
+    requireValue(v.kind === undefined || ['sequence','comparison','overview'].includes(v.kind), 'Неизвестный тип представления: '+v.name);
     const members = v.nodes ?? [];
     requireValue(Array.isArray(members) && members.every(id => nodes.has(id)) && (members.length || v.steps.length), 'Представлению нужен хотя бы один известный участник.');
     for (const s of v.steps) {
       const from = nodes.get(s.from), to = nodes.get(s.to);
       requireValue(from && to && s.title && s.detail && kinds.has(s.status), 'Некорректная связь: ' + s.title);
       validateRefs(s.refs);
+      requireValue(s.verb===undefined || (typeof s.verb==='string' && s.verb.trim()), 'Укажите текст действия: '+s.title);
+      if (s.effect !== undefined) {
+        const e = s.effect;
+        const strings = values => Array.isArray(values) && values.every(value => typeof value === 'string');
+        requireValue(e && typeof e.label === 'string' && e.label.trim() && strings(e.before) && strings(e.after), 'Некорректное изменение состояния: '+s.title);
+      }
       if (s.status === 'code') {
         requireValue(s.refs.length, 'Связь по коду требует источник: ' + s.title);
         if (from.source && to.source && from.source !== to.source) {
@@ -384,9 +876,15 @@ function svg(tag, attributes) {
   for (const [name, value] of Object.entries(attributes)) e.setAttribute(name, value);
   return e;
 }
-function draw(view, step) {
-  const board = el('board'); board.replaceChildren();
-  const used = membersOf(view);
+function layout(view, used) {
+  if (narrow.matches) {
+    const width = Math.max(180, el('board').parentElement.clientWidth);
+    const margin = Math.min(42,Math.max(24,Math.floor(width*.12)));
+    const w=width-margin*2, h=52, gap=31;
+    const sorted = [...used].sort((a,b) => a.col-b.col);
+    const positions = new Map(sorted.map((n,i)=>[n.id,{x:margin,y:18+i*(h+gap),row:i}]));
+    return {positions,w,h,width,height:36+sorted.length*h+(sorted.length-1)*gap,vertical:true};
+  }
   const cols = [...new Set(used.map(n => n.col))].sort((a,b) => a-b);
   const positions = new Map(), rows = new Map(), lanes = new Map();
   for (const edge of view.steps) {
@@ -397,87 +895,175 @@ function draw(view, step) {
       if (!lanes.has(key)) lanes.set(key,lanes.size);
     }
   }
-  const top = 32 + lanes.size * 16;
-  const strideX = 224, strideY = 100, w = 170, h = 64;
+  const top = 36 + lanes.size * 16;
+  const strideX = 278, strideY = 110, w = 184, h = 66;
   for (const n of used) {
     const row = rows.get(n.col) || 0; rows.set(n.col, row+1);
     positions.set(n.id, {x:30+cols.indexOf(n.col)*strideX, y:top+row*strideY});
   }
   const width = cols.length*strideX+10, height = top+Math.max(...rows.values())*strideY-5;
+
+  return {positions,lanes,w,h,width,height,vertical:false};
+}
+function edgePath(edge, geometry) {
+  const {positions,w,h,lanes,vertical} = geometry;
+  const a=positions.get(edge.from), b=positions.get(edge.to);
+  if (vertical) {
+    const x=a.x+w/2, side=a.x+w, left=a.x, y1=a.y+h/2, y2=b.y+h/2;
+    if (a.row===b.row) return ['M',side,y1-9,'h',15,'v',18,'h',-15].join(' ');
+    if (b.row===a.row+1) return ['M',x,a.y+h,'V',b.y].join(' ');
+    const forward=b.row>a.row, boundary=forward?side:left, lane=boundary+(forward?18:-18);
+    return ['M',boundary,y1,'H',lane,'V',y2,'H',boundary].join(' ');
+  }
+  const middle=h/2;
+  let d;
+  const lane = lanes.get(JSON.stringify([edge.from,edge.to]));
+  if (lane !== undefined) {
+    const forward = b.x > a.x, side = forward ? 1 : -1;
+    const x1 = a.x + (forward ? w : 0), x2 = b.x + (forward ? 0 : w);
+    const y1 = a.y + middle, y2 = b.y + middle, track = 12 + 16*lane;
+    d = ['M',x1,y1,'H',x1+12*side,'V',track,'H',x2-12*side,'V',y2,'H',x2].join(' ');
+  } else if (edge.from === edge.to) {
+    d = 'M '+(a.x+w/2)+' '+a.y+' c 0 -28 65 -28 65 0';
+  } else if (a.x === b.x) {
+    const right = a.x+w, y = a.y+middle, end = b.y+middle;
+    d = 'M '+right+' '+y+' C '+(right+28)+' '+y+' '+(right+28)+' '+end+' '+right+' '+end;
+  } else {
+    const forward = b.x>a.x, start = a.x+(forward?w:0), end = b.x+(forward?0:w);
+    const mid = (start+end)/2, y = a.y+middle, targetY = b.y+middle;
+    d = 'M '+start+' '+y+' C '+mid+' '+y+' '+mid+' '+targetY+' '+end+' '+targetY;
+  }
+
+  return d;
+}
+function draw(view, step, animate=false) {
+  const board = el('board'); board.replaceChildren();
+  const used = membersOf(view), geometry=layout(view,used);
+  const {positions,width,height,w,h}=geometry;
   board.style.width = width+'px'; board.style.height = height+'px';
-  const layer = svg('svg', {width, height, 'aria-hidden':'true'}); board.append(layer);
-  const defs = svg('defs', {}); layer.append(defs);
-  for (const [id, color] of [['base','#889c90'],['active','#165c42']]) {
-    const marker = svg('marker',{id, viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:6,markerHeight:6,orient:'auto'});
+  const layer = svg('svg',{width,height,'aria-hidden':'true'}); board.append(layer);
+  const defs=svg('defs',{}); layer.append(defs);
+  for (const [id,color] of [['base','var(--border-bright)'],['active','var(--accent)']]) {
+    const marker=svg('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:6,markerHeight:6,orient:'auto'});
     marker.append(svg('path',{d:'M 0 0 L 10 5 L 0 10 z',fill:color})); defs.append(marker);
   }
-  // Paint the selected edge last, including when two alternative steps share endpoints.
-  for (const s of (step ? [...view.steps.filter(item => item !== step),step] : view.steps)) {
-    const a = positions.get(s.from), b = positions.get(s.to), middle = h/2;
-    let d;
-    const lane = lanes.get(JSON.stringify([s.from,s.to]));
-    if (lane !== undefined) {
-      const forward = b.x > a.x, side = forward ? 1 : -1;
-      const x1 = a.x + (forward ? w : 0), x2 = b.x + (forward ? 0 : w);
-      const y1 = a.y + middle, y2 = b.y + middle, track = 12 + 16*lane;
-      d = ['M',x1,y1,'H',x1+12*side,'V',track,'H',x2-12*side,'V',y2,'H',x2].join(' ');
-    } else if (s.from === s.to) {
-      d = 'M '+(a.x+w/2)+' '+a.y+' c 0 -28 65 -28 65 0';
-    } else if (a.x === b.x) {
-      const right = a.x+w, y = a.y+middle, end = b.y+middle;
-      d = 'M '+right+' '+y+' C '+(right+28)+' '+y+' '+(right+28)+' '+end+' '+right+' '+end;
-    } else {
-      const forward = b.x>a.x, start = a.x+(forward?w:0), end = b.x+(forward?0:w);
-      const mid = (start+end)/2, y = a.y+middle, targetY = b.y+middle;
-      d = 'M '+start+' '+y+' C '+mid+' '+y+' '+mid+' '+targetY+' '+end+' '+targetY;
+  for (const s of (step ? [...view.steps.filter(item=>item!==step),step] : view.steps)) {
+    const active=s===step, d=edgePath(s,geometry);
+    const uncertain=s.status==='unknown'||s.status==='inferred';
+    const path=svg('path',{d,class:'edge '+s.status+(active?' active':'')+(uncertain?' uncertain':''),'marker-end':'url(#'+(active?'active':'base')+')'});
+    const title=svg('title',{}); title.textContent=s.title; path.append(title); layer.append(path);
+    if (!active) continue;
+    const midpoint=path.getPointAtLength(path.getTotalLength()/2);
+    const badge=svg('g',{class:'edge-badge',transform:'translate('+midpoint.x+' '+midpoint.y+')'});
+    badge.append(svg('circle',{r:9}));
+    const number=svg('text',{}); number.textContent=String(current+1); badge.append(number); layer.append(badge);
+    const verb=s.verb;
+    const a=positions.get(s.from), b=positions.get(s.to);
+    const straightGap=geometry.vertical ? b.row===a.row+1 : b.x>a.x && b.x-a.x===278 && a.y===b.y;
+    if (verb && straightGap) {
+      const label=svg('text',{class:'edge-verb',x:geometry.vertical?midpoint.x+14:midpoint.x,y:geometry.vertical?midpoint.y+4:midpoint.y-14,'text-anchor':geometry.vertical?'start':'middle'});
+      label.textContent=verb; layer.append(label);
+      if (label.getComputedTextLength()>(geometry.vertical?width-midpoint.x-22:b.x-a.x-w-4)) label.remove();
     }
-    const active = s === step;
-    layer.append(svg('path',{d, class:'edge'+(active?' active':'')+(['unknown','inferred'].includes(s.status)?' uncertain':''),'marker-end':'url(#'+(active?'active':'base')+')'}));
+    if (animate && !reduce.matches && !uncertain && view.kind!=='comparison') {
+      const token=svg('circle',{class:'pulse',r:4.5,visibility:'hidden'});
+      const motion=svg('animateMotion',{path:d,dur:'0.75s',begin:'indefinite',fill:'remove'});
+      token.append(motion); layer.append(token);
+      if (typeof motion.beginElement==='function') {
+        token.setAttribute('visibility','visible');
+        motion.addEventListener('endEvent',()=>token.remove(),{once:true});
+        motion.beginElement();
+      } else token.remove();
+    }
   }
   for (const n of used) {
-    const p = positions.get(n.id), box = make('div'); box.className = 'node'+(n.id===step?.from || n.id===step?.to?' active':'');
+    const p=positions.get(n.id), box=make('div');
+    box.className='node'+(n.id===step?.from?' active origin':'')+(n.id===step?.to?' active target':'');
     Object.assign(box.style,{left:p.x+'px',top:p.y+'px',width:w+'px',height:h+'px'});
     box.append(make('small',n.group || ''),make('strong',n.label)); board.append(box);
   }
 }
-function selectStep(i, keepFocus) {
-  current = i;
-  const view = graph.views[viewIndex], step = view.steps[i];
-  el('state').textContent = kinds.get(step.status); el('stepTitle').textContent = step.title;
-  el('relation').textContent = nodes.get(step.from).label+' → '+nodes.get(step.to).label;
-  el('detail').textContent = step.detail; el('trace').textContent = step.observation || '';
+function stopReplay() {
+  clearTimeout(timer); timer=null;
+  el('play').textContent='▶ Пуск'; el('play').setAttribute('aria-pressed','false');
+}
+function startReplay() {
+  const v=graph.views[viewIndex];
+  if (timer!==null) { stopReplay(); return; }
+  if (v.kind!=='sequence' || v.steps.length<2) return;
+  if (current===v.steps.length-1) selectStep(0,true);
+  el('play').textContent='Ⅱ Пауза'; el('play').setAttribute('aria-pressed','true');
+  function advance() {
+    selectStep(current+1,true);
+    if (current===v.steps.length-1) stopReplay();
+    else timer=setTimeout(advance,2800);
+  }
+  timer=setTimeout(advance,2800);
+}
+function chooseStep(i) {
+  stopReplay();
+  selectStep(i,true);
+}
+function fillValues(id,values) {
+  const root=el(id); root.replaceChildren();
+  for (const value of (values.length?values:['∅'])) root.append(make('span',value));
+}
+function selectStep(i, animate=false) {
+  current=i;
+  const view=graph.views[viewIndex], step=view.steps[i];
+  el('state').dataset.kind=step.status; el('state').textContent=kinds.get(step.status);
+  el('stepTitle').textContent=step.title;
+  el('relation').textContent=nodes.get(step.from).label+(step.verb?' — '+step.verb+' → ':' → ')+nodes.get(step.to).label;
+  el('detail').textContent=step.detail; el('trace').textContent=step.observation || '';
   renderRefs(el('sources'),step.refs);
-  const buttons=el('steps').querySelectorAll('button');
-  buttons.forEach((b,j) => { if (j === i) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current'); });
-  el('prev').disabled = i===0; el('next').disabled = i===view.steps.length-1;
-  el('count').textContent = (i+1)+' / '+view.steps.length;
-  draw(view, step);
-  if (keepFocus) buttons[i].focus();
+  el('effect').hidden=!step.effect;
+  if (step.effect) {
+    el('effectTitle').textContent=step.effect.label;
+    fillValues('before',step.effect.before); fillValues('after',step.effect.after);
+  }
+  el('steps').querySelectorAll('button').forEach((button,j)=>{
+    if (i===j) button.setAttribute('aria-current','step'); else button.removeAttribute('aria-current');
+  });
+  el('prev').disabled=i===0; el('next').disabled=i===view.steps.length-1;
+  el('count').textContent=(i+1)+' / '+view.steps.length;
+  el('scrub').value=String(i); el('scrub').setAttribute('aria-valuetext',step.title);
+  draw(view,step,animate);
+}
+function renderVariants(view) {
+  const root=el('variants'); root.replaceChildren();
+  el('compare').hidden=view.kind!=='comparison'||!view.steps.length;
+  if (el('compare').hidden) return;
+  view.steps.forEach((step,i)=>{
+    const card=make('article'); card.className='variant';
+    const button=make('button',nodes.get(step.to).label);
+    button.type='button'; button.onclick=()=>chooseStep(i);
+    const list=make('ul'); renderRefs(list,step.refs);
+    card.append(button,make('p',step.detail),list); root.append(card);
+  });
 }
 function selectView(i) {
-  viewIndex = i; const view = graph.views[i];
-  el('caption').textContent = view.caption; el('steps').replaceChildren();
-  view.steps.forEach((step, j) => {
-    const li = make('li'), button = make('button', step.title); button.type = 'button';
-    button.onclick = () => selectStep(j,false); li.append(button); el('steps').append(li);
+  stopReplay(); viewIndex=i; el('view').value=String(i);
+  const view=graph.views[i], total=view.steps.length;
+  el('viewTabs').querySelectorAll('button').forEach((button,j)=>button.setAttribute('aria-pressed',String(i===j)));
+  el('viewName').textContent=view.name;
+  el('viewKind').textContent=view.kind==='comparison'?'Сравнение':view.kind==='overview'||!total?'Состав':view.kind==='sequence'?'Последовательность':'Связи';
+  el('listTitle').textContent=view.kind==='comparison'?'Варианты':view.kind==='sequence'?'Шаги сценария':'Связи';
+  el('caption').textContent=view.caption; el('steps').replaceChildren();
+  view.steps.forEach((step,j)=>{
+    const li=make('li'),button=make('button',step.title); button.type='button';
+    button.onclick=()=>chooseStep(j); li.append(button); el('steps').append(li);
   });
-  const members = membersOf(view);
-  renderInventory(members);
-  el('stepsPanel').hidden = !view.steps.length;
-  el('actions').hidden = !view.steps.length;
-  el('inventory').open = !view.steps.length;
-  if (view.steps.length) {
-    selectStep(0,false);
-    return;
-  }
-  current = 0;
-  draw(view,null);
-  el('state').textContent = 'Состав представления';
-  el('stepTitle').textContent = 'Связи не указаны';
-  el('detail').textContent = 'Участники и доступные ссылки перечислены в разделе компонентов.';
-  for (const id of ['relation','trace','count']) el(id).textContent = '';
-  renderRefs(el('sources'),[]);
-  el('prev').disabled = true; el('next').disabled = true;
+  renderInventory(membersOf(view)); renderVariants(view);
+  el('stepsPanel').hidden=!total; el('actions').hidden=!total; el('inventory').open=!total;
+  el('scrub').max=String(Math.max(0,total-1)); el('scrub').disabled=total<2;
+  el('play').hidden=view.kind!=='sequence'||total<2;
+  if (total) { selectStep(0); return; }
+  current=0; draw(view,null);
+  el('state').textContent=''; el('stepTitle').textContent='Связи не указаны';
+  el('detail').textContent='Участники и доступные ссылки перечислены в разделе компонентов.';
+  for (const id of ['relation','trace','count']) el(id).textContent='';
+  el('effect').hidden=true; renderRefs(el('sources'),[]);
+  el('prev').disabled=true; el('next').disabled=true;
 }
 try {
   graph = JSON.parse(el('model').textContent);
@@ -489,10 +1075,29 @@ try {
   }
   document.title = graph.title; el('title').textContent = graph.title; el('intro').textContent = graph.intro || '';
   el('versions').textContent = [...sources.values()].map(s => (s.repo || s.label)+' @ '+(s.rev || s.revision)).join(' · ');
-  graph.views.forEach((v,i) => { const o = make('option',v.name); o.value=i; el('view').append(o); });
-  el('view').onchange = e => selectView(Number(e.target.value));
-  el('prev').onclick = () => selectStep(current-1,true); el('next').onclick = () => selectStep(current+1,true);
-  selectView(0); el('viewer').hidden = false;
-} catch (error) { el('problem').textContent = 'Проверьте данные карты. '+error.message; }
+  el('repos').textContent=[...sources.values()].map(s=>(s.repo || s.label)+' · '+(s.rev ? s.rev.slice(0,8) : s.revision)).join('   /   ');
+  const tabs=graph.views.length<=4;
+  graph.views.forEach((v,i)=>{
+    const option=make('option',v.name); option.value=i; el('view').append(option);
+    if (tabs) {
+      const button=make('button',v.name); button.type='button';
+      button.onclick=()=>selectView(i); el('viewTabs').append(button);
+    }
+  });
+  el('view').closest('nav').classList.toggle('has-tabs',tabs);
+  el('view').onchange=e=>selectView(Number(e.target.value));
+  el('prev').onclick=()=>chooseStep(current-1); el('next').onclick=()=>chooseStep(current+1);
+  el('scrub').oninput=e=>chooseStep(Number(e.target.value)); el('play').onclick=startReplay;
+  document.addEventListener('visibilitychange',()=>{if (document.hidden) stopReplay();});
+  window.addEventListener('pagehide',stopReplay);
+  el('viewer').hidden=false; selectView(0);
+  let lastWidth=-1;
+  new ResizeObserver(entries=>{
+    const width=entries[0].contentRect.width;
+    if (width===lastWidth) return;
+    lastWidth=width;
+    const v=graph.views[viewIndex]; draw(v,v.steps[current]||null);
+  }).observe(el('board').parentElement);
+} catch (error) { el('viewer').hidden=true; el('problem').textContent='Проверьте данные карты. '+error.message; }
 </script>
-</html>
+</body></html>
