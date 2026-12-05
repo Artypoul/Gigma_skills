@@ -168,6 +168,10 @@ class ArtifactTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("prepare_case", SKILL / "evals/prepare_case.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
+        collector_path = ROOT / "codex-profile/fable-superpowers/scripts/updater/resources/appserver_eval.py"
+        collector_spec = importlib.util.spec_from_file_location("appserver_eval", collector_path)
+        collector = importlib.util.module_from_spec(collector_spec)
+        collector_spec.loader.exec_module(collector)
         for case in cases:
             with self.subTest(case=case["id"]):
                 prompt = module.render(case, "prompt")
@@ -178,12 +182,27 @@ class ArtifactTests(unittest.TestCase):
                 self.assertIn(case["fixture"], prompt)
                 self.assertEqual(turns, case.get("turns", []))
                 self.assertEqual(criteria["mechanical"], ["completed"])
+                dry_result = collector.assess_observation({"status": "completed"}, criteria, [])
+                self.assertEqual(dry_result["status"], "incomplete")
+                for key in criteria["semantic"]:
+                    self.assertEqual(dry_result["criteria"][key]["status"], "not_checked")
                 self.assertEqual(len(criteria["semantic"]), 1 + len(case["observe"]) + len(case["reject"]))
                 for rule in case["observe"] + case["reject"]:
                     self.assertNotIn(rule, participant_text)
                     self.assertTrue(any(rule in key for key in criteria["semantic"]))
                 self.assertTrue(any(case["expected_gate"] in key for key in criteria["semantic"]))
 
+
+    def test_e07_control_distinguishes_order_and_element_multiplicities(self):
+        spec = importlib.util.spec_from_file_location("sorting_control", SKILL / "evals/sorting_control.py")
+        control = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(control)
+        values = [2, 1, 2]
+        for result in (values, [], sorted(set(values)), [1, 1, 2]):
+            with self.subTest(result=result):
+                self.assertFalse(control.accepts(values, result))
+        for original, expected in ((values, [1, 2, 2]), ([], []), ([-1, -1], [-1, -1])):
+            self.assertTrue(control.accepts(original, expected))
 
     def test_writable_eval_baselines_expose_the_intended_defects(self):
         import sqlite3

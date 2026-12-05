@@ -1,6 +1,6 @@
 # Behavioral evaluation of Test Engineering
 
-E01–E18 are frozen tasks. `cases.json` contains the private assessor's expected disposition, observations and forbidden behavior. E10 and E17 test opposite acceptance decisions. E18 requires an exact PR checkout. E15 has two actual turns in the same thread.
+E01–E18 are frozen tasks. `cases.json` contains the private assessor's expected disposition, observations and forbidden behavior. E10 and E17 test opposite acceptance decisions. E18 requires an exact PR checkout. The assessor can use `sorting_control.py` as an independent check of an E07 counterexample. CI exercises it with correct and deliberately broken outputs. Keep the control private during the agent run. E15 has two actual turns in the same thread.
 
 ## Prepare a pair
 
