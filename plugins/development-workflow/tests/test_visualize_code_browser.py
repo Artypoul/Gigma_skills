@@ -22,6 +22,40 @@ frame.addEventListener('load', () => {
   try {
     if (MODE === 'invalid' || MODE === 'one-sided') {
       check(q('#viewer').hidden && q('#problem').textContent.length > 0, 'invalid model was accepted');
+    } else if (MODE === 'player') {
+      const w=frame.contentWindow, active=()=>q('#count').textContent;
+      const oldSet=w.setTimeout, oldClear=w.clearTimeout;
+      let tick=null;
+      w.setTimeout = fn => { tick=fn; return 17; };
+      w.clearTimeout = () => { tick=null; };
+      function advance() { const fn=tick; tick=null; check(typeof fn==='function','missing replay tick'); fn(); }
+      try {
+        check(active()==='1 / 3' && q('#play').getAttribute('aria-pressed')==='false','must not autoplay');
+        check(!q('#effect').hidden && q('#before').textContent.includes('put_nowait'), 'first call arguments');
+        q('#play').click(); advance();
+        check(active()==='2 / 3' && q('#after').textContent==='AB','next pictured state');
+        q('#play').click(); check(tick===null,'pause kept timer');
+        q('#play').click(); advance();
+        check(active()==='3 / 3' && tick===null && q('#play').getAttribute('aria-pressed')==='false','end of replay');
+        q('#play').click(); check(active()==='1 / 3' && tick,'replay from end');
+        q('#scrub').value=1; q('#scrub').dispatchEvent(new w.Event('input'));
+        check(active()==='2 / 3' && tick===null, 'scrub should stop replay');
+        q('#play').click();
+        q('#view').selectedIndex=2; q('#view').dispatchEvent(new w.Event('change'));
+        check(q('#play').hidden && tick===null && !q('#compare').hidden,'comparison played sequentially');
+        check(doc.querySelectorAll('#variants article').length===2 && q('#variants a'),'comparison cards and evidence');
+        doc.querySelectorAll('#variants button')[1].click(); check(active()==='2 / 2','select comparison branch');
+        q('#view').selectedIndex=1; q('#view').dispatchEvent(new w.Event('change')); q('#next').click();
+        check(q('#before').textContent===q('#after').textContent && q('#relation').textContent.includes('raise Full'),'failure branch');
+        if (w.innerWidth<=670) check(q('.board').clientWidth<=q('.map').clientWidth && q('.map').scrollWidth<=q('.map').clientWidth+1,'mobile topology clipped');
+      } finally { w.setTimeout=oldSet; w.clearTimeout=oldClear; }
+    } else if (MODE === 'no-effects') {
+      check(!q('#viewer').hidden && q('#effect').hidden && q('#play').hidden,'legacy data gained state or timed playback');
+      q('#next').click(); check(q('#sources a') && q('#count').textContent==='2 / 3','existing navigation');
+    } else if (MODE === 'reduced') {
+      q('#next').click();
+      check(frame.contentWindow.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+            !q('.pulse') && q('.edge.active') && q('#after').textContent==='AB','reduced motion loses information');
     } else if (MODE === 'two-projects') {
       check(!q('#viewer').hidden, 'two sources rejected');
       const links = [...doc.querySelectorAll('#sources a')].map(a => a.href);
@@ -96,10 +130,16 @@ class VisualizeCodeBrowser(unittest.TestCase):
         html = TEMPLATE.read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            if mode != "sample":
+            if mode not in ("sample","player","reduced"):
                 model = json.loads(MODEL.search(html)[2])
                 step = model["views"][0]["steps"][0]
-                if mode == "legacy":
+                if mode == "no-effects":
+                    for view in model["views"]:
+                        view.pop("kind", None)
+                        for item in view["steps"]:
+                            item.pop("effect", None)
+                            item.pop("verb", None)
+                elif mode == "legacy":
                     model.pop("schemaVersion")
                     for node in model["nodes"]:
                         node.pop("source")
@@ -131,7 +171,8 @@ class VisualizeCodeBrowser(unittest.TestCase):
                                f'<iframe style="width:{width}px;height:800px"></iframe><script>'
                                + "const MODE="+json.dumps(mode)+";\n"+PROBE
                                + "frame.src='map.html';</script>", encoding="utf-8")
-            result = subprocess.run([BROWSER, "--headless", "--no-sandbox", "--disable-gpu",
+            flags = ["--force-prefers-reduced-motion"] if mode == "reduced" else []
+            result = subprocess.run([BROWSER, *flags, "--headless", "--no-sandbox", "--disable-gpu",
                                      "--disable-dev-shm-usage", "--no-first-run", "--disable-background-networking",
                                      "--host-resolver-rules=MAP * ~NOTFOUND", "--allow-file-access-from-files",
                                      "--user-data-dir="+str(root/"profile"), "--virtual-time-budget=4000",
@@ -145,6 +186,15 @@ class VisualizeCodeBrowser(unittest.TestCase):
         for width in (360,1280):
             with self.subTest(width=width):
                 self.probe(width)
+
+    def test_replay_comparison_and_mobile_flow(self):
+        for width in (360, 1280):
+            with self.subTest(width=width):
+                self.probe(width, "player")
+
+    def test_motion_preferences_and_optional_presentation(self):
+        self.probe(1280, "reduced")
+        self.probe(360, "no-effects")
 
     def test_legacy_model(self):
         self.probe(800,"legacy")
