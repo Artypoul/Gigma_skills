@@ -1,11 +1,20 @@
 ---
 name: graphify-workflow
-description: "Use when the user asks to install, configure, query, refresh, audit, or verify Graphify graphs, process/callflow maps, or Graphify MCP; not for ordinary one-off code navigation."
+description: "Build, query, refresh and verify Graphify graphs and source-backed component and call-flow diagrams for one or more repositories. Use for Graphify architecture maps, installation and MCP audits."
 ---
 
 # Graphify в проекте
 
-Используй Graphify для запросов к уже построенному графу, обновления графа и проверки его представлений. Граф показывает статические связи и кураторские схемы; он сам по себе не подтверждает поведение работающего приложения или внешнего API.
+Используй Graphify для построения и исследования карты исходников. Граф показывает статические связи и кураторские схемы; он сам по себе не подтверждает поведение работающего приложения или внешнего API.
+
+## Выбери результат по запросу
+
+| Запрос | Действие и результат |
+| --- | --- |
+| Найти вызов | Проверь свежесть, используй `query`, `path` или `explain` и открой место вызова. |
+| Впервые построить граф | Пройди сценарий первого построения своей версии. Проверь `graph.json`, `GRAPH_REPORT.md` и интерактивный `graph.html` с учётом выбранного режима. |
+| Показать компоненты, схемы или ход запроса | Выполни [построение и приёмку архитектурной карты](references/architecture.md). Проверь именованные компоненты и видимый путь от входа до результата. |
+| Показать связь приложений | Зафиксируй ревизию каждого репозитория. Построй и объедини графы, затем сверь обе стороны каждого внешнего перехода по [правилам общей карты](references/architecture.md). |
 
 ## Выбери доступный путь
 

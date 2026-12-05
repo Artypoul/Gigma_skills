@@ -1,4 +1,4 @@
 interface:
   display_name: "Работа с Graphify"
-  short_description: "Запросы, настройка и проверка карт Graphify"
-  default_prompt: "Используй $graphify-workflow, чтобы исследовать или проверить карту Graphify."
+  short_description: "Графы кода, компоненты и схемы вызовов"
+  default_prompt: "Используй $graphify-workflow, чтобы показать компоненты приложения и проследить сценарий по исходному коду."
