@@ -58,6 +58,7 @@ For meaningful behavior changes, reproducible bugs, risky refactors, public cont
 | User/task signal | Skill chain |
 | --- | --- |
 | "сделай", "реализуй", "добавь", "измени" when the user is asking for code/product changes; multi-file feature, API/UI/data changes | `project-context-bootstrap` -> one Superpowers engineering lifecycle when available, with `feature`, `development-workflow:test-engineering` Design and project plan/review gates applied within its stages -> implementation/TDD -> checks -> required review -> test-engineering Trace -> authorized finalization |
+| Source-linked HTML map of code, design patterns, request lifecycles or cross-repository architecture | `visualize-code` on the requested revisions; use an existing code graph or trace when available |
 | Complex task with several steps, code/research/files/tools, or a requested durable deliverable | `high-agency-execution` -> narrow specialist skill -> `capability-aware-execution` or `agent-session-execution` only when needed |
 | Authorized security review/test, secrets or sensitive data, access-control change, or potentially harmful external effect | `project-context-bootstrap` -> `security-sensitive-execution` -> narrow domain skill -> runtime confirmation and verification |
 | "ревью", "чек ап", "ошибки агента", "посмотри PR" | `project-context-bootstrap` -> code-review stance -> local review skills -> findings-first report; when the same request explicitly includes "исправь/чини", continue with supported in-scope repairs and fresh validation |
