@@ -6,6 +6,7 @@
 <style>
 :root{color-scheme:light;--ink:#192821;--muted:#4b6156;--line:#bbcabe;--green:#165c42;--paper:#f6f8f4;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--paper)}
 *{box-sizing:border-box}body{max-width:1100px;margin:0 auto;padding:clamp(16px,4vw,48px)}h1{font-size:clamp(1.8rem,4.5vw,3.5rem);letter-spacing:-.045em;line-height:1.08;margin:0;max-width:24ch}h2{font-size:1.18rem;line-height:1.3;margin:.2rem 0 .7rem}p{margin:.35rem 0 .8rem}header p,#caption,.muted{color:var(--muted)}header{border-bottom:2px solid var(--green);padding-bottom:16px}nav{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:20px 0 8px}select,button{font:inherit;color:var(--ink);background:white;border:1px solid var(--line);border-radius:7px;padding:8px 12px}select{max-width:100%}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}a{color:var(--green);overflow-wrap:anywhere}button:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #007bba;outline-offset:2px}.map{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:white;margin:12px 0 22px}.board{position:relative;margin:auto}.board svg{position:absolute;inset:0}.node{position:absolute;display:flex;flex-direction:column;justify-content:center;background:white;border:1px solid #9bad9f;border-radius:7px;padding:5px 10px;font-size:.86rem;line-height:1.24;overflow:auto;overflow-wrap:anywhere}.node small{color:var(--muted);font-size:.72rem}.node.active{background:#e5f3e9;border:2px solid var(--green)}.edge{fill:none;stroke:#a3b2a8;stroke-width:2}.edge.active{stroke:var(--green);stroke-width:3}.edge.uncertain{stroke-dasharray:5 5}.panels{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px}.steps{padding-left:1.6rem;margin:0}.steps li{margin:0 0 .4rem}.steps button{width:100%;text-align:left}.steps button[aria-current="step"]{background:var(--green);color:white}.detail{padding:16px 20px;background:#fff;border:1px solid var(--line);border-radius:8px;min-width:0}.detail p,li{overflow-wrap:anywhere}#sources{padding-left:1.15rem}.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}#state{font-weight:650;color:var(--green)}#problem{white-space:pre-wrap;color:#7c1d17}footer{margin-top:22px;font-size:.83rem;color:var(--muted);overflow-wrap:anywhere}@media(max-width:650px){.panels{grid-template-columns:1fr;gap:14px}.detail{padding:12px}.map{margin-bottom:14px}}
+#inventory{margin:0 0 1.25rem}summary{cursor:pointer;color:var(--green);font-weight:650}#components li{margin:.5rem 0}#components ul{font-size:.88rem}#components p{margin:.15rem 0}#actions[hidden],#stepsPanel[hidden]{display:none}.panels:has(#stepsPanel[hidden]){grid-template-columns:minmax(0,1fr)}
 </style>
 <header><h1 id="title">Карта кода</h1><p id="intro"></p></header>
 <noscript>Для переключения шагов включите JavaScript в браузере.</noscript>
@@ -14,9 +15,10 @@
 <nav><label for="view">Представление</label><select id="view"></select></nav>
 <p id="caption"></p>
 <div class="map" tabindex="0" role="region" aria-label="Карта связей, доступна горизонтальная прокрутка"><div class="board" id="board"></div></div>
-<div class="panels"><section><h2>Связи</h2><ol class="steps" id="steps"></ol></section>
+<details id="inventory"><summary>Компоненты представления</summary><ul id="components"></ul></details>
+<div class="panels"><section id="stepsPanel"><h2>Связи</h2><ol class="steps" id="steps"></ol></section>
 <section class="detail" aria-live="polite" aria-atomic="true"><div id="state"></div><h2 id="stepTitle"></h2><p id="relation" class="muted"></p><p id="detail"></p><p id="trace"></p><ul id="sources"></ul></section></div>
-<div class="actions"><button id="prev" type="button">Назад</button><button id="next" type="button">Далее</button><span id="count" class="muted"></span></div>
+<div class="actions" id="actions"><button id="prev" type="button">Назад</button><button id="next" type="button">Далее</button><span id="count" class="muted"></span></div>
 </main><footer id="versions"></footer>
 <script type="application/json" id="model">
 {
@@ -34,37 +36,91 @@
       "id": "entry",
       "label": "Queue.put_nowait",
       "group": "Публичный метод",
-      "col": 0
+      "col": 0,
+      "source": "py",
+      "refs": [
+        [
+          "py",
+          "Lib/queue.py",
+          220,
+          226
+        ]
+      ]
     },
     {
       "id": "put",
       "label": "Queue.put",
       "group": "Алгоритм",
-      "col": 1
+      "col": 1,
+      "source": "py",
+      "refs": [
+        [
+          "py",
+          "Lib/queue.py",
+          140,
+          178
+        ]
+      ]
     },
     {
       "id": "fifo",
       "label": "Queue._put",
       "group": "FIFO",
-      "col": 2
+      "col": 2,
+      "source": "py",
+      "refs": [
+        [
+          "py",
+          "Lib/queue.py",
+          270,
+          272
+        ]
+      ]
     },
     {
       "id": "wake",
       "label": "not_empty.notify",
       "group": "Уведомление",
-      "col": 2
+      "col": 2,
+      "source": "py",
+      "refs": [
+        [
+          "py",
+          "Lib/queue.py",
+          176,
+          178
+        ]
+      ]
     },
     {
       "id": "full",
       "label": "Full",
       "group": "Исключение",
-      "col": 2
+      "col": 2,
+      "source": "py",
+      "refs": [
+        [
+          "py",
+          "Lib/queue.py",
+          156,
+          159
+        ]
+      ]
     },
     {
       "id": "prio",
       "label": "PriorityQueue._put",
       "group": "Приоритетная очередь",
-      "col": 2
+      "col": 2,
+      "source": "py",
+      "refs": [
+        [
+          "py",
+          "Lib/queue.py",
+          281,
+          294
+        ]
+      ]
     }
   ],
   "views": [
@@ -221,7 +277,8 @@
         }
       ]
     }
-  ]
+  ],
+  "schemaVersion": 2
 }
 </script>
 <script>
@@ -239,29 +296,84 @@ function index(items, map) {
     map.set(item.id, item);
   }
 }
+function validateRefs(refs) {
+  requireValue(Array.isArray(refs), 'Ожидается список ссылок.');
+  for (const ref of refs) {
+    requireValue(Array.isArray(ref) && ref.length === 4, 'У ссылки должно быть четыре поля.');
+    const [id, path, first, last] = ref;
+    requireValue(sources.has(id) && typeof path === 'string' && path.split('/').every(p => p && p !== '.' && p !== '..') && Number.isInteger(first) && first > 0 && Number.isInteger(last) && last >= first, 'Некорректная ссылка: ' + ref.join(' / '));
+  }
+}
 function verify() {
-  index(graph.nodes, nodes); index(graph.sources, sources);
-  requireValue(graph.title && graph.views.length, 'Нужны название и хотя бы одно представление.');
+  const version = graph.schemaVersion ?? 1;
+  requireValue(version === 1 || version === 2, 'Неизвестная версия формата: ' + version);
+  index(graph.nodes, nodes);
+  index(graph.sources, sources);
+  requireValue(graph.title && Array.isArray(graph.views) && graph.views.length, 'Нужны название и хотя бы одно представление.');
   for (const src of sources.values()) {
     if (!src.repo) {
       requireValue(typeof src.label === 'string' && src.label.trim() && typeof src.revision === 'string' && src.revision.trim(), 'Укажите название и версию локального источника: ' + src.id);
       continue;
     }
-    requireValue(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(src.repo) && /^[a-f\d]{40}$/i.test(src.rev), 'Проверьте репозиторий и SHA: ' + src.id);
+    requireValue(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(src.repo) && !src.repo.split('/').some(p => p==='.' || p==='..') && /^[a-f\d]{40}$/i.test(src.rev), 'Проверьте репозиторий и SHA: ' + src.id);
   }
   for (const n of nodes.values()) {
     requireValue(n.label && Number.isInteger(n.col) && n.col >= 0, 'Проверьте название и колонку: ' + n.id);
+    if (version === 2 || n.source !== undefined) {
+      requireValue(n.source === null || sources.has(n.source), 'Укажите источник узла или null: ' + n.id);
+    }
+    validateRefs(n.refs ?? []);
   }
   for (const v of graph.views) {
-    requireValue(v.name && v.caption && v.steps.length, 'Нужны название, пояснение и связи.');
+    requireValue(v.name && v.caption && Array.isArray(v.steps), 'Нужны название, пояснение и список связей.');
+    const members = v.nodes ?? [];
+    requireValue(Array.isArray(members) && members.every(id => nodes.has(id)) && (members.length || v.steps.length), 'Представлению нужен хотя бы один известный участник.');
     for (const s of v.steps) {
-      requireValue(nodes.has(s.from) && nodes.has(s.to) && s.title && s.detail && kinds.has(s.status) && Array.isArray(s.refs), 'Некорректная связь: ' + s.title);
-      requireValue(s.status !== 'code' || s.refs.length, 'Связь по коду требует источник: ' + s.title);
-      requireValue(s.status !== 'trace' || (typeof s.observation === 'string' && s.observation.trim()), 'Укажите наблюдение трассы: ' + s.title);
-      for (const [src, path, first, last] of s.refs) {
-        requireValue(sources.has(src) && typeof path === 'string' && path.split('/').every(p => p && p !== '.' && p !== '..') && Number.isInteger(first) && first > 0 && Number.isInteger(last) && last >= first, 'Некорректная ссылка: ' + s.title);
+      const from = nodes.get(s.from), to = nodes.get(s.to);
+      requireValue(from && to && s.title && s.detail && kinds.has(s.status), 'Некорректная связь: ' + s.title);
+      validateRefs(s.refs);
+      if (s.status === 'code') {
+        requireValue(s.refs.length, 'Связь по коду требует источник: ' + s.title);
+        if (from.source && to.source && from.source !== to.source) {
+          const cited = new Set(s.refs.map(ref => ref[0]));
+          requireValue(cited.has(from.source) && cited.has(to.source), 'Для подтверждённого перехода нужны ссылки на обе стороны: ' + s.title);
+        }
       }
+      requireValue(s.status !== 'trace' || (typeof s.observation === 'string' && s.observation.trim()), 'Укажите наблюдение трассы: ' + s.title);
     }
+  }
+}
+function membersOf(view) {
+  const ids = new Set([...(view.nodes ?? []), ...view.steps.flatMap(s => [s.from, s.to])]);
+  return [...nodes.values()].filter(n => ids.has(n.id));
+}
+function renderRefs(list, refs) {
+  list.replaceChildren();
+  for (const [id, path, first, last] of refs) {
+    const src = sources.get(id);
+    const line = '#L'+first+(last===first?'':'-L'+last);
+    const item = make('li');
+    if (src.repo) {
+      const link = make('a', src.repo+' / '+path+line);
+      link.href = 'https://github.com/'+src.repo+'/blob/'+src.rev+'/'+path.split('/').map(encodeURIComponent).join('/')+line;
+      link.target = '_blank'; link.rel = 'noopener noreferrer'; item.append(link);
+    } else {
+      item.textContent = src.label+' @ '+src.revision+' / '+path+line;
+    }
+    list.append(item);
+  }
+}
+function renderInventory(members) {
+  const list = el('components'); list.replaceChildren();
+  for (const node of members) {
+    const item = make('li');
+    item.append(make('strong', node.label));
+    if (node.group) item.append(document.createTextNode(' · '+node.group));
+    if (node.detail) item.append(make('p',node.detail));
+    if (node.refs?.length) {
+      const refs = make('ul'); renderRefs(refs,node.refs); item.append(refs);
+    }
+    list.append(item);
   }
 }
 function make(tag, label) {
@@ -274,16 +386,24 @@ function svg(tag, attributes) {
 }
 function draw(view, step) {
   const board = el('board'); board.replaceChildren();
-  const ids = new Set(view.steps.flatMap(s => [s.from, s.to]));
-  const used = [...nodes.values()].filter(n => ids.has(n.id));
+  const used = membersOf(view);
   const cols = [...new Set(used.map(n => n.col))].sort((a,b) => a-b);
-  const positions = new Map(), rows = new Map();
+  const positions = new Map(), rows = new Map(), lanes = new Map();
+  for (const edge of view.steps) {
+    const a = cols.indexOf(nodes.get(edge.from).col);
+    const b = cols.indexOf(nodes.get(edge.to).col);
+    if (b < a || b-a > 1) {
+      const key = JSON.stringify([edge.from,edge.to]);
+      if (!lanes.has(key)) lanes.set(key,lanes.size);
+    }
+  }
+  const top = 32 + lanes.size * 16;
   const strideX = 224, strideY = 100, w = 170, h = 64;
   for (const n of used) {
     const row = rows.get(n.col) || 0; rows.set(n.col, row+1);
-    positions.set(n.id, {x:30+cols.indexOf(n.col)*strideX, y:32+row*strideY});
+    positions.set(n.id, {x:30+cols.indexOf(n.col)*strideX, y:top+row*strideY});
   }
-  const width = cols.length*strideX+10, height = Math.max(...rows.values())*strideY+27;
+  const width = cols.length*strideX+10, height = top+Math.max(...rows.values())*strideY-5;
   board.style.width = width+'px'; board.style.height = height+'px';
   const layer = svg('svg', {width, height, 'aria-hidden':'true'}); board.append(layer);
   const defs = svg('defs', {}); layer.append(defs);
@@ -292,10 +412,16 @@ function draw(view, step) {
     marker.append(svg('path',{d:'M 0 0 L 10 5 L 0 10 z',fill:color})); defs.append(marker);
   }
   // Paint the selected edge last, including when two alternative steps share endpoints.
-  for (const s of [...view.steps.filter(item => item !== step),step]) {
+  for (const s of (step ? [...view.steps.filter(item => item !== step),step] : view.steps)) {
     const a = positions.get(s.from), b = positions.get(s.to), middle = h/2;
     let d;
-    if (s.from === s.to) {
+    const lane = lanes.get(JSON.stringify([s.from,s.to]));
+    if (lane !== undefined) {
+      const forward = b.x > a.x, side = forward ? 1 : -1;
+      const x1 = a.x + (forward ? w : 0), x2 = b.x + (forward ? 0 : w);
+      const y1 = a.y + middle, y2 = b.y + middle, track = 12 + 16*lane;
+      d = ['M',x1,y1,'H',x1+12*side,'V',track,'H',x2-12*side,'V',y2,'H',x2].join(' ');
+    } else if (s.from === s.to) {
       d = 'M '+(a.x+w/2)+' '+a.y+' c 0 -28 65 -28 65 0';
     } else if (a.x === b.x) {
       const right = a.x+w, y = a.y+middle, end = b.y+middle;
@@ -309,7 +435,7 @@ function draw(view, step) {
     layer.append(svg('path',{d, class:'edge'+(active?' active':'')+(['unknown','inferred'].includes(s.status)?' uncertain':''),'marker-end':'url(#'+(active?'active':'base')+')'}));
   }
   for (const n of used) {
-    const p = positions.get(n.id), box = make('div'); box.className = 'node'+(n.id===step.from || n.id===step.to?' active':'');
+    const p = positions.get(n.id), box = make('div'); box.className = 'node'+(n.id===step?.from || n.id===step?.to?' active':'');
     Object.assign(box.style,{left:p.x+'px',top:p.y+'px',width:w+'px',height:h+'px'});
     box.append(make('small',n.group || ''),make('strong',n.label)); board.append(box);
   }
@@ -320,16 +446,7 @@ function selectStep(i, keepFocus) {
   el('state').textContent = kinds.get(step.status); el('stepTitle').textContent = step.title;
   el('relation').textContent = nodes.get(step.from).label+' → '+nodes.get(step.to).label;
   el('detail').textContent = step.detail; el('trace').textContent = step.observation || '';
-  el('sources').replaceChildren();
-  for (const [id, path, first, last] of step.refs) {
-    const src = sources.get(id), line = '#L'+first+(last===first?'':'-L'+last);
-    if (!src.repo) {
-      el('sources').append(make('li',src.label+' @ '+src.revision+' / '+path+line)); continue;
-    }
-    const a = make('a',src.repo+' / '+path+line);
-    a.href = 'https://github.com/'+src.repo+'/blob/'+src.rev+'/'+path.split('/').map(encodeURIComponent).join('/')+line;
-    a.target='_blank'; a.rel='noopener noreferrer'; const li=make('li'); li.append(a); el('sources').append(li);
-  }
+  renderRefs(el('sources'),step.refs);
   const buttons=el('steps').querySelectorAll('button');
   buttons.forEach((b,j) => { if (j === i) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current'); });
   el('prev').disabled = i===0; el('next').disabled = i===view.steps.length-1;
@@ -344,11 +461,32 @@ function selectView(i) {
     const li = make('li'), button = make('button', step.title); button.type = 'button';
     button.onclick = () => selectStep(j,false); li.append(button); el('steps').append(li);
   });
-  selectStep(0,false);
+  const members = membersOf(view);
+  renderInventory(members);
+  el('stepsPanel').hidden = !view.steps.length;
+  el('actions').hidden = !view.steps.length;
+  el('inventory').open = !view.steps.length;
+  if (view.steps.length) {
+    selectStep(0,false);
+    return;
+  }
+  current = 0;
+  draw(view,null);
+  el('state').textContent = 'Состав представления';
+  el('stepTitle').textContent = 'Связи не указаны';
+  el('detail').textContent = 'Участники и доступные ссылки перечислены в разделе компонентов.';
+  for (const id of ['relation','trace','count']) el(id).textContent = '';
+  renderRefs(el('sources'),[]);
+  el('prev').disabled = true; el('next').disabled = true;
 }
 try {
   graph = JSON.parse(el('model').textContent);
   verify();
+  const placed = new Set(graph.views.flatMap(view => membersOf(view).map(node => node.id)));
+  const unplaced = [...nodes.keys()].filter(id => !placed.has(id));
+  if (unplaced.length) {
+    graph.views.push({name:'Компоненты вне сценариев', caption:'Эти участники описаны в данных карты. Для них пока не указано место в выбранных сценариях.', nodes:unplaced, steps:[]});
+  }
   document.title = graph.title; el('title').textContent = graph.title; el('intro').textContent = graph.intro || '';
   el('versions').textContent = [...sources.values()].map(s => (s.repo || s.label)+' @ '+(s.rev || s.revision)).join(' · ');
   graph.views.forEach((v,i) => { const o = make('option',v.name); o.value=i; el('view').append(o); });

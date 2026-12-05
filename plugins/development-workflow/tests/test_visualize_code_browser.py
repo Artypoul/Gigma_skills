@@ -20,8 +20,35 @@ frame.addEventListener('load', () => {
   const q = selector => doc.querySelector(selector);
   function check(ok, message) { if (!ok) throw Error(message); }
   try {
-    if (MODE === 'invalid') {
+    if (MODE === 'invalid' || MODE === 'one-sided') {
       check(q('#viewer').hidden && q('#problem').textContent.length > 0, 'invalid model was accepted');
+    } else if (MODE === 'two-projects') {
+      check(!q('#viewer').hidden, 'two sources rejected');
+      const links = [...doc.querySelectorAll('#sources a')].map(a => a.href);
+      check(links.length === 2 && links.some(u=>u.includes('/second/service/blob/')), 'callee reference');
+    } else if (MODE === 'coverage') {
+      check(q('#view').options.length === 3, 'unplaced nodes not collected');
+      check(doc.querySelectorAll('.node').length === 3, 'explicit isolated node lost');
+      const obstacle = [...doc.querySelectorAll('.node')].find(n=>n.textContent.includes('Queue.put') && !n.textContent.includes('nowait'));
+      check(!!obstacle, 'missing intermediate component');
+      function avoidsCard() {
+        const edge = q('.edge.active'), len = edge.getTotalLength();
+        const {offsetLeft:x,offsetTop:y,offsetWidth:w,offsetHeight:h} = obstacle;
+        for (let i=1; i<len; i+=2) {
+          const p=edge.getPointAtLength(i);
+          if (p.x>x && p.x<x+w && p.y>y && p.y<y+h) return false;
+        }
+        return true;
+      }
+      check(avoidsCard(),'forward edge crosses unrelated node');
+      q('#next').click(); check(avoidsCard(),'return edge crosses unrelated node');
+      const setView = i => { q('#view').selectedIndex=i; q('#view').dispatchEvent(new frame.contentWindow.Event('change')); };
+      setView(1);
+      check(q('#inventory').open && q('#actions').hidden && !q('.edge'), 'standalone component controls');
+      check(doc.querySelectorAll('.node').length===1 && q('#components a'), 'standalone source');
+      setView(2); check(q('#view').selectedOptions[0].textContent==='Компоненты вне сценариев','unassigned inventory');
+      check(doc.querySelectorAll('.node').length===2 && q('#sources').children.length===0, 'unassigned nodes or stale evidence');
+      setView(0); check(!q('#actions').hidden && q('#count').textContent==='1 / 2', 'return to nonempty view');
     } else if (MODE === 'trace') {
       check(q('#state').textContent === 'Наблюдалось в трассе', 'trace label');
       check(q('#trace').textContent === 'capture-2 / span-3', 'trace reference');
@@ -72,7 +99,23 @@ class VisualizeCodeBrowser(unittest.TestCase):
             if mode != "sample":
                 model = json.loads(MODEL.search(html)[2])
                 step = model["views"][0]["steps"][0]
-                if mode == "invalid":
+                if mode == "legacy":
+                    model.pop("schemaVersion")
+                    for node in model["nodes"]:
+                        node.pop("source")
+                        node.pop("refs")
+                elif mode == "coverage":
+                    first = dict(step, to="fifo")
+                    back = dict(step, **{"from":"fifo", "to":"entry"})
+                    model["views"] = [dict(name="Across layers", caption="Out and back", nodes=["put"], steps=[first,back]),
+                                      dict(name="Single component",caption="Declared separately",nodes=["prio"],steps=[])]
+                elif mode in ("one-sided","two-projects"):
+                    model["sources"].append(dict(id="two",repo="second/service",rev="b"*40))
+                    next(n for n in model["nodes"] if n["id"]=="put")["source"]="two"
+                    model["views"] = [dict(name="Contract",caption="Both endpoints",steps=[step])]
+                    if mode=="two-projects":
+                        step["refs"].append(["two","server.py",10,20])
+                elif mode == "invalid":
                     step["to"] = "missing-node"
                 else:
                     model["sources"].append(dict(id="local", label="Second project", revision="snapshot-2"))
@@ -102,6 +145,17 @@ class VisualizeCodeBrowser(unittest.TestCase):
         for width in (360,1280):
             with self.subTest(width=width):
                 self.probe(width)
+
+    def test_legacy_model(self):
+        self.probe(800,"legacy")
+
+    def test_component_inventory_and_edge_routes(self):
+        self.probe(360,"coverage")
+
+    def test_cross_repository_evidence(self):
+        for mode in ("one-sided","two-projects"):
+            with self.subTest(mode=mode):
+                self.probe(800,mode)
 
     def test_trace_uncertainty_and_local_sources(self):
         self.probe(800,"trace")
