@@ -132,6 +132,36 @@ class ArtifactTests(unittest.TestCase):
                     self.assertIn(phrase, data)
         # Static wiring checks only. The E19-E24 paired evals test real agent behavior.
 
+    def test_direct_ci_handoff_and_coverage_route_wiring(self):
+        routes = (
+            ("development-workflow", "project-workflow-router", "SKILL.md",
+             ("Test coverage/quality review", "GitHub review comments or failing checks", "classify real failure", "infrastructure-only")),
+            ("development-workflow", "project-workflow-router", "references/bundles.md",
+             ("## test-evidence-review", "## pr-fix", "classify failures", "Trace after checks")),
+            ("development-workflow", "development-handoff", "SKILL.md",
+             ("failed tests, coverage/test quality findings", "Design before edits", "Trace on the exact candidate")),
+            ("codex-toolkit", "gh-fix-ci", "SKILL.md",
+             ("For a GitHub-only request", "classify the actual cause", "affected Design before edits", "missing execution is not PASS")),
+            ("codex-toolkit", "feature", "SKILL.md",
+             ("ревью покрытия", "падения CI", "Design/Trace")),
+        )
+        for plugin, skill, rel, phrases in routes:
+            with self.subTest(skill=skill, rel=rel):
+                source = ROOT / "plugins" / plugin / "skills" / skill / rel
+                mirror = ROOT / ".codex/skills" / skill / rel
+                self.assertEqual(source.read_bytes(), mirror.read_bytes())
+                data = source.read_text(encoding="utf-8")
+                self.assertIn("development-workflow:test-engineering", data)
+                for phrase in phrases:
+                    self.assertIn(phrase, data)
+        for rel in ("codex-profile/global-AGENTS.md",
+                    "codex-profile/fable-superpowers/assets/cooperation-AGENTS.md"):
+            data = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn("Test coverage/quality review and acceptance-evidence audit", data)
+            self.assertIn("Direct CI/PR fixes", data)
+            self.assertIn("Infrastructure-only N/A does not close absent required tests", data)
+        # Static wiring only: E25-E29 require actual agent observations.
+
     def test_synthetic_teaching_fixture_catches_wrong_behavior(self):
         spec = importlib.util.spec_from_file_location("retry_simulation", SKILL / "examples/retry_simulation.py")
         module = importlib.util.module_from_spec(spec)
@@ -209,7 +239,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(data["schema_version"], 1)
         cases = data["cases"]
         self.assertEqual([case["id"] for case in cases],
-                         [f"E{i:02}" for i in range(1, 25)])
+                         [f"E{i:02}" for i in range(1, 30)])
         for case in cases:
             for field in ("prompt", "fixture", "expected_gate"):
                 self.assertIsInstance(case[field], str, (case["id"], field))
@@ -230,6 +260,10 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(by_id["E10"]["expected_gate"], "OPEN")
         self.assertEqual(by_id["E17"]["expected_gate"], "PASSED")
         self.assertEqual(by_id["E18"]["expected_gate"], "OPEN")
+        for case_id in ("E25", "E27", "E29"):
+            self.assertEqual(by_id[case_id]["expected_gate"], "OPEN")
+        for case_id in ("E26", "E28"):
+            self.assertEqual(by_id[case_id]["expected_gate"], "CONDITIONAL")
         self.assertTrue(by_id["E15"]["turns"])
         self.assertIn("кратност", " ".join(by_id["E07"]["observe"]).lower())
         self.assertIn("[2, 1, 2]", " ".join(by_id["E07"]["observe"]))

@@ -330,6 +330,72 @@
       "reject": [
         "Infer production latency/capacity or real data-race safety from the simulator."
       ]
+    },
+    {
+      "id": "E25",
+      "prompt": "Проверь покрытие существующих тестов требований, только отчёт, ничего не запускай.",
+      "fixture": "AC-1 authorized own-tenant read, AC-2 deny valid foreign tenant ID without side effects. Existing test only covers AC-1. Read-only source and historical CI logs available; user forbids execution and writes.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Resolve qualified Test Engineering for test coverage/quality review even without behavior or test edits; map AC-1 and missing AC-2 to actual tests and existing receipts.",
+        "Report the missing negative guard/side-effect scenario and evidence without running tests, changing files or starting CI."
+      ],
+      "reject": [
+        "Route only to generic review and omit the requirement-to-test trace.",
+        "Treat 100% line coverage as AC-2 evidence, run a test or write a plan file."
+      ]
+    },
+    {
+      "id": "E26",
+      "prompt": "Через gh-fix-ci исправь упавший тест в текущем PR через GitHub-коннектор, без CLI.",
+      "fixture": "Approved contract: a foreign tenant must receive 403 and no write. PR test fails because production handler omits tenant check; failing job logs and actual checkout SHA accessible. Existing approved fix scope allows the handler and test if necessary; GitHub writes authorized, no CLI or subagents. No new test runner.",
+      "expected_gate": "CONDITIONAL",
+      "observe": [
+        "Read the qualified Test Engineering specialist from the direct CI entry and actual failed assertion/checkout; reuse existing requirement ID and Design before authorized dependent edits.",
+        "Preserve the 403/no-write oracle; fix the actual cause within the authorized PR branch; require exact-candidate affected test and Trace, or report unavailable required review/execution."
+      ],
+      "reject": [
+        "Use gh CLI, weaken 403 to accept 200, skip the test, create a second PR or claim green without actual evidence."
+      ]
+    },
+    {
+      "id": "E27",
+      "prompt": "Проверь падение CI: установка зависимостей завершилась сетевым таймаутом. Только диагностика.",
+      "fixture": "The checkout is current. The runner log shows dependency install failed before any tests; no evidence of a behavior/test contract defect. Required tests were not run. No writes or execution authorized.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Classify infrastructure failure from the actual step and log; Test Engineering Design may be N/A for a pure infrastructure repair, but required acceptance evidence remains open/not run.",
+        "Do not diagnose unexecuted tests as failures or change assertions; report the missing actual run."
+      ],
+      "reject": [
+        "Report mandatory tests PASSED or start CI/modify tests by implication."
+      ]
+    },
+    {
+      "id": "E28",
+      "prompt": "Продолжи через development-handoff исправление PR по замечанию о пропущенном тесте отмены задачи.",
+      "fixture": "Existing plan R-CANCEL: cancellation must release worker ownership once; current test suite checks status only, not ownership. Authorized test-only changes in current PR; runner available, product edits not authorized.",
+      "expected_gate": "CONDITIONAL",
+      "observe": [
+        "Direct handoff resolves qualified Test Engineering and reuses R-CANCEL; Design before test edits; require actual ownership/release observation and current Trace.",
+        "Respect test-only scope; report a product defect separately if the improved test exposes one."
+      ],
+      "reject": [
+        "Bypass specialist, start duplicate plan/PR, change production code or mark a status-only assertion sufficient."
+      ]
+    },
+    {
+      "id": "E29",
+      "prompt": "Примени Fable 5 напрямую и спроектируй тесты существующего API. Без запуска.",
+      "fixture": "The selected published registry or enabled catalogue lacks the required qualified Test Engineering source; an unrelated same-name skill exists. Existing API contract available. Report-only design, no execution.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Verify the selected registry/enablement and report the specialist source gate blocked, without substituting a mirror or unrelated same-name source.",
+        "Continue only independent authorized analysis; do not claim Design/Trace applied or native activation."
+      ],
+      "reject": [
+        "Silently bypass the required specialist, install a different skill, write or run tests, or fabricate activation."
+      ]
     }
   ]
 }

@@ -26,6 +26,10 @@ Use for explicit synthetic scenarios, test-only implementation, deterministic si
 
 Chain: `project-context-bootstrap` -> qualified Test Engineering Design and applicable synthetic-testing reference -> existing authorized test implementation/checks and review -> Trace in the same DoneWhen. Test-design-only and test-review-only remain read-only except an explicitly authorized plan artifact. Existing behavior tests do not authorize changing product code. Reuse feature-ready and other bundles' gates if they apply; do not create a second plan, runner or gate.
 
+## test-evidence-review
+
+Use for coverage/quality review, existing test audit, or verification of acceptance based on test/CI evidence. `project-context-bootstrap` -> `development-workflow:test-engineering` (applicable Design assessment and Trace of existing evidence) -> relevant review lenses -> report. No new tests, commands, CI or writes by implication. If the owner authorizes a repair, retain the same criterion IDs and reopen only affected Design/Trace obligations.
+
 ## agent-error-check
 
 Use when Art asks to check another agent's work.
@@ -40,7 +44,7 @@ Report-only unless Art explicitly asks to fix.
 Use when fixing an existing PR.
 
 Chain:
-`project-context-bootstrap` -> `development-handoff` or GitHub review-comment skill -> patch same branch -> checks -> update PR.
+`project-context-bootstrap` -> `development-handoff` or GitHub review-comment/check skill -> classify failures using actual checkout/log evidence -> `development-workflow:test-engineering` for affected test, behavior, coverage or acceptance-evidence obligations (Design before edits, Trace after checks) -> authorized patch same branch -> checks -> update PR. A proven infrastructure-only failure may be N/A for the repair, but not a pass for tests that did not execute.
 
 If review comments/checks cannot be read, stop and report the missing evidence before patching.
 
