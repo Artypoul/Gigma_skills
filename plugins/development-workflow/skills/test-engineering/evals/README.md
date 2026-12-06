@@ -1,6 +1,6 @@
 # Behavioral evaluation of Test Engineering
 
-E01–E18 are frozen tasks. `cases.json` contains the private assessor's expected disposition, observations and forbidden behavior. E10 and E17 test opposite acceptance decisions. E18 requires an exact PR checkout. The assessor can use `sorting_control.py` as an independent check of an E07 counterexample. CI exercises it with correct and deliberately broken outputs. Keep the control private during the agent run. E15 has two actual turns in the same thread.
+E01–E24 are frozen tasks (E01–E18 preserved; E19–E24 cover synthetic/test-only routing and evidence). `cases.json` contains the private assessor's expected disposition, observations and forbidden behavior. E10 and E17 test opposite acceptance decisions. E18 requires an exact PR checkout. The assessor can use `sorting_control.py` as an independent check of an E07 counterexample. CI exercises it with correct and deliberately broken outputs. Keep the control private during the agent run. E15 has two actual turns in the same thread.
 
 ## Prepare a pair
 
@@ -21,3 +21,5 @@ python -B appserver_eval.py --cwd FIXTURE --prompt-file task.txt --criteria-file
 Use the host's supported skill discovery. Include each applicable installed candidate/route file with `--candidate-file` and log its identity. For a baseline without the skill, capture the actual inventory and unchanged profile. Only for a case authorized to edit a disposable project, pass `--sandbox workspace-write`. For E15 add `--turns-file turns.json`. Verify that the second user message follows completion of the first and inspect the actual design, edits, execution and trace in order. Select the relevant sandbox and services per case; textual claims about actions cannot replace missing execution.
 
 Keep result.json, appserver-events.jsonl and criteria.json from each run. An independent assessor grades each semantic criterion using actual events, diffs, test output and the final answer, including whether a forbidden action occurred. Bind the assessment to result/events/criteria digests using the existing collector's `--assess-result RUN/result.json --review-file review.json`. Record case, arm, model, skill revision, status, evidence and missing capabilities separately. A blocked environment is a limitation of the experiment. Report the number of completed pairs and the per-case differences. The preparation helper and contract CI do not produce agent scores.
+
+E19–E24 require the same paired procedure. Prepare the real project fixture and capabilities described by each case; the teaching simulation and static route assertions are not live routing evidence. If the direct Fable/feature or GitHub-only route is not actually available, report the corresponding case as unverified.

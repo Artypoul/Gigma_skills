@@ -16,6 +16,10 @@ If a PR job ran on a synthetic merge commit, preserve its integration result. Co
 
 The checker rejects a selected, identifiable GitHub Actions receipt missing this attribution or disagreeing with its declared revision. A dated v1 baseline without these fields can still be compared for contract drift; it cannot supply a current pass. The checker cannot identify a disguised source or verify remote logs.
 
+## Synthetic evidence (same receipt and scenario ID)
+
+In the existing observation and linked artifact record the actual test/fixture digest, seed and fully materialized schedule (or an immutable replay artifact), clock/runner/dependency versions, injected boundary and observed trigger, assertions and forbidden effects, cleanup, and real versus modeled components. A scheduled fault that never fired is NOT_RUN for that fault case. A replay failure is a finding; do not silently retry until green. Use existing runtime evidence kinds such as GREEN, CONTRACT, PROPERTY or NFR according to the agreed obligation. No new schema or independent evidence store is required. A deterministic model result alone is not a real integration result. A workload against a mock is not production capacity evidence.
+
 ## Status contract
 
 - PLANNED: planned, not executed.

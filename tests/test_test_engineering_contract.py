@@ -102,6 +102,74 @@ class ArtifactTests(unittest.TestCase):
                 self.assertEqual(source if isinstance(source, str) else source["path"],
                                  "./plugins/" + name)
 
+    def test_synthetic_route_contract_and_distribution(self):
+        required = (
+            "references/synthetic-testing.md", "references/deterministic-simulation.md",
+            "references/fault-injection.md", "references/stateful-api-testing.md",
+            "references/llm-runtime-testing.md", "templates/synthetic-scenario.yaml",
+            "templates/simulation-matrix.md", "examples/retry_simulation.py",
+        )
+        for rel in required:
+            self.assertTrue((SKILL / rel).is_file(), rel)
+            self.assertEqual((SKILL / rel).read_bytes(), (MIRROR / rel).read_bytes(), rel)
+        routes = (
+            (PLUGIN / "skills/project-workflow-router/SKILL.md",
+             ("Explicit test-only requests", "Design before changing tests", "Test-only scope does not authorize")),
+            (PLUGIN / "skills/project-workflow-router/references/bundles.md",
+             ("## synthetic-test-design", "test-only", "Trace")),
+            (ROOT / "plugins/codex-toolkit/skills/feature/SKILL.md",
+             ("synthetic testing", "это не N/A", "не разрешение менять production code")),
+            (ROOT / "AGENTS.md", ("Запросы test-only", "Design", "Trace")),
+            (ROOT / "codex-profile/global-AGENTS.md", ("Explicit test-only requests", "Design", "Trace")),
+            (ROOT / "codex-profile/fable-superpowers/assets/cooperation-AGENTS.md",
+             ("Explicit test-only requests", "direct Fable/Superpowers entry", "Trace")),
+        )
+        for path, phrases in routes:
+            with self.subTest(path=path):
+                data = path.read_text(encoding="utf-8")
+                self.assertIn("development-workflow:test-engineering", data)
+                for phrase in phrases:
+                    self.assertIn(phrase, data)
+        # Static wiring checks only. The E19-E24 paired evals test real agent behavior.
+
+    def test_synthetic_teaching_fixture_catches_wrong_behavior(self):
+        spec = importlib.util.spec_from_file_location("retry_simulation", SKILL / "examples/retry_simulation.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        actors = ("tenant-a", "tenant-b")
+        expected = {"tenant-a": ("tenant-a:order:1",), "tenant-b": ("tenant-b:order:1",)}
+
+        def assert_contract(result):
+            self.assertEqual(result["writes"], expected)
+            self.assertCountEqual(result["triggered"], [(actor, "after_commit") for actor in actors])
+            self.assertEqual(len(result["responses"]), 6)
+            for actor in actors:
+                self.assertEqual(
+                    [(action, value) for owner, action, value in result["responses"] if owner == actor],
+                    [("submit_lost", None), ("retry", expected[actor][0]), ("read", expected[actor])],
+                )
+
+        schedules = set()
+        for seed in range(32):
+            events = module.schedule(seed)
+            schedules.add(events)
+            self.assertEqual(events, module.schedule(seed))
+            for actor in actors:
+                self.assertEqual([action for owner, action in events if owner == actor],
+                                 ["submit_lost", "retry", "read"])
+            result = module.run(events)
+            self.assertEqual(result, module.run(events))
+            assert_contract(result)
+        self.assertGreater(len(schedules), 1)
+        # Negative controls are deliberately broken isolated fixture variants, not product mutations.
+        explicit = (("tenant-a", "submit_lost"), ("tenant-b", "submit_lost"),
+                    ("tenant-a", "retry"), ("tenant-b", "retry"),
+                    ("tenant-a", "read"), ("tenant-b", "read"))
+        assert_contract(module.run(explicit))
+        for defect in ("global_key", "duplicate_retry", "foreign_read"):
+            with self.subTest(defect=defect), self.assertRaises(AssertionError):
+                assert_contract(module.run(explicit, defect=defect))
+
     def test_reference_links_resolve(self):
         for doc in SKILL.rglob("*.md"):
             for link in re.findall(r"\]\(([^)]+)\)", doc.read_text(encoding="utf-8")):
@@ -141,7 +209,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(data["schema_version"], 1)
         cases = data["cases"]
         self.assertEqual([case["id"] for case in cases],
-                         [f"E{i:02}" for i in range(1, 19)])
+                         [f"E{i:02}" for i in range(1, 25)])
         for case in cases:
             for field in ("prompt", "fixture", "expected_gate"):
                 self.assertIsInstance(case[field], str, (case["id"], field))

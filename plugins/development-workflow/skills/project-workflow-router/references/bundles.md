@@ -20,6 +20,12 @@ This Design/Trace contribution also applies to meaningful implementation using t
 
 Ready only after both plan review and post-code review gates are clear, locally substituted under the project's fallback rule, or explicitly waived by Art.
 
+## synthetic-test-design
+
+Use for explicit synthetic scenarios, test-only implementation, deterministic simulation, stateful API, fault injection and LLM/runtime fixtures, including existing behavior. Explicit test-only requests (including synthetic scenarios, deterministic simulation, fault injection, stateful API and LLM/runtime testing) use `development-workflow:test-engineering` even if product code is unchanged.
+
+Chain: `project-context-bootstrap` -> qualified Test Engineering Design and applicable synthetic-testing reference -> existing authorized test implementation/checks and review -> Trace in the same DoneWhen. Test-design-only and test-review-only remain read-only except an explicitly authorized plan artifact. Existing behavior tests do not authorize changing product code. Reuse feature-ready and other bundles' gates if they apply; do not create a second plan, runner or gate.
+
 ## agent-error-check
 
 Use when Art asks to check another agent's work.

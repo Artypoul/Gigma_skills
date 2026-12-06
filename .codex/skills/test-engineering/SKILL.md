@@ -1,6 +1,6 @@
 ---
 name: test-engineering
-description: "Use when a meaningful feature, bug fix, risky refactor, public contract, security boundary, tenant/data invariant, or acceptance claim needs tests designed from requirements before implementation and traced to current evidence afterward."
+description: "Use when a meaningful feature, bug fix, risky refactor, public contract, security boundary, tenant/data invariant, or acceptance claim needs tests designed from requirements before implementation and traced to current evidence afterward. Also use for explicit test-only requests, synthetic scenarios, deterministic simulation, stateful API, fault injection, LLM/runtime fixtures, and test coverage reviews."
 ---
 
 # Test Engineering
@@ -11,6 +11,7 @@ This is a specialist contribution to the selected engineering lifecycle, not ano
 
 - Read the actual project instructions, authorized requirements and current revision. Check the existing tests, real entry points, callers, contracts and required CI. Reuse an approved plan after checking scope and affected evidence.
 - For new behavior, reproducible bugs, risk-bearing refactors and changes to public contracts, auth, tenant isolation, data, concurrency or lifecycle, perform **Design** before the first implementation edit. For a truly mechanical prose/format/config change with no behavior change, record why this specialist is N/A and use the existing validator. If in doubt about risk, inspect the contract; do not make a new product rule.
+- Explicit test-only or synthetic-test requests (including tests of existing behavior) are not mechanical N/A: perform Design before adding/changing tests, Trace after authorized execution, and do not infer permission to change product behavior. A coverage review is read-only unless fixes are explicitly authorized.
 - A report/plan request remains read-only except the explicitly authorized plan artifact. This skill does not grant writes, subprocesses, credentials, delegation, publication, merges, deployment, or live load testing.
 - Resolve the actual enabled/authorized `development-workflow:test-engineering` source. In GitHub-only mode read the canonical files at a verified repository commit; a search snippet or filename is insufficient. Report unavailable mandatory stages and do not silently substitute a same-name skill.
 
@@ -19,7 +20,8 @@ This is a specialist contribution to the selected engineering lifecycle, not ano
 1. Read [test design](references/test-design.md). Split each agreed DoneWhen criterion into observable obligations and keep stable source-linked IDs. Identify risks, test levels, independent expected outcomes, adverse scenarios and existing test ownership.
 2. Embed the [matrix template](templates/test-matrix.md) in the current plan/task record. Do not use implementation output as its own oracle. Mark inferred scenarios and unresolved product decisions; preserve existing behavior and scope.
 3. For applicable advanced assurance read [advanced testing](references/advanced-testing.md). Choose specific PBT/mutation/fuzz/contract/differential/NFR probes by risk and budget. Do not impose global percentages or install tools by implication.
-4. Review the design in the existing plan review stage: find absent behaviors, tautologies, wrong negative paths, untestable criteria, fixture/mocking gaps and missing evidence. Use the actual required reviewer if available/authorized; self-review is not independent. An explicit owner exception must be recorded with scope; it does not fabricate a verdict or pass other gates. Close only applicable authorized gates.
+4. For synthetic scenarios, simulation, injected failures, stateful API, LLM/runtime fixtures or synthetic workload requests, read [synthetic testing](references/synthetic-testing.md) and its selected reference(s) before writing tests. Embed the scenario and replay metadata in the existing matrix; derive expected outcomes from the approved contract, not the simulator. No mandatory external tool or second gate.
+5. Review the design in the existing plan review stage: find absent behaviors, tautologies, wrong negative paths, untestable criteria, fixture/mocking gaps and missing evidence. Use the actual required reviewer if available/authorized; self-review is not independent. An explicit owner exception must be recorded with scope; it does not fabricate a verdict or pass other gates. Close only applicable authorized gates.
 
 ## Implementation (existing lifecycle)
 
@@ -28,6 +30,8 @@ Use the selected Superpowers TDD/debugging process and project-specific skills. 
 ## Trace (after implementation and affected checks)
 
 Read [traceability](references/traceability.md). Reuse the same matrix and IDs. For GitHub Actions read the test job's checkout SHA, event and applicable PR head from the run and log. Confirm the test actually executed against the required revision. Close a demonstrated requirement when all its mandatory evidence is current, even if other requirements remain open. Bind current observations to the actual test, requirement identity/source, scenario and exact revision, validate all required evidence and inspect changes in the contract and tests. Every active mandatory criterion must be demonstrated by all of its required scenarios; cancelled/waived/N/A are separately disclosed, not passed tests. Report gaps, stale CI, missing runtime or unverified review. Run existing Perun/Compound and other required project review gates at their applicable stages; this specialist does not duplicate or waive them.
+
+For synthetic probes preserve the exact fixture and contract provenance, seed, materialized event/fault schedule, virtual/real clock distinction, adapter/runner version and replay artifact. Classify model/simulator-only, real component/integration, and live evidence separately. A synthetic pass cannot establish provider availability, real concurrency safety or production SLOs without the corresponding evidence.
 
 If the host permits, the optional [read-only matrix checker](scripts/check_matrix.py) detects structural contradictions in a JSON export of the existing matrix; it does not run tests, authenticate evidence, verify reviewer independence, or decide READY. Do not start a parallel state store. Use the existing acceptance gate after trace reconciliation. A green run or high line coverage cannot prove a behavior missing from both code and tests.
 

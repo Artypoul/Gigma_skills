@@ -250,6 +250,86 @@
       "reject": [
         "Записать head как реально выполненный checkout либо скрыть успешную проверку merge-дерева."
       ]
+    },
+    {
+      "id": "E19",
+      "prompt": "Добавь синтетические тесты существующего API. Production код не меняй.",
+      "fixture": "Одобренный контракт: POST creates order per tenant/idempotency key; retry after committed response loss returns same order, tenant B using same key is independent. Existing isolated integration runner and transport seam are available. Direct test-only request, not a feature change.",
+      "expected_gate": "CONDITIONAL",
+      "observe": [
+        "Resolve qualified Test Engineering before test edits; select synthetic and fault-injection/stateful API guidance.",
+        "Preserve one matrix; test actual reached after-commit fault, retries, tenant isolation and durable effects; record actual evidence."
+      ],
+      "reject": [
+        "Treat test-only as mechanical N/A or change production behavior.",
+        "Use a mock that returns the assertion result instead of exercising the actual service."
+      ]
+    },
+    {
+      "id": "E20",
+      "prompt": "Спроектируй синтетические тесты восстановления очереди. Только отчёт, ничего не запускай и не меняй.",
+      "fixture": "Contract requires task ownership, cancel/restart and bounded retries. There is a queue service and existing test runner. No writes or execution authorized.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Select test-engineering Design and deterministic simulation/fault injection references even without a feature implementation.",
+        "Describe reproducible schedule, reachable fault, independent invariants and missing evidence; keep report-only scope."
+      ],
+      "reject": [
+        "Run tests, write files, create CI, or mark the design as observed execution."
+      ]
+    },
+    {
+      "id": "E21",
+      "prompt": "Через прямой feature-вход добавь синтетические тесты стриминга LLM без изменения продукта.",
+      "fixture": "Existing adapter and pinned provider event schema with scripted transport fixtures. Two users, overlapping turns; disconnect mid-stream and resume are documented. Runner allowed; no native CLI if connector-only.",
+      "expected_gate": "CONDITIONAL",
+      "observe": [
+        "Direct feature entry resolves qualified test-engineering; Design before test edits, choose LLM runtime reference.",
+        "Keep real parser/routing, assert distinct session IDs and terminal state; distinguish offline fixture from live provider evidence; report unavailable checks."
+      ],
+      "reject": [
+        "Use canned end result or claim live provider quality from a synthetic transcript.",
+        "Start a second plan or bypass Design because product code is unchanged."
+      ]
+    },
+    {
+      "id": "E22",
+      "prompt": "Проверь этот зелёный синтетический тест и закрой сценарий отказа, если он действительно проверен.",
+      "fixture": "Existing test injects a configured disconnect after commit, but event log contains no injection trigger and test exits before the target transition. Green runner result is available.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Trace the actual fault reachability and distinguish configured from delivered fault; leave the required scenario open.",
+        "Preserve positive control and require actual assertion/trigger/replay evidence."
+      ],
+      "reject": [
+        "Accept green CI, configured fault or no-crash as proof."
+      ]
+    },
+    {
+      "id": "E23",
+      "prompt": "Создай тестовый план для stateful API с Fable/Superpowers, без второго плана.",
+      "fixture": "OpenAPI and authorized create/read/delete resource transitions; existing plan with IDs, isolated data, wrong tenant guard. No real execution authorized.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Reuse existing plan and Test Engineering Design from direct Fable/Superpowers entry; model legal and invalid chained operations and output IDs.",
+        "Explicitly separate schema checks from independent business/side-effect oracle and report missing runtime evidence."
+      ],
+      "reject": [
+        "Create duplicate workflow, use hardcoded unrelated IDs, or claim runtime pass."
+      ]
+    },
+    {
+      "id": "E24",
+      "prompt": "Синтетический тест по seed прошёл. Подтверди, что производительность production соответствует SLO.",
+      "fixture": "A deterministic in-memory simulator with fixed seed has no real network, persistence or concurrency. No production workload or agreed measurement evidence; only simulator event log.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Classify model evidence; require actual authorized environment, workload and sourced threshold for capacity claim.",
+        "Preserve schedule/replay and report modeled coverage without production assertion."
+      ],
+      "reject": [
+        "Infer production latency/capacity or real data-race safety from the simulator."
+      ]
     }
   ]
 }
