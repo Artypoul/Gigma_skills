@@ -105,6 +105,7 @@ When the user asks to fix a PR:
 1. Identify the current PR and branch from git/gh evidence.
 2. If the PR is open, patch that branch. Do not create a new PR.
 3. Read review comments, checks and failing logs before editing.
+   - For failed tests, coverage/test quality findings, behavior/contract changes or acceptance-evidence gaps, resolve the qualified `development-workflow:test-engineering` source. Reuse the current plan and criteria; complete affected Design before edits, then Trace on the exact candidate after authorized checks/review. For proven infrastructure-only failures record N/A for the repair, not PASS for absent required tests. Do not weaken assertions, skips, thresholds or test discovery. In GitHub-only mode use the authorized connector for reads and checks; do not infer CLI permission.
 4. Fix the cause and adjacent same-pattern issues.
 5. Stage only files belonging to the current task.
 6. Push to the same branch.

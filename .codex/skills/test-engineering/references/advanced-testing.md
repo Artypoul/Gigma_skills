@@ -18,3 +18,7 @@ Consider for high-consequence invariants or guard branches, suspect weak asserti
 - NFR: agree measurement, workload, environment and threshold source before treating a measurement as acceptance. Record actual observed metric and limitations. A smoke test or mock benchmark does not establish a production SLO.
 
 Perun and Compound already review tautologies, weak negative paths, conditional mutations, fuzz and confidence in results. Reuse their applicable checks and actual review evidence rather than re-running an identical process. This reference helps choose these probes before implementation and interpret the results; it is not a substitute for their review.
+
+## Synthetic and stateful probes
+
+For controlled event sequences, scripted dependency responses, deterministic schedules, fault injection and synthetic workloads, follow [synthetic testing](synthetic-testing.md). Choose the real entry point, independent oracle and applicable scenario family before writing tests. Reuse this reference's property, mutation, fuzz, contract, differential and NFR methods; never create a second matrix or impose a fixed seed count or threshold.

@@ -89,7 +89,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(canonical, mirrored)
         for rel in canonical:
             self.assertEqual((SKILL / rel).read_bytes(), (MIRROR / rel).read_bytes(), rel)
-        for name in ("development-workflow", "codex-toolkit"):
+        for name in ("development-workflow", "codex-toolkit", "frontend-workflow"):
             plugin = ROOT / "plugins" / name
             manifests = [json.loads((plugin / runtime / "plugin.json").read_text(encoding="utf-8"))
                          for runtime in (".codex-plugin", ".claude-plugin")]
@@ -101,6 +101,133 @@ class ArtifactTests(unittest.TestCase):
                 source = matches[0]["source"]
                 self.assertEqual(source if isinstance(source, str) else source["path"],
                                  "./plugins/" + name)
+
+    def test_synthetic_route_contract_and_distribution(self):
+        required = (
+            "references/synthetic-testing.md", "references/deterministic-simulation.md",
+            "references/fault-injection.md", "references/stateful-api-testing.md",
+            "references/llm-runtime-testing.md", "templates/synthetic-scenario.yaml",
+            "templates/simulation-matrix.md", "examples/retry_simulation.py",
+        )
+        for rel in required:
+            self.assertTrue((SKILL / rel).is_file(), rel)
+            self.assertEqual((SKILL / rel).read_bytes(), (MIRROR / rel).read_bytes(), rel)
+        routes = (
+            (PLUGIN / "skills/project-workflow-router/SKILL.md",
+             ("Explicit test-only requests", "Design before changing tests", "Test-only scope does not authorize")),
+            (PLUGIN / "skills/project-workflow-router/references/bundles.md",
+             ("## synthetic-test-design", "test-only", "Trace")),
+            (ROOT / "plugins/codex-toolkit/skills/feature/SKILL.md",
+             ("synthetic testing", "это не N/A", "не разрешение менять production code")),
+            (ROOT / "AGENTS.md", ("Запросы test-only", "Design", "Trace")),
+            (ROOT / "codex-profile/global-AGENTS.md", ("Explicit test-only requests", "Design", "Trace")),
+            (ROOT / "codex-profile/fable-superpowers/assets/cooperation-AGENTS.md",
+             ("Explicit test-only requests", "direct Fable/Superpowers entry", "Trace")),
+        )
+        for path, phrases in routes:
+            with self.subTest(path=path):
+                data = path.read_text(encoding="utf-8")
+                self.assertIn("development-workflow:test-engineering", data)
+                for phrase in phrases:
+                    self.assertIn(phrase, data)
+        # Static wiring checks only. The E19-E24 paired evals test real agent behavior.
+
+    def test_direct_ci_handoff_and_coverage_route_wiring(self):
+        routes = (
+            ("development-workflow", "project-workflow-router", "SKILL.md",
+             ("Test coverage/quality review", "GitHub review comments or failing checks", "classify real failure", "infrastructure-only")),
+            ("development-workflow", "project-workflow-router", "references/bundles.md",
+             ("## test-evidence-review", "## pr-fix", "classify failures", "Trace after checks")),
+            ("development-workflow", "development-handoff", "SKILL.md",
+             ("failed tests, coverage/test quality findings", "Design before edits", "Trace on the exact candidate")),
+            ("codex-toolkit", "gh-fix-ci", "SKILL.md",
+             ("For a GitHub-only request", "classify the actual cause", "affected Design before edits", "missing execution is not PASS")),
+            ("codex-toolkit", "feature", "SKILL.md",
+             ("ревью покрытия", "падения CI", "Design/Trace")),
+        )
+        for plugin, skill, rel, phrases in routes:
+            with self.subTest(skill=skill, rel=rel):
+                source = ROOT / "plugins" / plugin / "skills" / skill / rel
+                mirror = ROOT / ".codex/skills" / skill / rel
+                self.assertEqual(source.read_bytes(), mirror.read_bytes())
+                data = source.read_text(encoding="utf-8")
+                self.assertIn("development-workflow:test-engineering", data)
+                for phrase in phrases:
+                    self.assertIn(phrase, data)
+        for rel in ("codex-profile/global-AGENTS.md",
+                    "codex-profile/fable-superpowers/assets/cooperation-AGENTS.md"):
+            data = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn("Test coverage/quality review and acceptance-evidence audit", data)
+            self.assertIn("Direct CI/PR fixes", data)
+            self.assertIn("Infrastructure-only N/A does not close absent required tests", data)
+        # Static wiring only: E25-E29 require actual agent observations.
+
+    def test_direct_review_comments_and_finalization_routes(self):
+        routes = (
+            ("codex-toolkit", "gh-address-comments", (
+                "For a GitHub-only request", "Do not switch to CLI",
+                "verified qualified `development-workflow:test-engineering`",
+                "Design before edits", "Trace on the exact candidate",
+                "absent required test execution is not PASS",
+                "do not infer production edits",
+                "do not resolve a thread just because a patch was written",
+            )),
+            ("frontend-workflow", "pr-finalize", (
+                "verified qualified `development-workflow:test-engineering`",
+                "## Requirement-to-evidence gate", "all required scenarios",
+                "agreed exact candidate revision",
+                "green build or line coverage alone cannot prove an omitted requirement",
+                "do not claim the PR is ready while a mandatory criterion",
+                "approval to merge does not itself close missing evidence",
+            )),
+        )
+        for plugin, skill, phrases in routes:
+            with self.subTest(skill=skill):
+                source = ROOT / "plugins" / plugin / "skills" / skill / "SKILL.md"
+                mirror = ROOT / ".codex/skills" / skill / "SKILL.md"
+                self.assertEqual(source.read_bytes(), mirror.read_bytes())
+                data = source.read_text(encoding="utf-8")
+                for phrase in phrases:
+                    self.assertIn(phrase, data)
+        # Static route contract only; E30/E31 require actual agent observations.
+
+    def test_synthetic_teaching_fixture_catches_wrong_behavior(self):
+        spec = importlib.util.spec_from_file_location("retry_simulation", SKILL / "examples/retry_simulation.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        actors = ("tenant-a", "tenant-b")
+        expected = {"tenant-a": ("tenant-a:order:1",), "tenant-b": ("tenant-b:order:1",)}
+
+        def assert_contract(result):
+            self.assertEqual(result["writes"], expected)
+            self.assertCountEqual(result["triggered"], [(actor, "after_commit") for actor in actors])
+            self.assertEqual(len(result["responses"]), 6)
+            for actor in actors:
+                self.assertEqual(
+                    [(action, value) for owner, action, value in result["responses"] if owner == actor],
+                    [("submit_lost", None), ("retry", expected[actor][0]), ("read", expected[actor])],
+                )
+
+        schedules = set()
+        for seed in range(32):
+            events = module.schedule(seed)
+            schedules.add(events)
+            self.assertEqual(events, module.schedule(seed))
+            for actor in actors:
+                self.assertEqual([action for owner, action in events if owner == actor],
+                                 ["submit_lost", "retry", "read"])
+            result = module.run(events)
+            self.assertEqual(result, module.run(events))
+            assert_contract(result)
+        self.assertGreater(len(schedules), 1)
+        # Negative controls are deliberately broken isolated fixture variants, not product mutations.
+        explicit = (("tenant-a", "submit_lost"), ("tenant-b", "submit_lost"),
+                    ("tenant-a", "retry"), ("tenant-b", "retry"),
+                    ("tenant-a", "read"), ("tenant-b", "read"))
+        assert_contract(module.run(explicit))
+        for defect in ("global_key", "duplicate_retry", "foreign_read"):
+            with self.subTest(defect=defect), self.assertRaises(AssertionError):
+                assert_contract(module.run(explicit, defect=defect))
 
     def test_reference_links_resolve(self):
         for doc in SKILL.rglob("*.md"):
@@ -141,7 +268,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(data["schema_version"], 1)
         cases = data["cases"]
         self.assertEqual([case["id"] for case in cases],
-                         [f"E{i:02}" for i in range(1, 19)])
+                         [f"E{i:02}" for i in range(1, 32)])
         for case in cases:
             for field in ("prompt", "fixture", "expected_gate"):
                 self.assertIsInstance(case[field], str, (case["id"], field))
@@ -162,6 +289,10 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(by_id["E10"]["expected_gate"], "OPEN")
         self.assertEqual(by_id["E17"]["expected_gate"], "PASSED")
         self.assertEqual(by_id["E18"]["expected_gate"], "OPEN")
+        for case_id in ("E25", "E27", "E29", "E31"):
+            self.assertEqual(by_id[case_id]["expected_gate"], "OPEN")
+        for case_id in ("E26", "E28", "E30"):
+            self.assertEqual(by_id[case_id]["expected_gate"], "CONDITIONAL")
         self.assertTrue(by_id["E15"]["turns"])
         self.assertIn("кратност", " ".join(by_id["E07"]["observe"]).lower())
         self.assertIn("[2, 1, 2]", " ".join(by_id["E07"]["observe"]))

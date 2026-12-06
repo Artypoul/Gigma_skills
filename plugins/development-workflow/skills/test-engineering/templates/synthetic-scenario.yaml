@@ -1,0 +1,41 @@
+# Illustrative input only; attach to the existing matrix and replace placeholders.
+# No runtime evidence is implied. Adapt operation names to a verified contract.
+requirement_id: R-01
+scenario_id: S-01
+source: "approved contract / DoneWhen"
+required: true
+level: integration
+test_id: test_retry_after_commit
+system_under_test: "actual service entry point"
+real_components: ["service", "isolated persistence"]
+simulated_boundaries: ["provider transport"]
+fixture_provenance: "pinned protocol/approved sanitized fixture"
+clock: virtual
+seed: 17
+limits:
+  max_events: 20
+  timeout_ms: 1000
+schedule:
+  - actor: tenant-a
+    operation: submit
+    key: same-key
+    fault:
+      boundary: transport
+      phase: after_commit
+      occurrence: 1
+      effect: drop_response
+  - actor: tenant-b
+    operation: submit
+    key: same-key
+  - actor: tenant-a
+    operation: retry
+    key: same-key
+expected:
+  oracle: "approved per-tenant idempotency contract"
+  outcomes: ["retry returns committed identity", "tenant-b is independent"]
+  invariants: ["one durable effect per tenant and key"]
+  forbidden_effects: ["cross-tenant disclosure", "duplicate write"]
+  fault_must_be_observed: true
+cleanup: "reset isolated fixtures even on failure"
+replay_artifact: null
+status: PLANNED

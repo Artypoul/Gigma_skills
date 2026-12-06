@@ -1,4 +1,4 @@
 interface:
   display_name: "Test Engineering"
   short_description: "Design tests from requirements and trace proof"
-  default_prompt: "Use $test-engineering within the existing plan to design risk-based scenarios before meaningful code changes and reconcile actual evidence before acceptance."
+  default_prompt: "Use $test-engineering within the existing plan to design risk-based and synthetic scenarios before meaningful code or test-only changes, assess test coverage and failing CI assertions, then reconcile actual evidence before acceptance."
