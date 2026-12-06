@@ -1,6 +1,6 @@
 {
   "name": "frontend-workflow",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Generic frontend engineering skills for planning work before code, reviewing RTK Query changes, auditing affordance regressions, and safely finalizing pull requests across React and TypeScript web applications.",
   "author": {
     "name": "Artypoul"

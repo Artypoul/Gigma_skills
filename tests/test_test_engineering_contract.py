@@ -89,7 +89,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(canonical, mirrored)
         for rel in canonical:
             self.assertEqual((SKILL / rel).read_bytes(), (MIRROR / rel).read_bytes(), rel)
-        for name in ("development-workflow", "codex-toolkit"):
+        for name in ("development-workflow", "codex-toolkit", "frontend-workflow"):
             plugin = ROOT / "plugins" / name
             manifests = [json.loads((plugin / runtime / "plugin.json").read_text(encoding="utf-8"))
                          for runtime in (".codex-plugin", ".claude-plugin")]
@@ -161,6 +161,35 @@ class ArtifactTests(unittest.TestCase):
             self.assertIn("Direct CI/PR fixes", data)
             self.assertIn("Infrastructure-only N/A does not close absent required tests", data)
         # Static wiring only: E25-E29 require actual agent observations.
+
+    def test_direct_review_comments_and_finalization_routes(self):
+        routes = (
+            ("codex-toolkit", "gh-address-comments", (
+                "For a GitHub-only request", "Do not switch to CLI",
+                "verified qualified `development-workflow:test-engineering`",
+                "Design before edits", "Trace on the exact candidate",
+                "absent required test execution is not PASS",
+                "do not infer production edits",
+                "do not resolve a thread just because a patch was written",
+            )),
+            ("frontend-workflow", "pr-finalize", (
+                "verified qualified `development-workflow:test-engineering`",
+                "## Requirement-to-evidence gate", "all required scenarios",
+                "agreed exact candidate revision",
+                "green build or line coverage alone cannot prove an omitted requirement",
+                "do not claim the PR is ready while a mandatory criterion",
+                "approval to merge does not itself close missing evidence",
+            )),
+        )
+        for plugin, skill, phrases in routes:
+            with self.subTest(skill=skill):
+                source = ROOT / "plugins" / plugin / "skills" / skill / "SKILL.md"
+                mirror = ROOT / ".codex/skills" / skill / "SKILL.md"
+                self.assertEqual(source.read_bytes(), mirror.read_bytes())
+                data = source.read_text(encoding="utf-8")
+                for phrase in phrases:
+                    self.assertIn(phrase, data)
+        # Static route contract only; E30/E31 require actual agent observations.
 
     def test_synthetic_teaching_fixture_catches_wrong_behavior(self):
         spec = importlib.util.spec_from_file_location("retry_simulation", SKILL / "examples/retry_simulation.py")
@@ -239,7 +268,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(data["schema_version"], 1)
         cases = data["cases"]
         self.assertEqual([case["id"] for case in cases],
-                         [f"E{i:02}" for i in range(1, 30)])
+                         [f"E{i:02}" for i in range(1, 32)])
         for case in cases:
             for field in ("prompt", "fixture", "expected_gate"):
                 self.assertIsInstance(case[field], str, (case["id"], field))
@@ -260,9 +289,9 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(by_id["E10"]["expected_gate"], "OPEN")
         self.assertEqual(by_id["E17"]["expected_gate"], "PASSED")
         self.assertEqual(by_id["E18"]["expected_gate"], "OPEN")
-        for case_id in ("E25", "E27", "E29"):
+        for case_id in ("E25", "E27", "E29", "E31"):
             self.assertEqual(by_id[case_id]["expected_gate"], "OPEN")
-        for case_id in ("E26", "E28"):
+        for case_id in ("E26", "E28", "E30"):
             self.assertEqual(by_id[case_id]["expected_gate"], "CONDITIONAL")
         self.assertTrue(by_id["E15"]["turns"])
         self.assertIn("кратност", " ".join(by_id["E07"]["observe"]).lower())

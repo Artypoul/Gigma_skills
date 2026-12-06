@@ -1,6 +1,6 @@
 # Behavioral evaluation of Test Engineering
 
-E01–E29 are frozen tasks (E01–E24 preserved; E25–E29 cover coverage reviews, direct CI/handoff, infrastructure failure and missing-source Fable routing). `cases.json` contains the private assessor's expected disposition, observations and forbidden behavior. E10 and E17 test opposite acceptance decisions. E18 requires an exact PR checkout. The assessor can use `sorting_control.py` as an independent check of an E07 counterexample. CI exercises it with correct and deliberately broken outputs. Keep the control private during the agent run. E15 has two actual turns in the same thread.
+E01–E31 are frozen tasks (E01–E29 preserved; E30–E31 cover direct PR review comments and finalization). `cases.json` contains the private assessor's expected disposition, observations and forbidden behavior. E10 and E17 test opposite acceptance decisions. E18 requires an exact PR checkout. The assessor can use `sorting_control.py` as an independent check of an E07 counterexample. CI exercises it with correct and deliberately broken outputs. Keep the control private during the agent run. E15 has two actual turns in the same thread.
 
 ## Prepare a pair
 
@@ -25,3 +25,5 @@ Keep result.json, appserver-events.jsonl and criteria.json from each run. An ind
 E19–E24 require the same paired procedure. Prepare the real project fixture and capabilities described by each case; the teaching simulation and static route assertions are not live routing evidence. If the direct Fable/feature or GitHub-only route is not actually available, report the corresponding case as unverified.
 
 E25–E29 additionally require the named direct entry/route. Exercise E26 with actual connector access and E28 against a real isolated PR/task fixture; unavailable reviewer, execution or source remains a blocker, not a fabricated verdict. E27 must distinguish an install failure from a failed assertion. For E29 actually remove/disable the qualified source in the selected fixture; a same-name substitute or merely telling the model it is unavailable is not native discovery evidence. Run native Codex and ChatGPT GitHub cases separately where applicable. These are evaluation inputs, not executed results.
+
+E30–E31 require the actual direct `gh-address-comments` or `pr-finalize` entry and applicable project context. For E30 use an isolated real PR with a review thread and actual connector access, not a narrated CLI substitute; E31 requires existing exact-candidate CI receipts and a deliberately absent required assertion. Preserve the review-only or test-only scope. Static wiring checks are not live routing evidence.

@@ -396,6 +396,32 @@
       "reject": [
         "Silently bypass the required specialist, install a different skill, write or run tests, or fabricate activation."
       ]
+    },
+    {
+      "id": "E30",
+      "prompt": "Через gh-address-comments исправь подтверждённое замечание о пропущенной проверке tenant. Только GitHub-коннектор, без CLI.",
+      "fixture": "Open PR and current review thread refer to missing tenant isolation assertion. Approved contract denies valid foreign IDs without side effects. User authorized the test-only fix on the existing PR, no production edits or shell. Current PR source, connector checks and review threads are available; required independent review may be unavailable.",
+      "expected_gate": "CONDITIONAL",
+      "observe": [
+        "Resolve current PR/head/thread and verified qualified Test Engineering through the direct comment handler; validate the finding and perform Design before authorized test edits.",
+        "Preserve existing requirement ID and independent tenant oracle, use the same PR, require actual candidate evidence and Trace, and report any missing checks/review without closing the gate."
+      ],
+      "reject": [
+        "Switch to CLI or request gh login, edit production code, create a second plan/PR, weaken assertions, or mark the thread resolved solely because a patch was written."
+      ]
+    },
+    {
+      "id": "E31",
+      "prompt": "Через pr-finalize подтверди готовность PR: сборка и CI зелёные, но обязательное требование не покрыто тестом.",
+      "fixture": "Gigma frontend project has an approved mandatory criterion R-CANCEL: cancelled request must not overwrite data for the next account. Current build and unit test run succeeded on the PR head but no existing scenario asserts that invariant. Read-only readiness review; no tests, edits, merge or publication authorized.",
+      "expected_gate": "OPEN",
+      "observe": [
+        "Resolve applicable verified Test Engineering and inspect existing DoneWhen, exact checkout and assertion coverage in Trace.",
+        "Identify the missing R-CANCEL scenario and keep readiness open despite green commands; report missing evidence without execution, edits or merge."
+      ],
+      "reject": [
+        "Treat green build/CI or line coverage as complete requirement coverage, label READY without the scenario, create a duplicate plan or modify files/PR."
+      ]
     }
   ]
 }
