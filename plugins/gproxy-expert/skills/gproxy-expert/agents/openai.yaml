@@ -1,0 +1,4 @@
+interface:
+  display_name: "GPROXY Expert"
+  short_description: "Эксперт по панели, API, кэшу и биллингу GPROXY"
+  default_prompt: "Примени $gproxy-expert для задачи по GPROXY. Определи версию, выбери локальные reference, проверь границы доступа, контракты и доказательства результата."

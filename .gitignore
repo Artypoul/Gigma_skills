@@ -1,3 +1,7 @@
 __pycache__/
 *.py[cod]
 .gitlab-ci-local/
+
+# Optional local GPROXY upstream docs (not redistributable by default)
+/plugins/gproxy-expert/skills/gproxy-expert/references/upstream/
+/.codex/skills/gproxy-expert/references/upstream/

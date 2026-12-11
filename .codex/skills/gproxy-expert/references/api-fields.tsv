@@ -1,0 +1,20 @@
+method	path	required	other_fields
+POST	/admin/api/users	name	id,enabled,oauthClientAllowlist,password,role
+POST	/admin/api/api-keys	userId,name	budget,enabled,expiresAtMs,id,management,organizationId,retainSecret,teamId
+POST	/admin/api/permissions	action	apiKeyId,id,modelPattern,operation,priority,providerId,userId
+POST	/admin/api/quotas	ownerKind,ownerId,metric,unit,limitValue,period	anchorAtMs,enabled,id,modelPattern,periodSeconds,windowKey
+POST	/admin/api/rate-limits	metric,limitValue,periodSeconds	apiKeyId,enabled,id,modelPattern,scope,userId
+POST	/admin/api/providers	name,channel	baseUrl,config,connectionProfileId,displayName,enabled,id,proxy,requestTimeoutMs,streamIdleTimeoutMs
+POST	/admin/api/credentials	providerId,authKind,secret	connectionProfileId,enabled,expiresAtMs,id,label,metadata,organizationId,proxy,teamId,userId
+POST	/admin/api/routes	name	enabled,id,maxAttempts,sessionAffinity,strategy
+POST	/admin/api/route-members	routeId,providerId,upstreamModel	enabled,id,tier,weight
+POST	/admin/api/price-rules	modelPattern,currency	enabled,id,operation,priority,providerId
+POST	/admin/api/price-rates	priceRuleId,metric,unit,unitQuantity,value	conditions,id,priority
+POST	/admin/api/price-tiers	priceRuleId	audioInputPerMillion,audioOutputPerMillion,cacheCreationPerMillion,cacheReadPerMillion,cachedAudioInputPerMillion,id,imageInputPerMillion,imageOutputPerMillion,inputPerMillion,minPromptTokens,multiplier,outputPerMillion,priority,reasoningPerMillion,serviceTier,videoInputPerMillion,videoPerMillion
+PATCH	/admin/api/settings		instance,logging
+POST	/admin/api/mcp-scopes	scope,action	apiKeyId,id,priority,userId
+POST	/admin/api/operation-rules	providerId,operation,action	id,target
+POST	/admin/api/oauth-clients	id,name	enabled,redirectUris
+POST	/admin/api/rules	pattern,replacement	action,enabled,filterBody,filterEventPattern,filterHeader,filterHeaderPattern,filterModelPattern,filterOperationKeys,id,paths,phase,ruleSetId,sortOrder,target,targetName
+POST	/admin/api/import	export	mode,sourceMasterKey
+POST	/admin/api/export		includeSecrets
