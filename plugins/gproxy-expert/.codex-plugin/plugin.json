@@ -1,0 +1,39 @@
+{
+  "name": "gproxy-expert",
+  "version": "1.2.1",
+  "description": "Эксперт по GPROXY: администрирование LLM-шлюза, маршруты, провайдеры, OAuth/PKCE, права, кэширование, HA и интеграции; отдельный GPROXY Finance для закупок, себестоимости, тарифов, лимитов, прогноза, прибыльности и финансовой сверки. Офлайн знания и API.",
+  "author": {
+    "name": "Artypoul"
+  },
+  "license": "MIT",
+  "keywords": [
+    "gproxy",
+    "llm-gateway",
+    "oauth",
+    "billing",
+    "cache",
+    "observability",
+    "offline",
+    "finance",
+    "unit-economics",
+    "forecast",
+    "subscription"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "GPROXY Expert",
+    "shortDescription": "LLM-шлюз: администрирование и финансовое управление",
+    "longDescription": "Эксперт по GPROXY: администрирование LLM-шлюза, маршруты, провайдеры, OAuth/PKCE, права, кэширование, HA и интеграции; отдельный GPROXY Finance для закупок, себестоимости, тарифов, лимитов, прогноза, прибыльности и финансовой сверки. Офлайн знания и API.",
+    "developerName": "Artypoul",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive"
+    ],
+    "defaultPrompt": [
+      "Примени GPROXY Expert и проверь маршрутизацию, права и бюджеты",
+      "Разбери чтение и запись кэша, цены и usage",
+      "Спроектируй безопасную интеграцию GPROXY с API Work и Desktop",
+      "Примени GPROXY Finance: рассчитай себестоимость, тарифы, квоты и прибыльность поставщиков"
+    ]
+  }
+}

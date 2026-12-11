@@ -1,0 +1,4 @@
+interface:
+  display_name: "GPROXY Finance"
+  short_description: "Закупка, себестоимость, тарифы, бюджеты и прибыльность LLM"
+  default_prompt: "Примени $gproxy-finance: проверь реальные затраты, input/cache read/cache write/output, ёмкость поставщиков, клиентские тарифы и прибыльность; используй офлайн-контракты gproxy-expert и отдели факт от прогноза."

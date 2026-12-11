@@ -8,6 +8,11 @@
   },
   "plugins": [
     {
+      "name": "gproxy-expert",
+      "source": "./plugins/gproxy-expert",
+      "description": "Эксперт по GPROXY: администрирование LLM-шлюза, маршруты, провайдеры, OAuth/PKCE, права, кэширование, HA и интеграции; отдельный GPROXY Finance для закупок, себестоимости, тарифов, лимитов, прогноза, прибыльности и финансовой сверки. Офлайн знания и API."
+    },
+    {
       "name": "gigma-erp",
       "source": "./plugins/gigma-erp",
       "description": "Операционные скилы Gigma ERP через API: create-tenant (новый проект), load-nomenclature (импорт каталога), setup-storefront (витрина+склад+App Token+остатки+контент под ключ), mcp-agent-access, miniapp-auth, counterparty-callback-auth, connect-frontend-api и receive-order-paid-webhook для приёма order.paid/payment webhook. Референс эндпоинтов/контрактов/багов — reference/erp-api.md."
