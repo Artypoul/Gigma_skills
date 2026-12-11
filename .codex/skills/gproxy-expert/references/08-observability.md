@@ -12,7 +12,7 @@
 | Capture | Что реально отправлено/получено, если захват разрешён |
 | Audit | Кто, когда и с каким результатом менял конфигурацию |
 
-Один клиентский запрос может породить несколько upstream usage records. WS frames не равны количеству model calls. В отчёте отделять downstream logical calls от upstream attempts и денежных записей. Сверять `requestId`, provider/credential, model, время, полноту usage, `estimated`, `unpriced`. `scanned`/`truncated` в агрегатах: если truncation, уменьшить окно/разбить фильтры и сверить без пересечений. Не дублировать records при ETL (устойчивый ID, watermark/overlap, dedupe).
+Один клиентский запрос может породить несколько upstream usage records. В v4.3.4 requestId в UsageRecordDto идентифицирует физический upstream call, а `exchanges` содержит detail той же записи: не суммировать верхний cost и cost exchange. Для финансовой сверки, exact DTO, пагинации и forecast используй соседний `gproxy-finance/references/05-reconciliation.md`. WS frames не равны количеству model calls. В отчёте отделять downstream logical calls от upstream attempts и денежных записей. Сверять `requestId`, provider/credential, model, время, полноту usage, `estimated`, `unpriced`. `scanned`/`truncated` в агрегатах: если truncation, уменьшить окно/разбить фильтры и сверить без пересечений. Не дублировать records при ETL (устойчивый ID, watermark/overlap, dedupe).
 
 API read: `/admin/api/usage`, `/admin/api/usage/records`, `/admin/api/logs/downstream`, `/admin/api/logs/upstream`, `/admin/api/audit`; пользовательские `/portal/api/usage`, `/portal/api/requests`, `/portal/api/quota` ограничены субъектом. Доступ через management scope или пользовательский ключ в зависимости от API. У Application может быть только IPC для управления.
 

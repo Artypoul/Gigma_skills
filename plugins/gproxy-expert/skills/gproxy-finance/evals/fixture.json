@@ -1,0 +1,35 @@
+{
+  "currency": "USD",
+  "lines": [
+    {
+      "metric": "ordinary_input",
+      "quantity": "20000",
+      "rate": "3",
+      "unitQuantity": "1000000"
+    },
+    {
+      "metric": "cache_read",
+      "quantity": "80000",
+      "rate": "0.30",
+      "unitQuantity": "1000000"
+    },
+    {
+      "metric": "cache_write_5m",
+      "quantity": "10000",
+      "rate": "3.75",
+      "unitQuantity": "1000000"
+    },
+    {
+      "metric": "output_including_reasoning",
+      "quantity": "2000",
+      "rate": "15",
+      "unitQuantity": "1000000"
+    }
+  ],
+  "netRevenue": "100",
+  "targetMarkup": "0.40",
+  "expected": {
+    "calculatedCost": "0.1515",
+    "maxCostAtMarkup": "71.428571429"
+  }
+}

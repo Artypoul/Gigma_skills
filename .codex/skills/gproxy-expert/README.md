@@ -1,10 +1,10 @@
 # GPROXY Expert · автономный skill
 
-Версия навыка 1.1.0 · база GPROXY v4.3.4 · OpenAPI и generated channels 4.3.2 внутри закреплённого docs snapshot.
+Версия навыка 1.2.0 · база GPROXY v4.3.4 · OpenAPI и generated channels 4.3.2 внутри закреплённого docs snapshot.
 
 ## Установка и активация
 
-Для Codex/Claude Marketplace используйте плагин `gproxy-expert` из Gigma Skills. В Standard-профиле Codex он устанавливается как обычный skill. Не включайте две копии одного навыка одновременно. При ручном подключении передайте агенту папку с `SKILL.md`, `references/`, `scripts/` и `evals/`. Для чтения справочников не нужны GPROXY, секреты, CLI агента или сеть.
+Для Codex/Claude Marketplace используйте плагин `gproxy-expert` из Gigma Skills. В Standard-профиле Codex автоматически устанавливаются оба навыка: `gproxy-expert` (product facts и API) и `gproxy-finance` (закупки, себестоимость, бюджеты, тарифы, прогноз, прибыльность и сверка). Не включайте две копии одного навыка одновременно. При ручном подключении перенесите обе папки `gproxy-expert` и `gproxy-finance` рядом. Каждая содержит свой `SKILL.md` и локальные материалы. Для чтения справочников не нужны GPROXY, секреты, CLI агента или сеть.
 
 ## Что доступно без сети
 

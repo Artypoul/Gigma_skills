@@ -1,7 +1,7 @@
 {
   "name": "gproxy-expert",
-  "version": "1.1.0",
-  "description": "Эксперт по GPROXY (LeenHawk): администрирование LLM-шлюза, маршруты, провайдеры, OAuth/PKCE, права, подписки, лимиты, цены, кэширование, диагностика, HA и интеграции. Автономная база знаний, закреплённый API и безопасные runbooks.",
+  "version": "1.2.0",
+  "description": "Эксперт по GPROXY: администрирование LLM-шлюза, маршруты, провайдеры, OAuth/PKCE, права, кэширование, HA и интеграции; отдельный GPROXY Finance для закупок, себестоимости, тарифов, лимитов, прогноза, прибыльности и финансовой сверки. Офлайн знания и API.",
   "author": {
     "name": "Artypoul"
   },
@@ -13,13 +13,17 @@
     "billing",
     "cache",
     "observability",
-    "offline"
+    "offline",
+    "finance",
+    "unit-economics",
+    "forecast",
+    "subscription"
   ],
   "skills": "./skills/",
   "interface": {
     "displayName": "GPROXY Expert",
-    "shortDescription": "Администрирование, интеграция и диагностика LLM-шлюза",
-    "longDescription": "Эксперт по GPROXY (LeenHawk): администрирование LLM-шлюза, маршруты, провайдеры, OAuth/PKCE, права, подписки, лимиты, цены, кэширование, диагностика, HA и интеграции. Автономная база знаний, закреплённый API и безопасные runbooks.",
+    "shortDescription": "LLM-шлюз: администрирование и финансовое управление",
+    "longDescription": "Эксперт по GPROXY: администрирование LLM-шлюза, маршруты, провайдеры, OAuth/PKCE, права, кэширование, HA и интеграции; отдельный GPROXY Finance для закупок, себестоимости, тарифов, лимитов, прогноза, прибыльности и финансовой сверки. Офлайн знания и API.",
     "developerName": "Artypoul",
     "category": "Productivity",
     "capabilities": [
@@ -28,7 +32,8 @@
     "defaultPrompt": [
       "Примени GPROXY Expert и проверь маршрутизацию, права и бюджеты",
       "Разбери чтение и запись кэша, цены и usage",
-      "Спроектируй безопасную интеграцию GPROXY с API Work и Desktop"
+      "Спроектируй безопасную интеграцию GPROXY с API Work и Desktop",
+      "Примени GPROXY Finance: рассчитай себестоимость, тарифы, квоты и прибыльность поставщиков"
     ]
   }
 }

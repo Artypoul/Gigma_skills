@@ -2,7 +2,7 @@
 name: gproxy-expert
 description: "Use when working with LeenHawk GPROXY (G-Proxy): администрирование панели, провайдеры, credentials, модели, маршруты, OAuth/PKCE, права, квоты, подписки, цены, cache read/write, стриминг, Realtime, файлы и медиа, Gemini, MCP, SDK, миграции, HA, privacy, диагностика и офлайн API."
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   baseline: "GPROXY v4.3.4"
   snapshot: "2026-12-11"
 ---
@@ -27,7 +27,7 @@ metadata:
 | Модели, балансировка, failover, стримы | [03-routing.md](references/03-routing.md) |
 | Пользователи, ключи, права, OAuth, PKCE | [04-access.md](references/04-access.md) |
 | Лимиты и бюджеты, подписки | [05-limits.md](references/05-limits.md) |
-| Цены, чтение/запись кэша, себестоимость | [06-pricing.md](references/06-pricing.md) |
+| Нативные цены, чтение/запись кэша | [06-pricing.md](references/06-pricing.md) |
 | Кэш промптов, rewrite, сессии | [07-cache-rules.md](references/07-cache-rules.md) |
 | Usage, логи, сверка и диагностика | [08-observability.md](references/08-observability.md) |
 | Установка, конфиг, БД, безопасность, HA | [09-operations.md](references/09-operations.md) |
@@ -41,6 +41,8 @@ metadata:
 | Rust SDK, сборка, новые каналы | [17-sdk-development.md](references/17-sdk-development.md) |
 | Матрица покрытия документации и ограничения | [18-coverage.md](references/18-coverage.md), [coverage.tsv](references/coverage.tsv) |
 | Происхождение, версии и загрузка оригиналов | [SOURCES.md](references/SOURCES.md) |
+
+**Финансовое управление:** для закупок, себестоимости поставщиков, расчёта клиентских тарифов, наценки, прогнозов, прибыли, квот и сверки открывай соседний `gproxy-finance/SKILL.md` (тот же плагин). Этот профиль отвечает за product facts и API; `gproxy-finance` — за методику финансового управления. Не повторяй одно и то же вычисление или настройку в двух профилях. При ручном переносе устанавливай обе папки рядом.
 
 ## 3. Рабочий процесс
 

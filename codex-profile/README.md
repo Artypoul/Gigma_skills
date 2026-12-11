@@ -49,7 +49,7 @@ pwsh -NoProfile -File .\codex-profile\setup.ps1 -Workflow FableSuperpowers
 
 ## Профиль GPROXY Expert
 
-Экспертный навык `gproxy-expert` входит в Standard-профиль автоматически, поскольку его канон расположен в `plugins/gproxy-expert/skills/`. Для native Codex Marketplace также доступен отдельный плагин `gproxy-expert@gigma-skills`; не подключайте одновременно две копии одного навыка. Для Claude используется одноимённый плагин в Claude Marketplace.
+Навыки `gproxy-expert` и `gproxy-finance` входят в Standard-профиль автоматически, поскольку их канон расположен в `plugins/gproxy-expert/skills/`. Первый — product facts и API, второй — финансовое управление. При ручном копировании держите обе папки рядом; общие контракты не дублируются. Для native Codex Marketplace также доступен отдельный плагин `gproxy-expert@gigma-skills`; не подключайте одновременно две копии одного навыка. Для Claude используется одноимённый плагин в Claude Marketplace.
 
 Весь авторский справочник доступен офлайн сразу после установки. Полные исходные документы при необходимости загрузите через `python scripts/fetch-upstream.py` до отключения интернета. Источники и закреплённая версия описаны в `references/SOURCES.md`. Кэш по умолчанию хранится отдельно от устанавливаемых skills (`~/.cache/gigma-skills/gproxy-expert/<docs-commit>`); для переноса задайте `GPROXY_EXPERT_DOCS_DIR` или `--directory`. Не помещайте оригиналы в репозиторий или зеркало. Проверяйте целостность через `--check`; обычный офлайн API lookup использует встроенные факты.
 
