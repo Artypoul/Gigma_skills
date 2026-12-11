@@ -4,7 +4,7 @@
 
 ## Разрешение модели
 
-Публичный route name (`coding`) задаёт группу целей. `provider/model` ограничивает выбор одним провайдером; mount `/provider/v1` позволяет указывать имя без этого префикса. Namespace `product/coding` формируется именем маршрута, не является отдельным tenant. Не используй первый сегмент, совпадающий с именем provider. `GET /v1/models` выдаёт настроенный доступный каталог; `/portal/api/models` также показывает запрещённые строки с `permitted: false`. Переименование provider меняет его mount, поэтому route aliases предпочтительнее как долгоживущий API-контракт.
+Публичный route name (`coding`) задаёт группу целей. `provider/model` ограничивает выбор одним провайдером; mount `/provider/v1` позволяет указывать имя без этого префикса. Namespace `product/coding` формируется именем маршрута, не является отдельным tenant. Избегай коллизий первого сегмента с именем provider: при совпадении namespace имеет приоритет. `GET /v1/models` выдаёт настроенный доступный каталог; `/portal/api/models` также показывает запрещённые строки с `permitted: false`. Переименование provider меняет его mount, поэтому route aliases предпочтительнее как долгоживущий API-контракт.
 
 ## План запроса
 
@@ -30,7 +30,7 @@ Route member: `routeId`, `providerId`, `upstreamModel`, `tier`, `weight`, `enabl
 | Gemini | `POST /v1beta/models/{model}:generateContent` |
 | Gemini stream | `POST /v1beta/models/{model}:streamGenerateContent` |
 
-Поддержка конкретной операции зависит от channel, provider и модели. Конверсия не создаёт отсутствующие capabilities. Проверь tool calls/results, reasoning, изображения, terminal events, cancellation, usage отдельно. Operation rules и operation endpoints меняют протокол/URL, а не балансировку маршрута. Точные схемы — локальный OpenAPI после загрузки. WebSocket и SSE не взаимозаменяемы.
+Поддержка конкретной операции зависит от channel, provider и модели. Конверсия не создаёт отсутствующие capabilities. Проверь tool calls/results, reasoning, изображения, terminal events, cancellation, usage отдельно. Operation rules и operation endpoints меняют протокол/URL, а не балансировку маршрута. Офлайн доступны facts для всех методов/путей; полные nested data-plane schemas — в проверенном OpenAPI. WebSocket и SSE не взаимозаменяемы. См. [14-protocols-resources.md](14-protocols-resources.md).
 
 ## Практические стратегии (рекомендации)
 

@@ -8,7 +8,15 @@ OpenAI-compatible client обычно указывает base URL с `/v1`; пр
 
 ## MCP
 
-Регистрация MCP provider channel `mcp` с endpoint streamable HTTP, credentials scoped к user/team/org. Два пути: `/connect/mcp/<name>` — конкретный сервер, `/connect/mcp` — агрегатор, где tool names namespaced `server__tool`; `?servers=a,b` может сужать набор. Model permissions не управляют MCP. По умолчанию при доступном credential MCP разрешён; вводить explicit scopes отдельно (`mcp:<server>:<tool>` и `@read`, `@write`, `@destructive`). MCP при равном приоритете предпочитает deny; не переносить эту семантику на model permissions. OAuth token нуждается в `gproxy:mcp`. Проверить audit `mcp.tools.call`. Не полагаться на классификацию характера tool как единственный контроль. По документации v4 агрегатор проксирует tools, но не все prompts/resources/progress, имеются ограничения транспорта и OAuth dynamic registration. Проверять актуальную версию, а destructive операции запрещать по умолчанию на уровне продукта.
+Регистрация MCP provider channel `mcp` с endpoint streamable HTTP, credentials scoped к user/team/org. Два пути: `/connect/mcp/<name>` — конкретный сервер, `/connect/mcp` — агрегатор, где tool names namespaced `server__tool`; `?servers=a,b` может сужать набор. Имя в агрегаторе ограничено 64 символами и допустимым набором символов; при несовместимом имени использовать конкретный сервер. Для OAuth upstream требуется динамическая регистрация; если сервер её не поддерживает, login этим способом на pinned версии невозможен. Client OAuth token требует `gproxy:mcp`.
+
+### MCP scope — отдельная модель допуска
+
+Model permissions, модельные маршруты и rewrite rules к MCP не применяются. Субъект scope — **ровно один** userId или apiKeyId (не оба). Без правил субъекту разрешены видимые серверы. При наличии правил unmatched tool запрещён; большой priority важнее, при равном deny выигрывает. Правила key только сужают user rules: разрешить должны оба. Действует также для instance admin. Формы `mcp:*`, `mcp:<server>:*`, `mcp:<server>:<tool>`, `mcp:*:<tool>`, `mcp:<server>:@read` / @write / @destructive; * — целый сегмент, не glob внутри имени. API `/admin/api/mcp-scopes`, subject не меняется PATCH. Проверить tool list и прямой запрещённый вызов (Unknown tool), audit `mcp.tools.call`, scope user/key, чужие credentials, unknown tool nature и изменение списка. Не полагаться на классификацию характера tool как единственный контроль.
+
+### Транспорт и состояние
+
+По pinned guide поддерживаются stateless MCP 2026-07-28 и более ранние session revisions; upstream session mapping сохраняется долговременно. Нет downstream SSE/GET stream, prompts/resources и progress; client-initiated tools через JSON. Server-initiated sampling/elicitation ограничены input_required при обеих сторонах 2026-07-28; не обещать все возможности. Tool list cache 5 минут per server/credential. Upstream 401 может привести к одному refresh/retry, при повторном отказе 502 JSON-RPC, без передачи WWW-Authenticate. Не обходить scope выдачей upstream secret.
 
 ## Предлагаемая схема для внешнего продукта (не факт о текущем развёртывании)
 

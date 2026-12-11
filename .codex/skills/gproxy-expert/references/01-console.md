@@ -1,6 +1,6 @@
 # Консоль и модель объектов
 
-Источники: [консоль](https://gproxy.leenhawk.com/ru/guides/console), [понятия](https://gproxy.leenhawk.com/ru/introduction/concepts), [быстрый старт](https://gproxy.leenhawk.com/ru/getting-started/quick-start). Для оригиналов после загрузки: `upstream/ru/guides/console.mdx`, `upstream/ru/introduction/concepts.mdx`.
+Источники: [консоль](https://gproxy.leenhawk.com/ru/guides/console), [понятия](https://gproxy.leenhawk.com/ru/introduction/concepts), [быстрый старт](https://gproxy.leenhawk.com/ru/getting-started/quick-start). Для оригиналов после загрузки: `ru/guides/console.mdx`, `ru/introduction/concepts.mdx` во внешнем verified docs cache.
 
 ## Что чем является
 
@@ -33,7 +33,7 @@
 | `/console/tokenizer` | Словари токенизации |
 | `/console/update` | Обновление (если поддерживает хост) |
 
-Другие разделы: доступ и пользователи (ключи, организации, команды, OAuth, аудит), usage и журналы. Точное расположение зависит от роли и сборки. Область scoped admin выбирается в меню учётной записи; API получает выданный сервером `x-gproxy-admin-scope`. Не подставляй произвольный ID.
+Другие разделы: доступ и пользователи (ключи, организации, команды, OAuth, аудит), usage и журналы. Бюджет можно задать при создании ключа; администратор открывает «Управление доступом → Ключи пользователей», пользователь — «Личный кабинет → Ваши ключи». Бюджеты меняет администратор, не обычный владелец ключа. Пакетное действие относится к выбранным строкам текущей страницы; при смене фильтра/страницы/scope выбор сбрасывается. Точное расположение зависит от роли и сборки. Область scoped admin выбирается в меню учётной записи; API получает выданный сервером `x-gproxy-admin-scope`. Не подставляй произвольный ID.
 
 ## Базовый сценарий первого подключения
 

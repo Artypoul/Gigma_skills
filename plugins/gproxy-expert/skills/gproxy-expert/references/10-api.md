@@ -13,7 +13,7 @@ curl -fsS -H "Authorization: Bearer $INFERENCE_KEY" "$BASE/v1/models"
 curl -fsS -H "Authorization: Bearer $MANAGEMENT_KEY" "$BASE/admin/api/channels"
 ```
 
-`api-index.tsv` содержит снимок путей/методов, `api-fields.tsv` — обязательные и дополнительные поля выбранных write endpoints. Для схемы query/body/response после получения upstream: `python scripts/api-lookup.py POST /admin/api/api-keys`. Операции, не найденные в индексе, не считать гарантированно отсутствующими: версия может отличаться. Перед POST проверить типы, значения enum, наличие scope, семантику id и response. Ни один `id` не выдумывать. Поля `config`/`secret` зависят от канала.
+`api-index.tsv` содержит 349 операций, `api-fields.tsv` — 19 legacy карт полей; основной справочник `api-contracts.json` включает все операции, query/path/header, media types, request/response refs/status и declared auth. `management-schema-facts.json` включает 346 транзитивно связанных admin/portal/OAuth schema definitions (имена, типы, required, enum/constraints; без исходного prose). Запрос `python scripts/api-lookup.py POST /admin/api/api-keys` читает эти факты без сети. Для полного OpenAPI после загрузки используйте `--full`; оригинал обязательно сверяется с manifest. Неразрешённые data-plane refs и лимит разворачивания явно указаны. Операции, не найденные в индексе, не считать гарантированно отсутствующими: версия может отличаться. Перед POST проверить типы, значения enum, наличие scope, семантику id и response. Ни один `id` не выдумывать. Поля `config`/`secret` зависят от канала.
 
 ## Основные контракты (примеры тела, не команды исполнения)
 
@@ -47,4 +47,4 @@ QuotaWrite требует `ownerKind`, `ownerId`, `metric`, `unit`, `limitValue`
 
 ## OAuth (GPROXY issuer)
 
-Authorization code + PKCE S256: зарегистрированный client_id, exact redirect_uri, challenge, scope, state. Token request поля в schema: `grant_type`, `client_id`, `code`, `redirect_uri`, `code_verifier`; альтернативные `device_code`, `refresh_token`. Проверить encoding по полному OpenAPI/issuer metadata, не предполагать JSON для всех клиентов. Не логировать code/verifier/token. Сериализовать refresh и обрабатывать повторный login при revocation. Для upstream login используются отдельные `/admin/api/credential-login/*` endpoints.
+Authorization code + PKCE S256: зарегистрированный client_id, exact redirect_uri, challenge, scope, state. Token request поля в schema: `grant_type`, `client_id`, `code`, `redirect_uri`, `code_verifier`; альтернативные `device_code`, `refresh_token`. Закреплённая схема token endpoint объявляет `application/json` и `application/x-www-form-urlencoded`; проверить issuer/runtime для конкретного клиента. Не логировать code/verifier/token. Сериализовать refresh и обрабатывать повторный login при revocation. Для upstream login используются отдельные `/admin/api/credential-login/*` endpoints.

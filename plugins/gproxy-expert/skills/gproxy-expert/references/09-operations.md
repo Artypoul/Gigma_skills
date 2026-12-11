@@ -4,11 +4,11 @@
 
 ## Выбор
 
-CLI с console для self-hosted панели; headless для API-only; application с wizard для локального использования; container для воспроизводимой эксплуатации. Lite — отдельный одноарендный serverless engine без полноценной БД/админ-панели; не считать заменой multi-tenant native. Для установки использовать проверенный релиз и SHA256/signature; не выполнять автоматически удалённый install script. Для prod фиксировать tag/digest, а не `latest`.
+CLI с console для self-hosted панели; headless для API-only; application с wizard для локального использования; container для воспроизводимой эксплуатации. Lite — отдельный одноарендный serverless engine без полноценной БД/админ-панели, бюджета/usage/permissions, с одним access key. Подробные ограничения, миграции и варианты поставки: [15-deployment-migration.md](15-deployment-migration.md). Для установки использовать проверенный релиз и SHA256/signature; не выполнять автоматически удалённый install script. Для prod фиксировать tag/digest, а не `latest`.
 
 По умолчанию `127.0.0.1:8787`, SQLite `gproxy.db`, memory cache. CLI `gproxy serve --data-dir ./data`, консоль `/console/`. `gproxy migrate`, `gproxy bootstrap admin`, `gproxy export --out <PATH>`, `gproxy import --in <PATH>`, `gproxy update --check`. Перед запуском проверить фактическую версию и параметры; обновление и импорт не выполнять без разрешения.
 
-Конфигурация: CLI > process env > `.env` > TOML (`--config`) > defaults. Верхний уровень конфигурационной схемы: host, port, data_dir, store, cache, master_key, file_storage, public_base_url, cors_origins, trusted_proxies, console, audit_enabled, session_ttl_secs, oauth. Для точных env names/types использовать оригинальную configuration schema. Не путать TOML snake_case и JSON management camelCase.
+Конфигурация: CLI > process env > `.env` > TOML (`--config`) > defaults. Верхний уровень конфигурационной схемы: host, port, data_dir, store, cache, master_key, file_storage, public_base_url, cors_origins, trusted_proxies, console, audit_enabled, session_ttl_secs, oauth. Локальные boot/runtime schema facts: [config-facts.json](config-facts.json); точные env names и семантику сверяй с закреплённой configuration schema. Runtime настройки, ротация ключа и privacy: [16-runtime-security.md](16-runtime-security.md). Не путать TOML snake_case и JSON management camelCase.
 
 ## Безопасность (рекомендации + факты)
 

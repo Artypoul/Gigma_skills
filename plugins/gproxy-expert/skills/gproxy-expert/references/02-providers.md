@@ -1,6 +1,6 @@
 # Провайдеры и credentials
 
-Источники: [providers](https://gproxy.leenhawk.com/ru/guides/providers), [channel catalog](https://gproxy.leenhawk.com/ru/reference/channel-catalog). После загрузки точный каталог: `upstream/generated/channels.json`.
+Источники: [providers](https://gproxy.leenhawk.com/ru/guides/providers), [channel catalog](https://gproxy.leenhawk.com/ru/reference/channel-catalog). Офлайн: `channel-index.json`, 41 generated channel. Полный каталог — `generated/channels.json` в проверенном docs cache. Подробнее: [13-channel-specialization.md](13-channel-specialization.md).
 
 ## Выбор адаптера
 
@@ -20,7 +20,7 @@
 | Совместимый сторонний сервис | `custom` | API key |
 | MCP server | `mcp` | собственный разрешённый login, secret или no auth |
 
-Перечень не исчерпывающий; `GET /admin/api/channels` важнее справочника для урезанной сборки. Для агрегатора сначала проверить native API/действительный base URL, каталог и формат ответа. Для `custom` указывать подходящие `dialects` (например `openai_chat`, `openai` для Responses) только если upstream реально поддерживает их. Названия моделей и URL не угадывать по бренду. Для подписочных каналов проверить условия использования и возможность авторизованного доступа до подключения.
+Перечень не исчерпывающий; `GET /admin/api/channels` (включает также тип `mcp`) важнее справочника для урезанной сборки. Для агрегатора сначала проверить native API/действительный base URL, каталог и формат ответа. Для `custom` указывать подходящие `dialects` (например `openai_chat`, `openai` для Responses) только если upstream реально поддерживает их. Названия моделей и URL не угадывать по бренду. Для подписочных каналов проверить условия использования и возможность авторизованного доступа до подключения.
 
 ## Порядок настройки
 

@@ -1,6 +1,6 @@
 # Prompt cache, session affinity и rewrite
 
-Источники: [prompt caching](https://gproxy.leenhawk.com/ru/guides/claude-caching), [rewrite](https://gproxy.leenhawk.com/ru/guides/rules), [CLI](https://gproxy.leenhawk.com/ru/guides/cli-clients). Документированные строки и exact JSON — в оригинале `upstream/ru/guides/claude-caching.mdx` после загрузки.
+Источники: [prompt caching](https://gproxy.leenhawk.com/ru/guides/claude-caching), [rewrite](https://gproxy.leenhawk.com/ru/guides/rules), [CLI](https://gproxy.leenhawk.com/ru/guides/cli-clients). Документированные строки и exact JSON — в оригинале `ru/guides/claude-caching.mdx` в verified docs cache.
 
 ## Разделение кэшей
 
@@ -23,6 +23,6 @@ GPROXY_MAGIC_STRING_TRIGGER_CACHING_CREATE_1FAS5GV9R5H29T5Y2J9584K6O95M2NBVW52C9
 
 ## Rewrite: безопасная инженерная работа
 
-Запрос: convert to upstream dialect → rules → отправка. Ответ: rules → convert to client. Поэтому JSON paths — на стороне провайдера. `action`: `system_text`, `cache_breakpoint`, `set`, `delete`, `merge`, `replace`, `header_set`, `header_merge`. `phase`: request/response/both; `target`: body/header/query; фильтры по операции, модели, заголовку, событию, телу. Правила сортируются внутри наборов/привязок; одно видит результат предыдущего. Не используй широкий regex для модификации всех потоков: можно сломать tools, usage или prefix. `PUT /admin/api/rule-sets/{id}/rules` заменяет целый набор; применение preset также заменяет его. Backup и diff обязательны.
+Запрос: convert to upstream dialect → rules → отправка. Ответ: rules → convert to client. Поэтому JSON paths — на стороне провайдера. `action`: `system_text`, `cache_breakpoint`, `set`, `delete`, `merge`, `replace`, `header_set`, `header_merge`. `phase`: request/response/both; `target`: body/header/query; фильтры по операции, модели, заголовку, событию, телу. Включённые привязки и правила сортируются по `sortOrder`, затем ID; каждое правило видит результат предыдущего. Для условий есть фильтры по операции, модели, event, header/body, в том числе JMESPath. Проверяй конкретный JSON selector и формат target. Не используй широкий regex для модификации всех потоков: можно сломать tools, usage или prefix. `PUT /admin/api/rule-sets/{id}/rules` заменяет целый набор; применение preset также заменяет его. Backup и diff обязательны.
 
 Проверять отдельные события SSE/WS, terminal events, валидность JSON, reasoning, tool-call arguments и usage. Размер событий ограничен настройкой `maxStreamEventBytes`. Не отключать защиту для скрытия ошибок: воспроизводить на тестовом провайдере.

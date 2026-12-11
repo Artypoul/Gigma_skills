@@ -17,7 +17,7 @@ Rate limit поля: `metric`, `limitValue` (decimal string), `periodSeconds`, `
 
 ## Допуск и расход
 
-После аутентификации: OAuth scope → модельные permission → видимые credentials → применимые budgets → request limits. Budget перепроверяется перед upstream; счёт известен после обмена. Параллельные in-flight requests способны выйти за лимит: нативный бюджет — не hard cap. Бюджет применяется к key, user и фактическим group bindings; team membership сам по себе не означает debit родительской org. Отдельно проверяй `enable cost/quota settlement` в Settings и покрытие цен.
+После аутентификации: OAuth scope → модельные permission → видимые credentials → применимые budgets → request limits. Budget перепроверяется перед upstream; счёт известен после обмена. Параллельные in-flight requests способны выйти за лимит: нативный бюджет — не hard cap. Бюджет применяется к key, user и фактическим group bindings; team membership сам по себе не означает debit родительской org. Отдельно проверяй `instance.enableSettlement` в Settings (при false бюджеты не проверяются) и покрытие цен.
 
 ## Подписка как продукт (инженерная рекомендация)
 
