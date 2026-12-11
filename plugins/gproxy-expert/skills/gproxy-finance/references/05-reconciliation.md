@@ -25,7 +25,7 @@ GET /admin/api/usage?fromMs=<ms>&toMs=<ms>&groupBy=provider|credential|model|use
 
 KPI: реальные затраты/выручка за период, валовая/маржинальная прибыль с явной базой, допустимый остаток клиентских средств в его шкале, прогноз расходов до конца периода, unpriced/unknown usage, ёмкость ограничивающих upstream окон. Таблица provider×model×period: input/read/write по TTL/output, физические попытки, reference cost, purchase COGS (actual/allocated/estimated), cost/1M при workload, доход (если есть корректная атрибуция), margin; не превращать чужие квоты в USD.
 
-Дополнительно только при необходимости: cash vs accrued, FX/fees, idle allocation, projected full-utilization liability, fallback mix, cache hit по токенам, p95 TTFT для компромисса цены/качества. Показывать period, currency, rate version и метку факт/оценка рядом с каждым спорным числом. Forecast не прибавляется к историческому итогу второй раз.
+Дополнительно только при необходимости: cash vs accrued, FX/fees, idle allocation, projected full-utilization liability, fallback mix, cache hit по токенам, p95 TTFT для компромисса цены/качества. Показывать period, currency, rate version и метку факт/оценка рядом с каждым спорным числом. Forecast не прибавляется к историческому итогу второй раз. Для закупочного сценария с cache read 80% показать обычный/read/write/output, no-cache vs cache PAYG, абсолютную и относительную разницу, отдельно fixed cash-out и модельную unit cost подписки. Для flat subscriptions показывать 0/неизвестный denominator как undefined, не $0/M. Сравнения по смешанным токенам только при одинаковом workload и явном периоде.
 
 ## Алерты и действия
 

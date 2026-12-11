@@ -1,0 +1,23 @@
+{
+  "mode": "cache-scenario",
+  "currency": "USD",
+  "inputTokens": "100000000",
+  "outputTokens": "10000000",
+  "cacheReadShare": "0.8",
+  "cacheWriteShare": "0.05",
+  "cacheWriteTtlSeconds": 300,
+  "inputRatePerMillion": "3",
+  "cacheReadRatePerMillion": "0.3",
+  "cacheWriteRatePerMillion": "3.75",
+  "outputRatePerMillion": "15",
+  "expected": {
+    "ordinaryInputTokens": "15000000",
+    "cachedInputTokens": "80000000",
+    "cacheCreationTokens": "5000000",
+    "projectedCost": "237.75",
+    "noCacheCost": "450",
+    "costDifference": "212.25",
+    "savingsShare": "0.471666667",
+    "projectedCostPerMillionMixedTokens": "2.161363636"
+  }
+}

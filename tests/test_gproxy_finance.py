@@ -51,7 +51,7 @@ class GproxyFinanceTests(unittest.TestCase):
             self.assertEqual(actual[key], value)
         data = copy.deepcopy(self.fixture)
         data["targetMarkup"] = "0.70"
-        self.assertEqual(self.math.calculate(data)["maxCostAtMarkup"], "58.823529412")
+        self.assertEqual(self.math.calculate(data)["maxCostAtMarkup"], "58.823529411")
 
     def test_calculator_fails_on_unknown_or_invalid_quantities(self):
         for value in [None, 0.1, "NaN", "Infinity", "-1"]:
@@ -68,6 +68,76 @@ class GproxyFinanceTests(unittest.TestCase):
         data["lines"].append(copy.deepcopy(data["lines"][0]))
         with self.assertRaises(ValueError):
             self.math.calculate(data)
+
+    def scenario(self, name):
+        return json.loads((FINANCE / "evals" / name).read_text(encoding="utf-8"))
+
+    def test_cache_scenario_and_negative_savings(self):
+        data = self.scenario("cache-scenario.json")
+        actual = self.math.calculate(data)
+        for key, value in data["expected"].items():
+            self.assertEqual(actual[key], value, key)
+        data["cacheReadShare"] = "0"
+        data["cacheWriteShare"] = "1"
+        costly = self.math.calculate(data)
+        self.assertEqual(costly["projectedCost"], "525")
+        self.assertEqual(costly["costDifference"], "-75")
+        data["cacheWriteShare"] = "0"
+        self.assertEqual(self.math.calculate(data)["costDifference"], "0")
+        data["inputTokens"] = data["outputTokens"] = "0"
+        self.assertIsNone(self.math.calculate(data)["savingsShare"])
+
+    def test_cache_scenario_rejects_bad_mix_and_missing_price(self):
+        data = self.scenario("cache-scenario.json")
+        for field, value in [("cacheReadShare", "1"), ("cacheWriteShare", "-0.1"),
+                             ("cacheWriteTtlSeconds", None), ("cacheWriteTtlSeconds", True),
+                             ("cacheReadRatePerMillion", None)]:
+            with self.subTest(field=field, value=value):
+                invalid = dict(data, **{field: value})
+                with self.assertRaises(ValueError):
+                    self.math.calculate(invalid)
+
+    def test_subscription_scenario_preserves_cash_cost_and_unknowns(self):
+        data = self.scenario("subscription-scenario.json")
+        actual = self.math.calculate(data)
+        for key, value in data["expected"].items():
+            self.assertEqual(actual[key], value, key)
+        for value in (None, "0"):
+            changed = dict(data, actualTokens=value)
+            result = self.math.calculate(changed)
+            self.assertIsNone(result["actualCostPerMillionMixedTokens"])
+            self.assertEqual(result["periodCost"], "200")
+            self.assertEqual(result["actualVolumeToPlanRatio"], value)
+        self.assertIsNone(self.math.calculate(dict(data, expectedUsableTokens="0"))["plannedCostPerMillionMixedTokens"])
+
+    def test_budget_rounds_down_and_markup_is_not_margin(self):
+        from fractions import Fraction
+        data = copy.deepcopy(self.fixture)
+        for markup in ("0.4", "0.7", "0.333333333333333333333333333"):
+            data["targetMarkup"] = markup
+            result = Fraction(self.math.calculate(data)["maxCostAtMarkup"])
+            upper = Fraction(data["netRevenue"]) / (1 + Fraction(markup))
+            self.assertLessEqual(result, upper)
+            self.assertLess(upper - result, Fraction(1, 10**9))
+        del data["targetMarkup"]
+        data["targetMargin"] = "0.4"
+        self.assertEqual(self.math.calculate(data)["maxCostAtMargin"], "60")
+        with self.assertRaises(ValueError):
+            self.math.calculate(dict(data, targetMargin="1"))
+        with self.assertRaises(ValueError):
+            self.math.calculate(dict(data, targetMarkup="0.4"))
+
+    def test_exact_rounding_and_strict_input(self):
+        from fractions import Fraction
+        self.assertEqual(self.math.display(Fraction(1, 2 * 10**9)), "0")
+        self.assertEqual(self.math.display(Fraction(3, 2 * 10**9)), "0.000000002")
+        for value in ("1e1000000000", "1_000", " 1", "1." , "9" * 65):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.math.number(value, "test")
+        with self.assertRaises(ValueError):
+            self.math.calculate(dict(self.fixture, targetMarup="0.5"))
+        with self.assertRaises(ValueError):
+            self.math.calculate(dict(self.fixture, lines=["not a row"]))
 
     def test_finance_contracts_use_existing_api_snapshot(self):
         for endpoint in [
@@ -91,7 +161,7 @@ class GproxyFinanceTests(unittest.TestCase):
 
     def test_model_acceptance_scenarios_present_not_claimed_executed(self):
         text = (FINANCE / "evals/cases.md").read_text(encoding="utf-8")
-        self.assertEqual(len(re.findall(r"^\| \d+ \|", text, re.MULTILINE)), 24)
+        self.assertEqual(len(re.findall(r"^\| \d+ \|", text, re.MULTILINE)), 30)
         self.assertIn("не результаты модельного теста", text)
 
 

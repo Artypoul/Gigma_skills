@@ -30,6 +30,6 @@
   "targetMarkup": "0.40",
   "expected": {
     "calculatedCost": "0.1515",
-    "maxCostAtMarkup": "71.428571429"
+    "maxCostAtMarkup": "71.428571428"
   }
 }

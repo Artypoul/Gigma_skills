@@ -1,0 +1,13 @@
+{
+  "mode": "subscription",
+  "currency": "USD",
+  "periodCost": "200",
+  "actualTokens": "100000000",
+  "expectedUsableTokens": "200000000",
+  "expected": {
+    "periodCost": "200",
+    "actualCostPerMillionMixedTokens": "2",
+    "plannedCostPerMillionMixedTokens": "1",
+    "actualVolumeToPlanRatio": "0.5"
+  }
+}
