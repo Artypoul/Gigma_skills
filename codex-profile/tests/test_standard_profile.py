@@ -115,6 +115,23 @@ class StandardInstallationTests(unittest.TestCase):
                 self.assertIn("plugins", sources[name][0].parts)
             self.assertEqual(sources["segment-anything"][0].parent.name, "personal-skills")
 
+    def test_gproxy_upgrade_adds_pricing_to_managed_pair(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td) / "existing profile"
+            pair = ("gproxy-expert", "gproxy-finance")
+            for name in pair:
+                dest = home / "skills" / name
+                dest.mkdir(parents=True)
+                (dest / "SKILL.md").write_text("previous version", encoding="utf-8")
+            (home / ".gigma-skills-profile-manifest").write_text(
+                "\n".join(pair) + "\n", encoding="utf-8"
+            )
+            result = run_setup(home)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assert_installed(home)
+            for name in (*pair, "api-work-pricing"):
+                self.assertTrue((home / "skills" / name / "SKILL.md").is_file(), name)
+
     def test_managed_reinstall_is_idempotent(self):
         with tempfile.TemporaryDirectory() as td:
             home = Path(td) / "home"
@@ -127,15 +144,20 @@ class StandardInstallationTests(unittest.TestCase):
             self.assert_installed(home)
 
     def test_unmanaged_destination_preserved(self):
+        for name in ("segment-anything", "api-work-pricing"):
+            with self.subTest(name=name):
+                self.assert_unmanaged_preserved(name)
+
+    def assert_unmanaged_preserved(self, name):
         with tempfile.TemporaryDirectory() as td:
             home = Path(td) / "home"
-            dest = home / "skills" / "segment-anything"
+            dest = home / "skills" / name
             dest.mkdir(parents=True)
             (dest / "SKILL.md").write_text("user's unmanaged skill\n", encoding="utf-8")
             before = file_inventory(home)
             result = run_setup(home)
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
-            self.assertIn("segment-anything", result.stdout + result.stderr)
+            self.assertIn(name, result.stdout + result.stderr)
             self.assertEqual(file_inventory(home), before)
 
     def test_existing_global_agents_preserved(self):

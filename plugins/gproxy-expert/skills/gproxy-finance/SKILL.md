@@ -2,7 +2,7 @@
 name: gproxy-finance
 description: "Use for GPROXY (G-Proxy) finance and usage reconciliation. В DeepWork / Gigma Work разбирай конкретные списания, расхождения с журналом, себестоимость всех маршрутов, cache read/write, закуп, выручку, маржу, прогноз расходов и ёмкости поставщиков. Диагностику доступа и смены тарифа ведёт gproxy-expert."
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
   baseline: "GPROXY v4.3.4"
 ---
 
@@ -10,7 +10,7 @@ metadata:
 
 Здесь сверяй фактические списания и считай экономику по всем поставщикам. Для проверки доступа, ключей, смены тарифа и показаний остатка в клиенте начни с [GPROXY Expert](../gproxy-expert/SKILL.md). Там же сверяй контракты API, версию и права на изменение панели.
 
-Для DeepWork сначала открой [общие правила](../gproxy-expert/references/deepwork.md). Если вопрос «куда ушёл бюджет», переходи прямо к [сверке журнала и окон](references/05-reconciliation.md). Сумму списания можно исследовать без закупочных данных.
+Для DeepWork сначала открой [общие правила](../gproxy-expert/references/deepwork.md). Если вопрос «куда ушёл бюджет», переходи прямо к [сверке журнала и окон](references/05-reconciliation.md). Сумму списания можно исследовать без закупочных данных. Для пересчёта квоты в токены и сценариев наценки на закуп MiloRouter открой [API Work Pricing](../api-work-pricing/SKILL.md).
 
 ## Выбор знаний
 

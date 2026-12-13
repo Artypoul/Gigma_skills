@@ -2,7 +2,7 @@
 name: gproxy-expert
 description: "Use for LeenHawk GPROXY (G-Proxy) administration and troubleshooting. Основной навык DeepWork / Gigma Work для настройки API Work, смены тарифа, двух регистраций, личного остатка и квот, выдачи ключей Runtime и сеанса. Провайдеры, credentials, модели, маршруты, OAuth/PKCE, права, цены, cache read/write, стриминг, Realtime, файлы и медиа, Gemini, MCP, SDK, миграции, HA, privacy, офлайн API."
 metadata:
-  version: "1.3.1"
+  version: "1.4.0"
   baseline: "GPROXY v4.3.4"
   snapshot: "2026-12-11"
 ---
@@ -44,7 +44,7 @@ metadata:
 | Матрица покрытия документации и ограничения | [18-coverage.md](references/18-coverage.md), [coverage.tsv](references/coverage.tsv) |
 | Происхождение, версии и загрузка оригиналов | [SOURCES.md](references/SOURCES.md) |
 
-Для сверки списаний, закупки, маржи, выручки и прогноза ёмкости используй соседний навык `../gproxy-finance/SKILL.md`, если он установлен. Проверку применённых лимитов и настройку панели веди здесь. При ручном переносе устанавливай обе папки рядом.
+Для сверки списаний, закупки, маржи, выручки и прогноза ёмкости используй соседний навык `../gproxy-finance/SKILL.md`, если он установлен. Проверку применённых лимитов и настройку панели веди здесь. Для перевода квоты в токены и расчёта наценки используй `../api-work-pricing/SKILL.md`. При ручном переносе устанавливай все три папки рядом.
 
 ## 3. Рабочий процесс
 
