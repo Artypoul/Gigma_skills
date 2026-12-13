@@ -1,0 +1,4 @@
+interface:
+  display_name: "Лимиты и экономика API Work"
+  short_description: "DeepWork — расчёт токенов, наценки и сценариев MiloRouter"
+  default_prompt: "Примени $api-work-pricing для расчёта токенов и наценки по заданному сценарию без изменения настроек."

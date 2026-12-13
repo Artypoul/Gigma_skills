@@ -10,7 +10,7 @@
     {
       "name": "gproxy-expert",
       "source": "./plugins/gproxy-expert",
-      "description": "Эксперт по GPROXY: администрирование LLM-шлюза, маршруты, провайдеры, OAuth/PKCE, права, кэширование, HA и интеграции; отдельный GPROXY Finance для закупок, себестоимости, тарифов, лимитов, прогноза, прибыльности и финансовой сверки. Офлайн знания и API."
+      "description": "GPROXY Expert помогает настроить шлюз, маршруты, права и квоты. GPROXY Finance сверяет списания и себестоимость. API Work Pricing рассчитывает токены, наценку и сценарии тарифов DeepWork."
     },
     {
       "name": "gigma-erp",

@@ -1,7 +1,7 @@
 {
   "name": "gproxy-expert",
-  "version": "1.3.1",
-  "description": "Эксперт по GPROXY: администрирование LLM-шлюза, маршруты, провайдеры, OAuth/PKCE, права, кэширование, HA и интеграции; отдельный GPROXY Finance для закупок, себестоимости, тарифов, лимитов, прогноза, прибыльности и финансовой сверки. Офлайн знания и API.",
+  "version": "1.4.0",
+  "description": "GPROXY Expert помогает настроить шлюз, маршруты, права и квоты. GPROXY Finance сверяет списания и себестоимость. API Work Pricing рассчитывает токены, наценку и сценарии тарифов DeepWork.",
   "author": {
     "name": "Artypoul"
   },
@@ -17,13 +17,15 @@
     "finance",
     "unit-economics",
     "forecast",
-    "subscription"
+    "subscription",
+    "api-work-pricing",
+    "deepwork"
   ],
   "skills": "./skills/",
   "interface": {
     "displayName": "GPROXY Expert",
-    "shortDescription": "LLM-шлюз: администрирование и финансовое управление",
-    "longDescription": "Эксперт по GPROXY: администрирование LLM-шлюза, маршруты, провайдеры, OAuth/PKCE, права, кэширование, HA и интеграции; отдельный GPROXY Finance для закупок, себестоимости, тарифов, лимитов, прогноза, прибыльности и финансовой сверки. Офлайн знания и API.",
+    "shortDescription": "GPROXY и DeepWork — доступ, экономика и расчёт тарифов",
+    "longDescription": "GPROXY Expert помогает настроить шлюз, маршруты, права и квоты. GPROXY Finance сверяет списания и себестоимость. API Work Pricing рассчитывает токены, наценку и сценарии тарифов DeepWork.",
     "developerName": "Artypoul",
     "category": "Productivity",
     "capabilities": [
@@ -33,7 +35,8 @@
       "Примени GPROXY Expert и проверь маршрутизацию, права и бюджеты",
       "Разбери чтение и запись кэша, цены и usage",
       "Спроектируй безопасную интеграцию GPROXY с API Work и Desktop",
-      "Примени GPROXY Finance: рассчитай себестоимость, тарифы, квоты и прибыльность поставщиков"
+      "Примени GPROXY Finance для сверки себестоимости и прибыльности поставщиков",
+      "Примени api-work-pricing и рассчитай токены и наценку для тарифа DeepWork"
     ]
   }
 }
