@@ -1,6 +1,6 @@
 # GPROXY Expert · автономный skill
 
-Версия навыка 1.2.0 · база GPROXY v4.3.4 · OpenAPI и generated channels 4.3.2 внутри закреплённого docs snapshot.
+Версия навыка 1.3.1 · база GPROXY v4.3.4 · OpenAPI и generated channels 4.3.2 внутри закреплённого docs snapshot.
 
 ## Установка и активация
 

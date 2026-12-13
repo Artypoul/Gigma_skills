@@ -18,7 +18,9 @@ Model permissions, модельные маршруты и rewrite rules к MCP �
 
 По pinned guide поддерживаются stateless MCP 2026-07-28 и более ранние session revisions; upstream session mapping сохраняется долговременно. Нет downstream SSE/GET stream, prompts/resources и progress; client-initiated tools через JSON. Server-initiated sampling/elicitation ограничены input_required при обеих сторонах 2026-07-28; не обещать все возможности. Tool list cache 5 минут per server/credential. Upstream 401 может привести к одному refresh/retry, при повторном отказе 502 JSON-RPC, без передачи WWW-Authenticate. Не обходить scope выдачей upstream secret.
 
-## Предлагаемая схема для внешнего продукта (не факт о текущем развёртывании)
+## Пример интеграции внешнего продукта
+
+Для DeepWork используй [фактическую цепочку доступа](deepwork.md). Пример ниже не даёт оснований обращаться к ERP при проверке API Work.
 
 ```
 Desktop / client ── data plane (gateway key / OAuth token) ──> GPROXY ──> upstream
