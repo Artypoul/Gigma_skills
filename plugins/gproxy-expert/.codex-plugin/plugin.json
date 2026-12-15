@@ -1,7 +1,7 @@
 {
   "name": "gproxy-expert",
-  "version": "1.4.0",
-  "description": "GPROXY Expert помогает настроить шлюз, маршруты, права и квоты. GPROXY Finance сверяет списания и себестоимость. API Work Pricing рассчитывает токены, наценку и сценарии тарифов DeepWork.",
+  "version": "1.5.0",
+  "description": "GPROXY Expert помогает спроектировать бизнес-модель приложения и проверить доступ от подписки до списания. GPROXY Finance сверяет списания и себестоимость. API Work Pricing рассчитывает токены, наценку и сценарии тарифов DeepWork.",
   "author": {
     "name": "Artypoul"
   },
@@ -25,7 +25,7 @@
   "interface": {
     "displayName": "GPROXY Expert",
     "shortDescription": "GPROXY и DeepWork — доступ, экономика и расчёт тарифов",
-    "longDescription": "GPROXY Expert помогает настроить шлюз, маршруты, права и квоты. GPROXY Finance сверяет списания и себестоимость. API Work Pricing рассчитывает токены, наценку и сценарии тарифов DeepWork.",
+    "longDescription": "GPROXY Expert помогает спроектировать бизнес-модель приложения и проверить доступ от подписки до списания. GPROXY Finance сверяет списания и себестоимость. API Work Pricing рассчитывает токены, наценку и сценарии тарифов DeepWork.",
     "developerName": "Artypoul",
     "category": "Productivity",
     "capabilities": [

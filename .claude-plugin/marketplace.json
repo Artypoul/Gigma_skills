@@ -10,7 +10,7 @@
     {
       "name": "gproxy-expert",
       "source": "./plugins/gproxy-expert",
-      "description": "GPROXY Expert помогает настроить шлюз, маршруты, права и квоты. GPROXY Finance сверяет списания и себестоимость. API Work Pricing рассчитывает токены, наценку и сценарии тарифов DeepWork."
+      "description": "GPROXY Expert помогает спроектировать бизнес-модель приложения и проверить доступ от подписки до списания. GPROXY Finance сверяет списания и себестоимость. API Work Pricing рассчитывает токены, наценку и сценарии тарифов DeepWork."
     },
     {
       "name": "gigma-erp",
