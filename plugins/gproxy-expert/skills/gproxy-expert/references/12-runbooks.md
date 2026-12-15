@@ -2,6 +2,8 @@
 
 Это инженерные рекомендации, основанные на документации из SOURCES. Выполнять только разрешённые действия.
 
+Для настройки приложения или подписки сначала пройди [проектирование бизнес-модели](business-model.md). Для DeepWork проверь [источник прав в Runtime](deepwork.md) до добавления поставщика в пользовательский доступ. Раздел A описывает техническое подключение.
+
 ## A. Подключить нового поставщика
 
 Read: версия, channel capabilities, действующие route aliases, policy поставщика. Plan: provider + credential + discovery + test route + цены. Apply на тестовом контуре. Verify: модели, non-stream, stream, tools, usage/read/write, отрицательная permission, fallback и цена. Rollback: отключить новый route member/provider, вернуть прошлую цену; credential удалить только при явном разрешении.

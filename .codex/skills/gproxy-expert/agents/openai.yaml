@@ -1,4 +1,4 @@
 interface:
   display_name: "GPROXY Expert"
-  short_description: "GPROXY и DeepWork — панель, смена тарифа, ключ и остаток"
-  default_prompt: "Примени $gproxy-expert для проверки GPROXY и проследи в DeepWork путь от подписки до остатка клиента."
+  short_description: "GPROXY и DeepWork — бизнес-модель, доступ и квоты"
+  default_prompt: "Примени $gproxy-expert и спроектируй доступ в DeepWork от подписки до списания с проверкой после синхронизации Runtime."
