@@ -1,0 +1,4 @@
+interface:
+  display_name: "CI Infrastructure"
+  short_description: "Проверка среды, раннеров и причин сбоев CI"
+  default_prompt: "Примени $ci-infrastructure, проверь очередь и ресурсы CI, найди причину сбоя и предложи минимальный повтор."
