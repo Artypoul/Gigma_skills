@@ -104,6 +104,33 @@ class PromptSubmitTest(unittest.TestCase):
         self.assertEqual(payload['scopes']['project']['status'], 'empty')
         self.assertNotIn('Interrupted note', context)
         self.assertTrue(marker.is_file())
+        self.assertIn('unavailable: global', context)
+        self.assertIn('use the local feedback helper', context)
+
+    def test_short_prompt_keeps_interactive_access_decisions_under_pressure(self):
+        self.save('project', 'large', 'Update', 'Update ' + 'x' * 4430)
+        self.save('global', 'unrelated', 'Computer Use', 'Document Computer Use in the manual')
+        decisions = [('global', 'Computer Use on the operator workstation'),
+                     ('project', 'Управлять мышью на демонстрационном стенде')]
+        for scope, decision in decisions:
+            subprocess.run(
+                [sys.executable, '-I', '-B', str(SCRIPT), 'reject', '--scope', scope,
+                 '--cwd', str(self.repo), '--decision', decision, '--when', 'Maintenance',
+                 '--alternative', 'Use the service API'],
+                cwd=self.root, env=self.env, check=True, capture_output=True,
+            )
+        for prompt in ('Update', 'Go'):
+            with self.subTest(prompt=prompt):
+                _, payload = self.read_context(prompt)
+                notes = payload['notes']
+                self.assertEqual([n['scope'] for n in notes[:2]], ['project', 'global'])
+                for note, (_, decision) in zip(notes, reversed(decisions)):
+                    self.assertIn(decision, note['content'])
+                    self.assertIn('Use the service API', note['content'])
+                self.assertLessEqual(len(json.dumps(notes, ensure_ascii=False, separators=(',', ':'))), 4800)
+                self.assertEqual(payload['scopes']['project']['omitted'], 1)
+        _, payload = self.read_context('Do not use feedback memory')
+        self.assertEqual(payload, {'status': 'opted_out'})
 
     def test_opt_out_skips_loading_and_ignores_earlier_memory(self):
         self.save('global', 'earlier', 'Summary', 'Previously supplied rule')

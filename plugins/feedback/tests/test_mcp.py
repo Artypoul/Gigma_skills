@@ -365,7 +365,9 @@ class FeedbackMcpTest(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(tools["read_feedback"].annotations.readOnlyHint)
                     initial = await session.call_tool("read_feedback", {"cwd": str(first)})
                     self.assertFalse(initial.isError)
-                    self.assertTrue(initial.structuredContent["location"].startswith(str(root / "memory")))
+                    # Windows may return a different casing for the resolved package directory.
+                    location = Path(initial.structuredContent["location"])
+                    self.assertEqual(location.parent, (root / "memory" / "projects").resolve())
                     args = {"cwd": str(first), "decision": "Выбирать красный фон", "when": "При оформлении отчётов", "why": "Текст плохо читается"}
                     saved = await session.call_tool("record_rejected_decision", args)
                     self.assertFalse(saved.isError, saved.content)

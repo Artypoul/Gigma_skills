@@ -14,14 +14,34 @@ import time
 NAME = re.compile(r'^[a-z0-9]+(?:[-_][a-z0-9]+)*$')
 
 
+def profile_home():
+    """Some Windows MCP hosts strip both USERPROFILE and HOMEDRIVE/HOMEPATH."""
+    try:
+        home = Path.home()
+    except RuntimeError:
+        if os.name != 'nt':
+            raise
+        import ctypes
+
+        # CSIDL_PROFILE, current process user, no folder creation.
+        buffer = ctypes.create_unicode_buffer(260)
+        if ctypes.WinDLL('shell32').SHGetFolderPathW(None, 0x0028, None, 0, buffer) != 0:
+            raise RuntimeError('Windows profile unavailable. Set an absolute CODEX_HOME.')
+        home = Path(buffer.value)
+    if not home.is_absolute():
+        raise ValueError('User profile must be an absolute path')
+    return home
+
+
 def feedback_root():
-    override = os.environ.get('CODEX_FEEDBACK_HOME')
-    if override:
-        path = Path(override)
-        if not path.is_absolute():
-            raise ValueError('CODEX_FEEDBACK_HOME must be an absolute path')
-        return path
-    return Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex') / 'feedback'
+    for key in ('CODEX_FEEDBACK_HOME', 'CODEX_HOME'):
+        override = os.environ.get(key)
+        if override:
+            path = Path(override)
+            if not path.is_absolute():
+                raise ValueError(f'{key} must be an absolute path')
+            return path if key == 'CODEX_FEEDBACK_HOME' else path / 'feedback'
+    return profile_home() / '.codex' / 'feedback'
 
 
 def global_dir():

@@ -40,6 +40,9 @@ jobs:
       - name: Run development workflow regression tests
         run: python -B -m unittest discover -s plugins/development-workflow/tests -p "test_*.py"
 
+      - name: Exercise Feedback scope and prompt selection
+        run: python -B -m unittest discover -s plugins/feedback/tests -p "test_[ps]*.py"
+
       - name: Install H2D gate dependencies
         working-directory: plugins/h2d-transfer/skills/h2d-pixel-perfect-transfer
         run: |
@@ -138,6 +141,9 @@ jobs:
 
       - name: Verify Test Engineering contracts on the exact candidate
         run: python -B -m unittest discover -s tests -p "test_test_engineering_contract.py" -v
+
+      - name: Exercise Feedback profile discovery and prompt selection on Windows
+        run: python -B -m unittest discover -s plugins/feedback/tests -p "test_[ps]*.py"
 
   svelte-design-contract:
     runs-on: ubuntu-latest
