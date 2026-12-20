@@ -1,0 +1,4 @@
+interface:
+  display_name: "Development Pipeline"
+  short_description: "От воспроизведения ошибки до проверки версии в PR"
+  default_prompt: "Примени $development-pipeline, проверь текущую версию и замечания, исправь подтверждённый сбой и покажи результат проверок."
