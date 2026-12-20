@@ -14,6 +14,33 @@ SCRIPT = Path(__file__).resolve().parents[1] / 'skills/feedback/scripts/feedback
 
 
 class FeedbackScopesTest(unittest.TestCase):
+    def test_mcp_manifest_forwards_profile_environment(self):
+        config = json.loads((SCRIPT.parents[3] / '.mcp.json').read_text(encoding='utf-8'))
+        forwarded = config['mcpServers']['feedback']['env_vars']
+        self.assertTrue({'CODEX_HOME', 'CODEX_FEEDBACK_HOME', 'USERPROFILE',
+                         'HOMEDRIVE', 'HOMEPATH'} <= set(forwarded))
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows profile resolution')
+    def test_missing_home_environment_uses_current_windows_profile(self):
+        # Compare paths only. Never open a real profile in this test.
+        original = Path.home()
+        env = self.env.copy()
+        for key in ('CODEX_HOME', 'CODEX_FEEDBACK_HOME', 'USERPROFILE', 'HOME', 'HOMEDRIVE', 'HOMEPATH'):
+            env.pop(key, None)
+        probe = ("import runpy,sys;sys.stdout.reconfigure(encoding='utf-8');"
+                 "print(runpy.run_path(sys.argv[1])['feedback_root']())")
+        result = subprocess.run([sys.executable, '-I', '-B', '-c', probe, str(SCRIPT)],
+                                cwd=self.root, env=env, capture_output=True, encoding='utf-8')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(Path(result.stdout.strip()), original / '.codex' / 'feedback')
+
+    def test_relative_codex_home_does_not_create_project_memory(self):
+        self.env['CODEX_HOME'] = 'relative-profile'
+        error = self.run_cli('save', self.repo, '--scope', 'global', '--name', 'local',
+                             '--description', 'd', '--rule', 'r', '--when', 'w', status=1)
+        self.assertIn('CODEX_HOME must be an absolute path', error)
+        self.assertFalse((self.root / 'relative-profile').exists())
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

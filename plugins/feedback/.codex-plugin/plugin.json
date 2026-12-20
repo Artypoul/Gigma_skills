@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/codex-plugin.json",
   "name": "feedback",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "description": "Remember rejected decisions and approved practices across projects or within one project.",
   "author": {
     "name": "Artypoul"
