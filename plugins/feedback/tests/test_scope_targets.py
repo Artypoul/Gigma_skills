@@ -184,6 +184,92 @@ class ActionTargetsTest(unittest.TestCase):
             self.targets("Copy-Item -Destination destination/new -LiteralPath 'source dir/item'"),
         )
 
+    def test_powershell_transfer_routes_all_sources_and_only_one_destination(self):
+        destination = self.cwd / 'target'
+        destination.mkdir()
+        source = "'source dir/a,b.txt'"
+        other = 'destination/second.txt'
+        for separator in (',', ', ', ' ,', ' , ', ' ,  '):
+            paths = f'{source}{separator}{other}'
+            for arguments in (
+                f'-LiteralPath {paths} -Destination target',
+                f'-Path:{paths} -Dest:target',
+                f'-Path: {paths} -Destination: target',
+                f'-LiteralPath: {paths} -Dest: target',
+                f'{paths} target',
+                f'-Destination target {paths}',
+                f'-Path {paths} target',
+            ):
+                with self.subTest(arguments=arguments):
+                    self.assertEqual(
+                        ('write', (str(self.first), str(self.second), str(destination)), None),
+                        self.targets(f'Move-Item {arguments}'),
+                    )
+                    self.assertEqual(
+                        ('write', (str(destination),), None),
+                        self.targets(f'Copy-Item {arguments}'),
+                    )
+
+    def test_powershell_transfer_without_destination_uses_effective_current_directory(self):
+        with_workdir = "Move-Item -LiteralPath '../source dir/item', second.txt"
+        self.assertEqual(
+            ('write', (str(self.first), str(self.second)), None),
+            self.targets(with_workdir, workdir=str(self.second)),
+        )
+        self.assertEqual(
+            ('write', (str(self.first), str(self.second)), None),
+            self.targets("Set-Location destination; Move-Item '../source dir/item' , second.txt"),
+        )
+        self.assertEqual(
+            ('write', (str(self.second),), None),
+            self.targets("Set-Location destination; Copy-Item -Path '../source dir/item'"),
+        )
+        self.assertEqual(
+            ('write', (str(self.second),), None),
+            self.targets("Copy-Item '../source dir/item'", workdir=str(self.second)),
+        )
+        self.assertEqual(
+            ('write', (str(self.first), str(self.second)), None),
+            self.targets("Move-Item '../source dir/item'", workdir=str(self.second)),
+        )
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows shell behavior')
+    def test_powershell_transfer_keeps_destination_after_windows_trailing_backslash(self):
+        destination = self.cwd / 'target'
+        destination.mkdir()
+        self.assertEqual(
+            ('write', (str(destination),), None), self.targets(r'Copy-Item destination\ target'),
+        )
+        self.assertEqual(
+            ('write', (str(self.second), str(destination)), None),
+            self.targets(r'Move-Item -Path:destination\ target'),
+        )
+
+    def test_powershell_transfer_rejects_ambiguous_destinations_and_empty_operands(self):
+        for cmd in (
+            'Move-Item -Path source -LiteralPath other -Destination destination',
+            'Move-Item source destination extra',
+            'Move-Item -Destination destination -Dest other source',
+            'Move-Item -Path source -Destination destination extra',
+            "Move-Item source -Destination ''",
+            'Move-Item source -Destination:',
+            'Move-Item source -Destination: -Force',
+            "Move-Item source -Destination: ''",
+            'Move-Item -Path: -Destination destination',
+            'Move-Item -Path: source -Destination: destination -Dest: other',
+            "Move-Item -LiteralPath '' destination",
+            'Move-Item -Path source, -Destination destination',
+            'Move-Item source,,other destination',
+            'Copy-Item source -Destination destination,other',
+            'Copy-Item -Destination destination',
+        ):
+            with self.subTest(command=cmd), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(cmd)
+        self.assertEqual(
+            ('write', (str(self.first),), None),
+            self.targets("Rename-Item -LiteralPath 'source dir/a,b.txt' -NewName new.txt"),
+        )
+
     def test_posix_target_directory_is_parsed_with_other_options(self):
         self.assertEqual(
             ('write', (str(self.second),), None),

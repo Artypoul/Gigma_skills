@@ -321,9 +321,42 @@ def _basename(raw):
     return ntpath.basename(_argument(raw)).lower().removesuffix('.exe')
 
 
+def _ps_transfer_arguments(args):
+    """Keep comma-separated PowerShell path expressions together."""
+    groups = []
+    for raw in args:
+        if groups and (groups[-1].endswith(',') or raw.startswith(',')):
+            previous = groups[-1]
+            if raw.startswith('-') or (previous.startswith('-') and ':' not in previous):
+                raise ValueError(_INVALID)
+            groups[-1] += raw
+        else:
+            groups.append(raw)
+    return groups
+
+
+def _ps_transfer_paths(verb, source, destination, positional):
+    if len(source) > 1 or len(destination) > 1:
+        raise ValueError(_INVALID)
+    if not source:
+        source, positional = positional[:1], positional[1:]
+    if not source or len(positional) > 1 or (destination and positional):
+        raise ValueError(_INVALID)
+    sources = _PS_PATH_ARRAY.split(source[0])
+    target = _PS_PATH_ARRAY.split((destination or positional or ['.'])[0])
+    if len(target) != 1 or any(path.startswith('-') or not _argument(path).strip() for path in sources + target):
+        raise ValueError(_INVALID)
+    return target if verb in {'copy-item', 'copy'} else sources + target
+
+
 def _ps_paths(verb, args):
     fields = {}
     positional = []
+    transfer = verb in {'copy-item', 'move-item', 'copy', 'move'}
+    if transfer:
+        if not _POSIX_SHELL:
+            args = _windows_literal_arguments(args)
+        args = _ps_transfer_arguments(args)
     args = iter(args)
     for raw in args:
         if not raw.startswith('-'):
@@ -334,21 +367,18 @@ def _ps_paths(verb, args):
             continue
         if key not in _PS_PATH | _PS_TARGET | _PS_VALUE:
             raise ValueError(_INVALID)
-        value = raw.split(':', 1)[1] if ':' in raw else next(args, None)
+        _, colon, value = raw.partition(':')
+        if not colon or (not value and transfer and key in _PS_PATH | _PS_TARGET):
+            value = next(args, None)
         if not value or value.startswith('-') or key in fields:
             raise ValueError(_INVALID)
         fields[key] = value
     source = [value for key, value in fields.items() if key in _PS_PATH]
-    destination = [value for key, value in fields.items() if key in _PS_TARGET]
-    if verb in {'copy-item', 'move-item', 'copy', 'move', 'rename-item', 'ren'}:
-        source_index = 0 if source else 1
-        source = source or positional[:1]
-        if verb in {'rename-item', 'ren'}:
-            return source
-        destination = destination or positional[source_index:]
-        if not source or not destination:
-            raise ValueError(_INVALID)
-        return destination if verb in {'copy-item', 'copy'} else source + destination
+    if transfer:
+        destination = [value for key, value in fields.items() if key in _PS_TARGET]
+        return _ps_transfer_paths(verb, source, destination, positional)
+    if verb in {'rename-item', 'ren'}:
+        return source or positional[:1]
     paths = source or positional[:1]
     result = []
     for path in paths:

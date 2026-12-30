@@ -170,6 +170,21 @@ class ActionReview(unittest.TestCase):
         with patch.object(os, 'environ', redirected):
             self.assertEqual({}, self.edit(command=command, tool='Bash', turn='off'))
 
+    def test_powershell_transfer_checks_all_move_sources_and_effective_copy_destination(self):
+        destination = self.root / 'd'
+        destination.mkdir()
+        self.reject(self.c, 'MOVE_SECOND_SOURCE')
+        self.reject(destination, 'TRANSFER_DESTINATION')
+        sources = f"'{self.b / 'first.txt'}' , '{self.c / 'second, part.txt'}'"
+        move = f"Move-Item -LiteralPath {sources} -Destination '{destination}'"
+        page, _ = self.pages(self.blocked(command=move, tool='Bash'))
+        self.assertIn('MOVE_SECOND_SOURCE', page)
+        self.assertIn('TRANSFER_DESTINATION', page)
+        copy = f"Set-Location '{destination}'; Copy-Item -LiteralPath {sources}"
+        page, _ = self.pages(self.blocked(command=copy, tool='Bash'))
+        self.assertNotIn('MOVE_SECOND_SOURCE', page)
+        self.assertIn('TRANSFER_DESTINATION', page)
+
     def test_conflict_or_uncertainty_never_issues_receipt(self):
         self.reject(self.b, 'Do not publish test data')
         for verdict in ('conflict', 'unknown'):
