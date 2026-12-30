@@ -124,6 +124,35 @@ class ActionTargetsTest(unittest.TestCase):
             with self.subTest(read=read):
                 self.assertIsNone(self.targets(r'git -C ..\destination\ ' + read, workdir=str(self.first)))
 
+    def test_deletion_operands_do_not_enter_pipeline_or_redirect_additions(self):
+        for command in (
+            "rm 'source dir/default_Orion.py' > destination/trace",
+            "Remove-Item -LiteralPath 'source dir/default_Orion.py','source dir/other_Orion.py'"
+            " | Out-File -LiteralPath destination/trace",
+            "Remove-Item -LiteralPath:'source dir/default_Orion.py' | Out-File destination/trace",
+        ):
+            with self.subTest(command=command):
+                additions = {}
+                self.assertEqual(
+                    ('write', (str(self.first), str(self.second)), None),
+                    self.module.action_targets(str(self.cwd), 'Bash', {'command': command}, additions=additions),
+                )
+                self.assertEqual({self.second}, set(additions))
+                self.assertEqual(self.second / 'trace', additions[self.second][0][0])
+                self.assertNotIn('Orion', repr(additions))
+
+    def test_local_push_callback_adds_destination_to_source_scope(self):
+        for command, option in (
+            ("git -C 'source dir' push ../destination", 'resolve_push_url'),
+            ("git -C 'source dir' push fixture", 'resolve_push'),
+        ):
+            with self.subTest(command=command):
+                callback = mock.Mock(return_value=self.second)
+                self.assertEqual(
+                    ('push', (str(self.first), str(self.second)), None),
+                    self.module.action_targets(str(self.cwd), 'Bash', {'command': command}, **{option: callback}),
+                )
+
     def test_moves_include_both_sides_and_copies_only_destination(self):
         self.assertEqual(
             ('write', (str(self.first), str(self.second)), None),

@@ -10,6 +10,7 @@ import re
 import runpy
 import secrets
 import subprocess
+from urllib.parse import unquote, urlsplit
 
 
 decisions = runpy.run_path(str(Path(__file__).with_name('decision_review.py')))
@@ -135,12 +136,61 @@ class PushUrlRewrite(ValueError):
     """Git configuration may redirect an explicit push address."""
 
 
+def local_or_github_destination(helper, directory, address):
+    if not address or any(ord(char) < 32 for char in address):
+        raise ValueError('Invalid push destination')
+    if address.lower().startswith('file:'):
+        url = urlsplit(address)
+        if (not address.lower().startswith('file://') or url.netloc.lower() not in {'', 'localhost'}
+                or not url.path.startswith('/') or url.query or url.fragment
+                or re.search(r'%(?![0-9a-fA-F]{2})', url.path)):
+            raise ValueError('Invalid local push URL')
+        path = unquote(url.path, errors='strict')
+        if os.name == 'nt' and re.match(r'^/[A-Za-z]:/', path):
+            path = path[1:]
+    else:
+        prefix, colon, _ = address.partition(':')
+        drive = os.name == 'nt' and re.match(r'^[A-Za-z]:', address)
+        if colon and not (drive or '/' in prefix or '\\' in prefix):
+            return targets['_github_url'](address.casefold())
+        path = address
+    if re.search(r'[\x60$*?{}\[\]()]|^~|%[^%]+%', path):
+        raise ValueError('Ambiguous local push path')
+    source = Path(directory)
+    if not Path(path).is_absolute():
+        # Git starts the local receive-pack from the source worktree root.
+        roots = git_lines(helper, directory, 'rev-parse', '--show-toplevel')
+        if len(roots) == 1:
+            source = targets['_directory'](targets['_literal_path'](None, roots[0]), existing=True)
+        elif git_lines(helper, directory, 'rev-parse', '--is-bare-repository') == ['true']:
+            roots = git_lines(helper, directory, 'rev-parse', '--absolute-git-dir')
+            if len(roots) != 1:
+                raise ValueError('Missing source repository')
+            source = targets['_directory'](targets['_literal_path'](None, roots[0]), existing=True)
+        else:
+            raise ValueError('Missing source repository')
+    candidate = targets['_literal_path'](source, path)
+    targets['_directory'](candidate)
+    if not candidate.exists():
+        candidate = candidate.with_name(candidate.name + '.git')
+    candidate = targets['_directory'](candidate, existing=True)
+    git_dirs = git_lines(helper, candidate, 'rev-parse', '--absolute-git-dir')
+    if len(git_dirs) != 1:
+        raise ValueError('Missing destination repository')
+    git_dir = targets['_directory'](targets['_literal_path'](None, git_dirs[0]), existing=True)
+    if git_dir == candidate:
+        return candidate.parent if candidate.name == '.git' else candidate
+    if git_dir == candidate / '.git':
+        return candidate
+    raise ValueError('Ambiguous destination repository')
+
+
 def explicit_push_destination(helper, directory, address):
     # Read only rewrite prefixes. The requested address stays out of argv.
     proc = git_metadata(helper, directory, 'config', '--includes', '--null', '--get-regexp',
                         r'^url\..*\.(pushinsteadof|insteadof)$')
     if proc.returncode == 1 and not (proc.stdout or proc.stderr):
-        return targets['_github_url'](address.casefold())
+        return local_or_github_destination(helper, directory, address)
     if proc.returncode or proc.stderr or not proc.stdout.endswith(b'\0'):
         raise ValueError('Unable to verify Git URL rewrites')
     encoded = address.encode('utf-8')
@@ -150,7 +200,7 @@ def explicit_push_destination(helper, directory, address):
             raise ValueError('Invalid Git URL rewrite')
         if encoded.startswith(prefix):
             raise PushUrlRewrite
-    return targets['_github_url'](address.casefold())
+    return local_or_github_destination(helper, directory, address)
 
 
 def push_destination(helper, directory, remote):
@@ -159,11 +209,13 @@ def push_destination(helper, directory, remote):
         return values[0] if values else None
 
     explicit = bool(remote)
+    configured = False
     if not remote:
         branch = first('symbolic-ref', '--short', '-q', 'HEAD')
         remote = ((branch and first('config', '--get', f'branch.{branch}.pushRemote'))
                   or first('config', '--get', 'remote.pushDefault')
                   or (branch and first('config', '--get', f'branch.{branch}.remote')))
+        configured = bool(remote)
         if not remote:
             names = git_lines(helper, directory, 'remote')
             remote = names[0] if len(names) == 1 else 'origin'
@@ -173,9 +225,11 @@ def push_destination(helper, directory, remote):
     if len(set(urls)) > 1:
         raise ValueError('Multiple push destinations')
     if urls:
-        return targets['_github_url'](urls[0].casefold())
+        return local_or_github_destination(helper, directory, urls[0])
     # Without a named remote, Git can interpret a shorthand as a URL prefix.
-    return explicit_push_destination(helper, directory, remote) if explicit else None
+    if explicit or configured:
+        return explicit_push_destination(helper, directory, remote)
+    raise ValueError('Missing default push destination')
 
 
 @dataclass

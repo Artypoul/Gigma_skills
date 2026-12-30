@@ -285,6 +285,11 @@ class ActionReview(unittest.TestCase):
         self.assertEqual(self.edit(turn='t2')['permissionDecision'], 'deny')
 
     def test_recheck_on_changed_decisions_and_distinct_stage(self):
+        git_env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        for folder in (self.a, self.b):
+            subprocess.run(['git', 'init', '-q', str(folder)], env=git_env, check=True, capture_output=True)
+        subprocess.run(['git', '-C', str(self.a), 'remote', 'add', 'origin', '../b'],
+                       env=git_env, check=True, capture_output=True)
         self.reject(self.a, 'ONLY REAL BUILD DATA')
         self.plan(self.a)
         _, last = self.pages(self.blocked(command='git add build', tool='Bash'))
@@ -349,6 +354,110 @@ class ActionReview(unittest.TestCase):
             'git_lines': lambda *args: ['git@github.com:team/different.git'] if 'upstream' in args else [],
         }):
             self.blocked(command=command,tool='Bash')
+
+    def test_local_push_checks_actual_destination_and_rechecks_when_it_changes(self):
+        env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        for folder in (self.a, self.b, self.c):
+            subprocess.run(['git', 'init', '-q', str(folder)], env=env, check=True, capture_output=True)
+
+        def git(*args):
+            subprocess.run(['git', '-C', str(self.a), *args], env=env, check=True, capture_output=True)
+
+        git('remote', 'add', 'fixture', '../c')
+        git('remote', 'set-url', '--push', 'fixture', '../b')
+        git('config', '--local', 'remote.pushDefault', 'fixture')
+        self.reject(self.a, 'LOCAL_PUSH_SOURCE_RULE')
+        self.reject(self.b, 'LOCAL_PUSH_DESTINATION_RULE')
+        self.reject(self.c, 'CHANGED_PUSH_DESTINATION_RULE')
+        self.reject(self.a, 'GLOBAL_PUSH_RULE', scope='global')
+        for directory in (self.a, self.b):
+            self.plan(directory)
+        nested = self.a / 'nested'
+        nested.mkdir()
+        for destination in ('../b', '../b/.git', self.b.as_uri(), 'fixture', ''):
+            with self.subTest(destination=destination):
+                command = f"git -C '{nested}' push {destination} HEAD:refs/heads/review-test"
+                if not destination:
+                    command = f"git -C '{nested}' push"
+                token = self.blocked(command=command, tool='Bash')
+                review = self.api['action_reviews']().pending[token]
+                self.assertEqual((str(nested), str(self.b)), review.directories)
+                last = token
+                if destination == '../b':
+                    page, last = self.pages(token)
+                    self.assertIn('LOCAL_PUSH_SOURCE_RULE', page)
+                    self.assertIn('LOCAL_PUSH_DESTINATION_RULE', page)
+                    self.assertIn('GLOBAL_PUSH_RULE', page)
+                    self.assertNotIn('CHANGED_PUSH_DESTINATION_RULE', page)
+                self.finish(last)
+                self.assertNotIn('permissionDecision', self.edit(command=command, tool='Bash'))
+                self.blocked(command=command, tool='Bash')
+
+        command = f"git -C '{self.a}' push fixture HEAD:refs/heads/review-test"
+        token = self.blocked(command=command, tool='Bash')
+        self.finish(token)
+        git('remote', 'set-url', '--push', 'fixture', '../c')
+        token = self.blocked(command=command, tool='Bash')
+        page, _ = self.pages(token)
+        self.assertIn('CHANGED_PUSH_DESTINATION_RULE', page)
+        self.assertNotIn('LOCAL_PUSH_DESTINATION_RULE', page)
+        for destination in ('../missing', '../b/no-repository', '"$target"'):
+            answer = self.edit(command=f'git push {destination} HEAD', tool='Bash')
+            self.assertEqual('deny', answer['permissionDecision'])
+            self.assertNotIn('token=', answer['permissionDecisionReason'])
+        bare = self.root / 'bare space.git'
+        subprocess.run(['git', 'init', '-q', '--bare', str(bare)], env=env, check=True, capture_output=True)
+        self.reject(bare, 'BARE_DESTINATION_RULE')
+        for destination in ("'../bare space'", bare.as_uri()):
+            token = self.blocked(command=f'git push {destination} HEAD', tool='Bash')
+            review = self.api['action_reviews']().pending[token]
+            self.assertEqual((str(self.a), str(bare)), review.directories)
+
+    def test_shell_deletion_keeps_path_review_without_a_fixed_value_conflict(self):
+        self.reject(self.b, 'Жёстко привязывать рабочий транспорт к Orion.')
+        self.plan(self.b, 'Удалить устаревший файл из проекта.')
+        path = self.b / 'default_Orion.py'
+        output = self.b / 'trace.log'
+        for command in (
+            f"rm '{path}'",
+            f"Remove-Item -LiteralPath '{path}'",
+            f"rm '{path}' > '{output}'",
+            f"Remove-Item -LiteralPath '{path}' | Out-File '{output}'",
+        ):
+            with self.subTest(command=command):
+                token = self.blocked(command=command, tool='Bash')
+                review = self.api['action_reviews']().pending[token]
+                last = token if review.complete else self.pages(token)[1]
+                self.finish(last)
+                self.assertNotIn('permissionDecision', self.edit(command=command, tool='Bash'))
+                self.blocked(command=command, tool='Bash')
+        for command in (
+            f"rm '{path}'; Set-Content '{self.b / 'entry.py'}' 'default_transport = \"Orion\"'",
+            f"rm '{path}' > '{path}'",
+            f"rm '{path}' | Set-Content '{self.b / 'entry.py'}' 'default_transport = \"Orion\"'",
+        ):
+            with self.subTest(command=command):
+                answer = self.edit(command=command, tool='Bash')
+                self.assertIn('Feedback conflict', answer['permissionDecisionReason'])
+
+    def test_unresolved_push_destination_fails_without_a_review_token(self):
+        git_env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        for folder in (self.a, self.b):
+            subprocess.run(['git', 'init', '-q', str(folder)], env=git_env, check=True, capture_output=True)
+
+        def check(command):
+            return self.edit(command=command, tool='Bash')
+
+        for command in ('git push missing-target HEAD', 'git push origin HEAD', 'git push'):
+            with self.subTest(command=command):
+                result = check(command)
+                self.assertEqual('deny', result['permissionDecision'])
+                self.assertNotIn('token=', result['permissionDecisionReason'])
+        self.assertEqual({}, check('git push ../b HEAD'))
+        subprocess.run(['git', '-C', str(self.a), 'remote', 'add', 'origin', '../b'],
+                       env=git_env, check=True, capture_output=True)
+        self.assertEqual({}, check('git push origin HEAD'))
+        self.assertEqual({}, check('git push'))
 
     def test_explicit_push_url_rechecks_local_rewrites_before_consuming_receipt(self):
         self.assert_explicit_push_url_rechecks_rewrite('pushInsteadOf')

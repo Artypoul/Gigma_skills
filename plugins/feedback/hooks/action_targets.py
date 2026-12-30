@@ -117,6 +117,8 @@ _POSIX_WRITE = {
     'touch', 'mkdir', 'rmdir', 'rm', 'cp', 'mv', 'tee', 'install',
     'truncate', 'chmod', 'chown', 'chgrp', 'ln',
 }
+_DELETE_COMMANDS = {'rm', 'rmdir', 'remove-item', 'ri', 'del', 'erase'}
+_PS_PATH_ARRAY = re.compile(r''',(?=(?:[^'"\n]|'[^']*'|"[^"]*")*$)''')
 
 
 class RepositoryRequired(ValueError):
@@ -342,7 +344,7 @@ def _ps_paths(verb, args):
     result = []
     for path in paths:
         # PowerShell path parameters accept comma-separated literal arrays.
-        result.extend(re.split(r''',(?=(?:[^'"\n]|'[^']*'|"[^"]*")*$)''', path))
+        result.extend(_PS_PATH_ARRAY.split(path))
     return result
 
 
@@ -645,6 +647,19 @@ def _gh_action(args):
     return ('merge' if is_merge else 'publish'), repositories, may_push
 
 
+def _without_deletion_operands(tokens, paths):
+    protected_operand = False
+    for kind, raw in tokens:
+        if kind != 'word' or protected_operand:
+            yield raw
+            protected_operand = kind == 'redirect'
+            continue
+        flag, colon, attached = raw.partition(':')
+        value = attached if colon and flag.lower() in _PS_PATH else raw
+        if raw not in paths and not all(item in paths for item in _PS_PATH_ARRAY.split(value)):
+            yield raw
+
+
 def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additions, push_sources):
     stages, directories, repositories = [], [], []
     changes = []
@@ -712,6 +727,9 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additi
             stage, paths = 'write', _ps_paths({'cp': 'copy', 'mv': 'move'}.get(verb, verb), args)
         elif verb in _POSIX_WRITE:
             stage, paths = 'write', _posix_paths(verb, args)
+        deleting = verb in _DELETE_COMMANDS
+        if deleting and paths:
+            pipeline[-1] = ' '.join(_without_deletion_operands(tokens, set(paths)))
 
         if not stage and not redirects:
             continue
@@ -722,11 +740,11 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additi
             base = _directory(_literal_path(base, workdir), existing=True)
         for change in changes:
             base = _directory(_literal_path(base, _path_argument(change)), existing=True)
-        def add_target(raw):
+        def add_target(raw, *, observe=True):
             path = _literal_path(base, _path_argument(raw))
             directory = _directory(path)
             directories.append(directory)
-            if additions is not None:
+            if observe and additions is not None:
                 additions.setdefault(directory, []).append((path, ' | '.join(pipeline).splitlines()))
 
         if stage:
@@ -738,7 +756,7 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additi
                 directories.append(git_base)
             elif paths:
                 for path in paths:
-                    add_target(path)
+                    add_target(path, observe=not deleting)
             else:
                 directories.append(_directory(base, existing=True))
             if may_push and push_sources is not None:
@@ -753,7 +771,9 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additi
                     repository = _github_url(push_remote) if push_remote is not None else None
                 if repository is None and resolve_push is not None and named:
                     repository = resolve_push(str(directories[-1]), push_remote)
-                if repository is not None:
+                if isinstance(repository, Path):
+                    directories.append(_directory(repository, existing=True))
+                elif repository is not None:
                     repositories.append(_repository(repository))
         if redirects:
             stages.append(('write', False))
