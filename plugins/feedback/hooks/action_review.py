@@ -370,8 +370,9 @@ class ActionReviews:
             key, fingerprint, text = self.snapshot(review, additions=additions)
             if review.collisions:
                 return deny('Feedback conflict ' + ', '.join(review.collisions) +
-                            '. Проверь привязку. Для постороннего совпадения укажи точную строку без секретов '
-                            'в новом proposal и обоснуй неприменимость правила до записи.')
+                            '. Если фиксируемое значение прямо совпадает с запретом, измени решение. '
+                            'Обосновать неприменимость можно только для неоднозначного совпадения, '
+                            'если проверка нового proposal с точной строкой без секретов вернула requires=unrelated.')
             review.plans = self.bindings_for(review)
             receipt = self.checked.pop((key, identity), None)
             if not text or (review.plans and receipt == (fingerprint, review.plans)):

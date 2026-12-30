@@ -242,27 +242,14 @@ def _argument(raw):
 
 def _path_argument(raw):
     expansion = raw[4:] if os.name == 'nt' and raw.startswith('\\\\?\\') else raw
-    if not raw.startswith("'") and re.search(r'[\x60$*?{}\[\]()]|^~|%[^%]+%', expansion):
+    single_quoted = re.fullmatch(r"'[^']*'", raw)
+    if not single_quoted and re.search(r'[\x60$*?{}\[\]()]|^~|%[^%]+%', expansion):
         raise ValueError(_INVALID)
     return _argument(raw)
 
 
 def _basename(raw):
     return ntpath.basename(_argument(raw)).lower().removesuffix('.exe')
-
-
-def _options(args, names):
-    values = []
-    for index, raw in enumerate(args):
-        name, sep, attached = raw.partition('=')
-        if name.lower() in names:
-            if sep:
-                values.append(attached)
-            elif index + 1 < len(args) and not args[index + 1].startswith('-'):
-                values.append(args[index + 1])
-            else:
-                raise ValueError(_INVALID)
-    return values
 
 
 def _ps_paths(verb, args):
@@ -301,12 +288,98 @@ def _ps_paths(verb, args):
     return result
 
 
-def _posix_paths(verb, args):
-    destination = _options(args, {'-t', '--target-directory'}) if verb in {'cp', 'mv', 'install', 'ln'} else []
+def _attached_option_value(raw, prefix):
+    if raw.startswith(prefix):
+        return raw[len(prefix):]
+    if raw[0] in {"'", '"'} and raw.count(raw[0]) == 2 and raw.startswith(raw[0] + prefix):
+        return raw[0] + raw[len(prefix) + 1:]
+    raise ValueError(_INVALID)
+
+
+def _posix_transfers(verb, args):
+    """Parse GNU transfer options without confusing option values with destinations."""
+    short_values = 'tS' + ('mog' if verb == 'install' else '')
+    short_flags = 'bTv' + {
+        'cp': 'adfiHlLnPpRrsuxZ', 'mv': 'finuZ',
+        'ln': 'dFfiLnPrs', 'install': 'cCdDpsZ',
+    }[verb]
+    long_values = {'--target-directory', '--suffix'} | {
+        'cp': {'--no-preserve', '--sparse'}, 'mv': set(), 'ln': set(),
+        'install': {'--group', '--mode', '--owner', '--strip-program'},
+    }[verb]
+    long_flags = {'--backup', '--no-target-directory', '--verbose', '--help', '--version'}
+    long_flags.update({
+        'cp': ('--archive --attributes-only --copy-contents --force --interactive --link --dereference '
+               '--no-clobber --no-dereference --preserve --parents --recursive --reflink --remove-destination '
+               '--strip-trailing-slashes --symbolic-link --update --one-file-system --context --debug'),
+        'mv': ('--force --interactive --no-clobber --strip-trailing-slashes --update --context '
+               '--debug --exchange --no-copy'),
+        'ln': '--directory --force --interactive --logical --no-dereference --physical --relative --symbolic',
+        'install': '--compare --directory --preserve-timestamps --strip --preserve-context --context --debug',
+    }[verb].split())
     paths = []
-    value_flags = {'cp': {'-t', '--target-directory', '-S'}, 'mv': {'-t', '--target-directory', '-S'},
-                   'install': {'-t', '--target-directory', '-m', '-o', '-g', '-S'},
-                   'ln': {'-t', '--target-directory', '-S'}, 'mkdir': {'-m', '--mode'},
+    destination = None
+    no_target_directory = False
+    install_directories = False
+    args = iter(args)
+    for raw in args:
+        token = _argument(raw)
+        if token == '--':
+            paths.extend(args)
+            break
+        if not token.startswith('-') or token == '-':
+            paths.append(raw)
+            continue
+        if token.startswith('--'):
+            flag, equals, _ = token.partition('=')
+            if flag in long_flags:
+                no_target_directory |= flag == '--no-target-directory'
+                install_directories |= verb == 'install' and flag == '--directory'
+                continue
+            if flag not in long_values:
+                raise ValueError(_INVALID)
+            prefix = flag + equals
+            value_attached = bool(equals)
+        else:
+            for index, letter in enumerate(token[1:], 2):
+                if letter in short_values:
+                    flag = '-' + letter
+                    prefix = token[:index]
+                    value_attached = index < len(token)
+                    break
+                if letter not in short_flags:
+                    raise ValueError(_INVALID)
+                no_target_directory |= letter == 'T'
+                install_directories |= verb == 'install' and letter == 'd'
+            else:
+                continue
+        value = _attached_option_value(raw, prefix) if value_attached else next(args, None)
+        if value is None:
+            raise ValueError(_INVALID)
+        if flag in {'-t', '--target-directory'}:
+            if destination is not None or not _argument(value):
+                raise ValueError(_INVALID)
+            destination = value
+    if destination is not None:
+        if no_target_directory or install_directories or not paths:
+            raise ValueError(_INVALID)
+        return paths + [destination] if verb == 'mv' else [destination]
+    if install_directories:
+        if no_target_directory or not paths:
+            raise ValueError(_INVALID)
+        return paths
+    if verb == 'ln' and len(paths) == 1:
+        if no_target_directory:
+            raise ValueError(_INVALID)
+        return ['.']
+    return paths if verb == 'mv' else paths[-1:]
+
+
+def _posix_paths(verb, args):
+    if verb in {'cp', 'mv', 'ln', 'install'}:
+        return _posix_transfers(verb, args)
+    paths = []
+    value_flags = {'mkdir': {'-m', '--mode'},
                    'touch': {'-r', '-t', '-d', '--date', '--reference'},
                    'truncate': {'-s', '-r', '--size', '--reference'}}
     args = iter(args)
@@ -319,10 +392,6 @@ def _posix_paths(verb, args):
                 raise ValueError(_INVALID)
         elif not arg.startswith('-'):
             paths.append(arg)
-    if verb in {'cp', 'install', 'ln'}:
-        return destination or paths[-1:]
-    if verb == 'mv':
-        return paths + destination
     if verb in {'chmod', 'chown', 'chgrp'}:
         return paths[1:]
     return paths

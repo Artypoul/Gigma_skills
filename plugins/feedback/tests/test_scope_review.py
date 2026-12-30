@@ -98,6 +98,28 @@ class ActionReview(unittest.TestCase):
                            decision_refs=self.refs)
         self.assertEqual(result['status'], 'checked')
 
+    def test_direct_fixed_value_conflict_requires_changing_the_proposal(self):
+        self.reject(self.b, 'Жёстко привязывать рабочий транспорт к Orion.')
+        self.plan(self.b, 'Определять рабочий транспорт по настройкам.')
+        statement = 'default_theme = "Orion"'
+        command = f'*** Begin Patch\n*** Add File: {self.b}/theme.py\n+{statement}\n*** End Patch'
+
+        rejected = self.edit(command=command)
+        self.assertEqual(rejected['permissionDecision'], 'deny')
+        reason = rejected['permissionDecisionReason']
+        self.assertNotIn('Orion', reason)
+        self.assertNotIn('default_theme', reason)
+        self.assertNotIn('token=', reason)
+        context = json.loads(self.prompt('Review an option'))['hookSpecificOutput']['additionalContext']
+        token = json.loads(context.split('\n', 2)[2])['decision_token']
+        review = self.read(token, cwd=str(self.b), proposal=statement)
+        self.assertEqual(review['status'], 'blocked')
+        self.assertNotIn('next_token', review)
+        self.assertNotIn('decision_ref', review)
+        self.assertIn('Если фиксируемое значение прямо совпадает с запретом, измени решение', reason)
+        self.assertIn('только для неоднозначного совпадения', reason)
+        self.assertIn('requires=unrelated', reason)
+
     def test_conflict_or_uncertainty_never_issues_receipt(self):
         self.reject(self.b, 'Do not publish test data')
         for verdict in ('conflict', 'unknown'):

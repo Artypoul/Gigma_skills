@@ -79,6 +79,80 @@ class ActionTargetsTest(unittest.TestCase):
             self.targets("Copy-Item -Destination destination/new -LiteralPath 'source dir/item'"),
         )
 
+    def test_posix_target_directory_is_parsed_with_other_options(self):
+        self.assertEqual(
+            ('write', (str(self.second),), None),
+            self.targets('cp -t../destination source.txt', workdir=str(self.first)),
+        )
+        for verb in ('cp', 'mv', 'ln', 'install'):
+            for option in ('-t destination', '-tdestination', '-vtdestination',
+                           '--target-directory=destination', '--target-directory destination',
+                           '"-tdestination"', '-t"destination"'):
+                with self.subTest(verb=verb, option=option):
+                    directories = (str(self.first), str(self.second)) if verb == 'mv' else (str(self.second),)
+                    self.assertEqual(
+                        ('write', directories, None),
+                        self.targets(f"{verb} {option} -- 'source dir/item'"),
+                    )
+
+    def test_posix_target_flags_do_not_match_data_or_uppercase_t(self):
+        for command in (
+            "cp -T 'source dir/item' destination/item",
+            "cp -S -t 'source dir/item' destination/item",
+            "cp -Stsome-suffix 'source dir/item' destination/item",
+            "cp --suffix -t 'source dir/item' destination/item",
+            "install --owner -t 'source dir/item' destination/item",
+            "cp -- -t 'source dir/item' destination/item",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(('write', (str(self.second),), None), self.targets(command))
+        for command in ('cp -t', 'cp --target-directory= source', 'cp -T -tdestination source',
+                        'cp --target=destination source', 'cp -tdestination -tother source'):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(command)
+
+    def test_posix_target_directory_requires_literal_paths(self):
+        for option in ("-t'../'$destination", "'-t'\"../$destination\"",
+                       '-t "$destination"', '--target-directory="$destination"'):
+            with self.subTest(option=option), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(f'cp {option} probe.txt', workdir=str(self.first))
+        for option in ("-t'../'destination", "'-t'\"../destination\"",
+                       "-t '../destination'", "--target-directory='../destination'"):
+            with self.subTest(option=option):
+                self.assertEqual(
+                    ('write', (str(self.second),), None),
+                    self.targets(f'cp {option} probe.txt', workdir=str(self.first)),
+                )
+        literal = self.second / '$literal'
+        literal.mkdir()
+        self.assertEqual(
+            ('write', (str(literal),), None),
+            self.targets("cp -t'../destination/$literal' probe.txt", workdir=str(self.first)),
+        )
+
+    def test_posix_install_directory_mode_targets_all_operands(self):
+        for flag in ('-d', '-vd', '--directory'):
+            with self.subTest(flag=flag):
+                self.assertEqual(
+                    ('write', (str(self.second), str(self.first)), None),
+                    self.targets(f'install {flag} ../destination/one two', workdir=str(self.first)),
+                )
+        for command in ('install -d -t../destination one', 'install -dT one two',
+                        'install --directory --no-target-directory one two'):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(command, workdir=str(self.first))
+
+    def test_posix_single_link_operand_defaults_to_working_directory(self):
+        for command in ('ln ../destination/item', 'ln -s ../destination/item'):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    ('write', (str(self.first),), None), self.targets(command, workdir=str(self.first)),
+                )
+        self.assertEqual(
+            ('write', (str(self.second),), None),
+            self.targets('ln -t../destination item', workdir=str(self.first)),
+        )
+
     def test_tool_workdir_git_change_dir_and_initial_change_dir(self):
         self.assertEqual(('commit', (str(self.first),), None),
                          self.targets('git commit -m "sample; git push"', workdir=str(self.first)))
