@@ -300,6 +300,220 @@ class ActionTargetsTest(unittest.TestCase):
                 scan.assert_called_once_with(self.second)
                 entry.stat.assert_called_once_with(follow_symlinks=False)
 
+    def test_recursive_permissions_check_each_tree_without_scanning_reference(self):
+        first = self.first / 'tree'
+        second = self.second / 'tree'
+        reference = self.cwd / 'reference'
+        roots = [path / 'inner' for path in (first, second, reference)]
+        for path in roots:
+            (path / '.git').mkdir(parents=True)
+        expected = {first, second, *roots[:2]}
+        operands = f"'{first}' '{second}'"
+        for suffix in (
+            f'chmod -fRv u+x {operands}',
+            f'chgrp --recursive --reference="{reference}" {operands}',
+            f'chown -R --from current --reference "{reference}" {operands}',
+        ):
+            with self.subTest(command=suffix):
+                _, folders, _ = self.targets(suffix)
+                self.assertEqual(expected, set(map(Path, folders)))
+        with mock.patch.object(os, 'scandir', side_effect=AssertionError('unexpected tree walk')):
+            self.assertEqual(('write', (str(first), str(second)), None), self.targets(f'chmod u+x {operands}'))
+
+    def test_directory_moves_check_source_and_actual_destination_subtrees(self):
+        source = self.first / 'tree'
+        other_source = self.first / 'other'
+        sink = self.second / 'tree'
+        other_sink = self.second / 'other'
+        rename_target = self.first / 'new'
+        outside = self.second / 'unrelated'
+        for path in (source, other_source, sink, other_sink, rename_target, outside):
+            (path / 'nested' / '.git').mkdir(parents=True)
+        for command, affected in (
+            (f"mv '{source}' '{self.second}'", (source, sink)),
+            (f"mv -t '{self.second}' '{source}' '{other_source}'", (source, other_source, sink, other_sink)),
+            (f"mv --exchange -T '{source}' '{other_sink}'", (source, other_sink)),
+            (f"mv -T '{source}' '{sink}'", (source, sink)),
+            (f"Move-Item -LiteralPath '{source}' -Destination '{self.second}'", (source, sink)),
+            (f"mi -LiteralPath '{source}' -Destination '{self.second}'", (source, sink)),
+            (f"Set-Location '{self.second}'; move '{source}'", (source, sink)),
+            (f"Rename-Item -LiteralPath '{source}' -NewName new", (source, rename_target)),
+            (f"ren '{source}' new", (source, rename_target)),
+            (f"rni '{source}' new", (source, rename_target)),
+        ):
+            with self.subTest(command=command):
+                result = self.targets(command)
+                self.assertIsNotNone(result)
+                folders = set(map(Path, result[1]))
+                self.assertTrue({path / 'nested' for path in affected}.issubset(folders))
+                self.assertNotIn(outside / 'nested', folders)
+        self.assertIn(str(self.second), self.targets(f"mv '{source}' '{self.second}'")[1])
+
+    def test_recursive_copy_checks_the_effective_target_without_scanning_source_or_siblings(self):
+        source = self.first / 'tree'
+        sink = self.second / 'tree'
+        outside = self.second / 'unrelated'
+        for path in (source, sink, outside):
+            (path / 'nested' / '.git').mkdir(parents=True)
+        for command in (
+            f"cp -fr '{source}' '{self.second}'",
+            f"cp -a -t '{self.second}' '{source}'",
+            f"cp -RT '{source}' '{sink}'",
+            f"Copy-Item -Recurse -LiteralPath '{source}' -Destination '{self.second}'",
+            f"Set-Location '{self.second}'; cpi -Recurse '{source}'",
+        ):
+            with self.subTest(command=command):
+                result = self.targets(command)
+                self.assertIsNotNone(result)
+                folders = set(map(Path, result[1]))
+                self.assertIn(sink / 'nested', folders)
+                self.assertNotIn(outside / 'nested', folders)
+                self.assertNotIn(source / 'nested', folders)
+                self.assertNotIn(source, folders)
+        (source / 'tree' / 'nested').mkdir(parents=True)
+        with mock.patch.object(os, 'scandir', wraps=os.scandir) as scan:
+            _, folders, _ = self.targets(f"cp -R '{source}/.' '{self.second}'")
+        self.assertIn(str(sink / 'nested'), folders)
+        self.assertNotIn(str(outside / 'nested'), folders)
+        self.assertNotIn(str(source / 'nested'), folders)
+        self.assertFalse(any(Path(call.args[0]).is_relative_to(source) for call in scan.call_args_list))
+        direct = self.cwd / 'direct'
+        (direct / 'different' / '.git').mkdir(parents=True)
+        self.assertEqual(('write', (str(direct),), None), self.targets(f"cp -a -T '{source}' '{direct}'"))
+        _, folders, _ = self.targets(f"mkdir '{source / 'different'}'; cp -a -T '{source}' '{direct}'")
+        self.assertIn(str(direct / 'different'), folders)
+        lstat = Path.lstat
+
+        def inaccessible(path, *args, **kwargs):
+            if path == source / 'nested':
+                raise PermissionError
+            return lstat(path, *args, **kwargs)
+
+        with mock.patch.object(Path, 'lstat', inaccessible):
+            with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(f"cp -a '{source}' '{self.second}'")
+        file = source / 'file'
+        file.write_text('fixture', encoding='utf-8')
+        with mock.patch.object(os, 'scandir', side_effect=AssertionError('unexpected tree walk')):
+            self.assertEqual(('write', (str(self.second),), None), self.targets(f"cp -R '{file}' '{self.second}'"))
+
+    def test_copy_parents_checks_the_preserved_destination_path_for_regular_files(self):
+        source = self.first / 'tree'
+        source.mkdir()
+        (source / 'entry').write_text('fixture', encoding='utf-8')
+        target = self.second / self.first.name / 'tree'
+        (target / '.git').mkdir(parents=True)
+        for command in (
+            "cp --parents 'source dir/tree/entry' destination",
+            "cp --parents -t destination 'source dir/tree/entry'",
+            "cp -R --parents 'source dir/tree/entry' destination",
+        ):
+            with self.subTest(command=command), mock.patch.object(
+                os, 'scandir', side_effect=AssertionError('unexpected tree walk')
+            ):
+                self.assertEqual(('write', (str(self.second), str(target)), None), self.targets(command))
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows shell behavior')
+    def test_windows_cp_mv_reject_ambiguous_positional_arrays_instead_of_losing_paths(self):
+        destination = self.cwd / 'target'
+        destination.mkdir()
+        for verb in ('mv', 'cp'):
+            for comma in (',', ', ', ' ,', ' , '):
+                paths = f"'source dir/first.txt'{comma}'destination/second.txt'"
+                with self.subTest(verb=verb, comma=comma):
+                    with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                        self.targets(f"{verb} {paths} target")
+                    with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                        self.targets(f"{verb} -- {paths} target")
+                    expected = ((str(self.first), str(self.second), str(destination))
+                                if verb == 'mv' else (str(destination),))
+                    self.assertEqual(
+                        ('write', expected, None),
+                        self.targets(f"{verb} -LiteralPath {paths} -Destination target"),
+                    )
+        self.assertEqual(
+            ('write', (str(self.first), str(destination)), None),
+            self.targets("mv 'source dir/a,b.txt' target"),
+        )
+        self.assertEqual(
+            ('write', (str(destination),), None),
+            self.targets("cp 'source dir/a,b.txt' target"),
+        )
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows shell behavior')
+    def test_windows_single_operand_cp_mv_use_the_effective_current_directory(self):
+        source = "'../source dir/a.txt'"
+        for verb in ('mv', 'cp'):
+            with self.subTest(verb=verb):
+                expected = ((str(self.first), str(self.second)) if verb == 'mv' else (str(self.second),))
+                self.assertEqual(
+                    ('write', expected, None), self.targets(f'{verb} {source}', workdir=str(self.second)),
+                )
+                self.assertEqual(
+                    ('write', expected, None), self.targets(f'Set-Location destination; {verb} {source}'),
+                )
+                self.assertEqual(
+                    ('write', (str(self.first),), None),
+                    self.targets(f'{verb}.exe {source}', workdir=str(self.second)),
+                )
+                self.assertEqual(
+                    ('write', (str(self.first),), None),
+                    self.targets(f'{verb}.exe -- {source}', workdir=str(self.second)),
+                )
+                self.assertEqual(
+                    ('write', expected, None), self.targets(f'{verb} -- {source}', workdir=str(self.second)),
+                )
+                self.assertEqual(
+                    ('write', expected, None),
+                    self.targets(f'Set-Location destination; {verb} -- {source}'),
+                )
+                with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                    self.targets(f'{verb} "--" {source}', workdir=str(self.second))
+        self.assertEqual(('write', (str(self.cwd),), None), self.targets('cp destination/a.txt'))
+
+        lstat = Path.lstat
+        target = self.second / 'a.txt'
+
+        def virtual_link(path, *args, **kwargs):
+            if path == target:
+                return mock.Mock(st_mode=stat.S_IFLNK, st_file_attributes=0)
+            return lstat(path, *args, **kwargs)
+
+        with mock.patch.object(Path, 'lstat', virtual_link):
+            for arguments in (source, f'-- {source}'):
+                with self.subTest(arguments=arguments), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                    self.targets(f'cp {arguments}', workdir=str(self.second))
+
+    def test_nonrecursive_copies_check_effective_destination_entry_for_links(self):
+        target = self.second / 'a.txt'
+        lstat = Path.lstat
+        commands = (
+            "cp 'source dir/a.txt' destination",
+            "cp -t destination 'source dir/a.txt'",
+            "cp -tdestination 'source dir/a.txt'",
+            "Copy-Item -LiteralPath 'source dir/a.txt' -Destination destination",
+            "Copy-Item 'source dir/a.txt' destination",
+            "cpi -Path 'source dir/a.txt' -Destination destination",
+            "cpi 'source dir/a.txt' destination",
+            "Set-Location destination; Copy-Item '../source dir/a.txt'",
+        )
+        for mode, attributes in ((stat.S_IFLNK, 0), (stat.S_IFDIR, stat.FILE_ATTRIBUTE_REPARSE_POINT)):
+            def virtual_link(path, *args, **kwargs):
+                if path == target:
+                    return mock.Mock(st_mode=mode, st_file_attributes=attributes)
+                return lstat(path, *args, **kwargs)
+
+            with mock.patch.object(Path, 'lstat', virtual_link):
+                for command in commands:
+                    with self.subTest(command=command, mode=mode), self.assertRaisesRegex(
+                        ValueError, '^Invalid action target'
+                    ):
+                        self.targets(command)
+        with mock.patch.object(os, 'scandir', side_effect=AssertionError('unexpected tree walk')):
+            for command in commands:
+                with self.subTest(command=command):
+                    self.assertEqual(('write', (str(self.second),), None), self.targets(command))
+
     def test_powershell_transfer_routes_all_sources_and_only_one_destination(self):
         destination = self.cwd / 'target'
         destination.mkdir()
@@ -357,7 +571,7 @@ class ActionTargetsTest(unittest.TestCase):
             ('write', (str(destination),), None), self.targets(r'Copy-Item destination\ target'),
         )
         self.assertEqual(
-            ('write', (str(self.second), str(destination)), None),
+            ('write', (str(self.second), str(self.cwd), str(destination)), None),
             self.targets(r'Move-Item -Path:destination\ target'),
         )
 
@@ -864,6 +1078,44 @@ class ActionTargetsTest(unittest.TestCase):
             self.module.action_targets(str(self.cwd), 'Bash', {'command': 'git -c remote.origin.url=other push'},
                                        resolve_push=resolve)
         resolve.assert_not_called()
+
+    def test_github_push_addresses_allow_standard_ports_only(self):
+        for address, expected in (
+            ('https://github.com:443/team/project.git', 'team/project'),
+            ('ssh://git@github.com:22/team/project.git', 'team/project'),
+            ('https://github.com:444/team/project.git', None),
+            ('ssh://git@github.com:2222/team/project.git', None),
+            ('https://github.com.evil:443/team/project.git', None),
+            ('ssh://git@other.invalid:22/team/project.git', None),
+        ):
+            with self.subTest(address=address):
+                self.assertEqual(expected, self.module._github_url(address))
+
+    def test_git_push_recursion_options_follow_last_flag_and_operand_boundaries(self):
+        for flags in ('--recurse-submodules=on-demand', '--recurse-submodules only',
+                      '--no-recurse-submodules --recurse-submodules on-demand',
+                      '--recurse-submodules=no --recurse-submodules=only',
+                      '--recurse-submodule=on-demand', '--recurse-submodules'):
+            with self.subTest(flags=flags), self.assertRaises(ValueError):
+                self.targets(f'git push {flags}')
+        for flags in ('--recurse-submodules=no', '--recurse-submodules check',
+                      '--recurse-submodules=only --no-recurse-submodules'):
+            with self.subTest(flags=flags):
+                check = mock.Mock()
+                self.assertEqual(
+                    ('push', (str(self.second),), None),
+                    self.module.action_targets(str(self.cwd), 'Bash',
+                        {'command': f'git -C destination push {flags} origin'}, check_push=check),
+                )
+                check.assert_not_called()
+        for suffix in ('origin', '-- origin --recurse-submodules=only',
+                       '-o --recurse-submodules=only origin'):
+            with self.subTest(suffix=suffix):
+                check = mock.Mock()
+                self.module.action_targets(
+                    str(self.cwd), 'Bash', {'command': f'git -C destination push {suffix}'}, check_push=check,
+                )
+                check.assert_called_once_with(str(self.second))
 
     def test_push_literal_destinations_use_the_url_resolver_when_supplied(self):
         named = mock.Mock(return_value='owner/named')

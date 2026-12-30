@@ -143,11 +143,13 @@ class ActionReview(unittest.TestCase):
         self.finish(last)
         environment = dict(os.environ)
         for override in ('GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_CEILING_DIRECTORIES',
-                         'GIT_DISCOVERY_ACROSS_FILESYSTEM'):
+                         'GIT_DISCOVERY_ACROSS_FILESYSTEM', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY'):
             with self.subTest(override=override), patch.object(os, 'environ', {**environment, override: ''}):
                 result = self.edit(command=command, tool='Bash')
                 self.assertEqual('deny', result.get('permissionDecision'))
                 self.assertNotIn('token=', result['permissionDecisionReason'])
+                self.assertEqual({}, self.edit(command='git status', tool='Bash'))
+                self.assertEqual({}, self.edit(command=f"touch '{self.c / 'data.txt'}'", tool='Bash'))
 
         redirected = {**environment, 'GIT_DIR': str(self.b / '.git'), 'GIT_WORK_TREE': str(self.b)}
         with patch.object(os, 'environ', redirected):
@@ -263,6 +265,33 @@ class ActionReview(unittest.TestCase):
                     checked = set(map(lambda call: Path(call.args[0]), helper['project_dir'].call_args_list))
                 self.assertIn(protected, checked)
                 self.assertNotIn(ordinary, checked)
+
+    def test_directory_writes_review_only_the_affected_nested_projects(self):
+        source = self.b / 'tree'
+        destination = self.c / 'tree'
+        source_project = source / 'protected'
+        destination_project = destination / 'protected'
+        unrelated = self.c / 'other'
+        env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        for project, rule in (
+            (source_project, 'SOURCE_SUBPROJECT'),
+            (destination_project, 'DESTINATION_SUBPROJECT'),
+            (unrelated, 'UNRELATED_DESTINATION'),
+        ):
+            project.mkdir(parents=True)
+            subprocess.run(['git', 'init', '-q', str(project)], env=env, check=True, capture_output=True)
+            self.reject(project, rule)
+        paths = f"'{source}' '{self.c}'"
+        for command, source_checked, destination_checked in (
+            (f"chmod -R u+x '{source}'", True, False),
+            (f'mv {paths}', True, True),
+            (f'cp -R {paths}', False, True),
+        ):
+            with self.subTest(command=command):
+                page, _ = self.pages(self.blocked(command=command, tool='Bash'))
+                self.assertEqual(source_checked, 'SOURCE_SUBPROJECT' in page)
+                self.assertEqual(destination_checked, 'DESTINATION_SUBPROJECT' in page)
+                self.assertNotIn('UNRELATED_DESTINATION', page)
 
     def test_conflict_or_uncertainty_never_issues_receipt(self):
         self.reject(self.b, 'Do not publish test data')
@@ -479,6 +508,85 @@ class ActionReview(unittest.TestCase):
                 self.assertIn('полный URL PR', reason)
                 self.assertNotIn(argument, reason)
                 self.assertNotIn('token=', reason)
+
+    def test_github_push_standard_ports_work_for_urls_origin_and_pushurl(self):
+        env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        stage = 'https://github.com:443/team/stage.git'
+        https = 'https://github.com:443/team/target.git'
+        ssh = 'ssh://git@github.com:22/team/target.git'
+        for folder, url in ((self.a, stage), (self.b, https)):
+            subprocess.run(['git', 'init', '-q', str(folder)], env=env, check=True, capture_output=True)
+            subprocess.run(['git', '-C', str(folder), 'remote', 'add', 'origin', url],
+                           env=env, check=True, capture_output=True)
+        subprocess.run(['git', '-C', str(self.a), 'remote', 'set-url', '--push', 'origin', ssh],
+                       env=env, check=True, capture_output=True)
+        self.reject(self.b, 'STANDARD_PORT_TARGET')
+        for address in (https, ssh, 'origin'):
+            with self.subTest(address=address):
+                token = self.blocked(command=f'git push {address} HEAD', tool='Bash')
+                self.assertIn('STANDARD_PORT_TARGET', self.read(token, cwd=str(self.b))['page'])
+        for address in ('https://github.com:444/team/target.git', 'ssh://git@other.invalid:22/team/target.git'):
+            with self.subTest(address=address):
+                self.assertEqual({}, self.edit(command=f'git push {address} HEAD', tool='Bash'))
+
+    def test_git_push_effective_recursive_settings_fail_closed_before_receipt(self):
+        env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        empty_config = self.root / 'empty-config'
+        empty_config.write_text('', encoding='utf-8')
+        env.update(GIT_CONFIG_GLOBAL=str(empty_config), GIT_CONFIG_SYSTEM=str(empty_config))
+
+        def metadata(folder, *args):
+            subprocess.run(['git', '-C', str(folder), *args], env=env, check=True, capture_output=True)
+
+        for folder in (self.a, self.b):
+            metadata(folder, 'init', '-q')
+        metadata(self.a, 'remote', 'add', 'fixture', '../b')
+        nested = self.a / 'nested'
+        nested.mkdir()
+        prefix = f"git -C '{nested}' push"
+        def action(flags=''):
+            return self.edit(command=f'{prefix} {flags} fixture HEAD', tool='Bash')
+
+        def denied(flags=''):
+            result = action(flags)
+            self.assertEqual('deny', result.get('permissionDecision'))
+            self.assertNotIn('token=', result['permissionDecisionReason'])
+
+        with patch.object(os, 'environ', env):
+            self.assertEqual({}, action())
+            metadata(self.a, 'config', '--local', 'submodule.recurse', 'true')
+            denied()
+            self.assertEqual({}, action('--no-recurse-submodules'))
+            metadata(self.a, 'config', '--local', 'push.recurseSubmodules', 'check')
+            self.assertEqual({}, action())
+            metadata(self.a, 'config', '--local', 'push.recurseSubmodules', 'only')
+            denied()
+            self.assertEqual({}, action('--recurse-submodules no'))
+            metadata(self.a, 'config', '--local', 'push.recurseSubmodules', 'invalid')
+            denied()
+            metadata(self.a, 'config', '--local', 'push.recurseSubmodules', 'no')
+            with patch.object(os, 'environ', {**env, 'GIT_CONFIG_COUNT': '1',
+                              'GIT_CONFIG_KEY_0': 'push.recurseSubmodules', 'GIT_CONFIG_VALUE_0': 'on-demand'}):
+                denied()
+                self.assertEqual({}, action('--recurse-submodules=check'))
+            calls = self.api['action_reviews']().before.__globals__
+            git_metadata = calls['git_metadata']
+            def failing_config(helper, folder, *args):
+                if args and args[0] == 'config' and 'recursesubmodules' in args[-1]:
+                    return subprocess.CompletedProcess(args, 128, b'', b'confidential diagnostic')
+                return git_metadata(helper, folder, *args)
+            with patch.dict(calls, {'git_metadata': failing_config}):
+                denied()
+
+            self.reject(self.a, 'RECURSION_REVIEW_REQUIRED')
+            self.plan(self.a)
+            _, last = self.pages(self.blocked(command=f'{prefix}  fixture HEAD', tool='Bash'))
+            self.finish(last)
+            metadata(self.a, 'config', '--local', 'push.recurseSubmodules', 'on-demand')
+            denied()
+            metadata(self.a, 'config', '--local', 'push.recurseSubmodules', 'no')
+            self.assertEqual({}, action())
+            self.blocked(command=f'{prefix}  fixture HEAD', tool='Bash')
 
     def test_named_push_destination_and_changed_remote(self):
         self.reject(self.b, 'UPSTREAM_ONLY')

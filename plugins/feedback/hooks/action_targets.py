@@ -1,4 +1,5 @@
 """Find Feedback scopes for a bounded set of native Codex tool inputs."""
+from dataclasses import dataclass
 import ntpath
 import os
 from pathlib import Path
@@ -97,7 +98,7 @@ _WORD_PART = re.compile(r"""'([^']*)'|"([^"]*)" """.rstrip())
 _GIT_STAGES = {'add': 'write', 'commit': 'commit', 'push': 'push', 'merge': 'merge'}
 _GIT_REPOSITORY_ENV = {
     'GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_CEILING_DIRECTORIES',
-    'GIT_DISCOVERY_ACROSS_FILESYSTEM',
+    'GIT_DISCOVERY_ACROSS_FILESYSTEM', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY',
 }
 _PS_PATH = {'-path', '-literalpath', '-filepath', '-pspath', '-lp'}
 _PS_TARGET = {'-destination', '-dest'}
@@ -111,11 +112,14 @@ _PS_FLAGS = {
     '-append', '-force', '-noclobber', '-nonewline', '-passthru', '-recurse',
     '-asbytestream', '-confirm', '-whatif', '-verbose', '-debug',
 }
+_PS_TRANSFER_ALIASES = {'cp': 'copy-item', 'copy': 'copy-item', 'cpi': 'copy-item',
+                        'mv': 'move-item', 'move': 'move-item', 'mi': 'move-item',
+                        'ren': 'rename-item', 'rni': 'rename-item'}
 _PS_WRITE = {
     'set-content', 'add-content', 'clear-content', 'out-file',
     'remove-item', 'copy-item', 'move-item', 'rename-item', 'new-item',
     'export-csv', 'export-clixml', 'sc', 'ac', 'ni', 'ri', 'del',
-    'copy', 'move', 'ren', 'erase', 'rd',
+    'copy', 'move', 'ren', 'cpi', 'mi', 'rni', 'erase', 'rd',
 }
 _POSIX_WRITE = {
     'touch', 'mkdir', 'rmdir', 'rm', 'cp', 'mv', 'tee', 'install',
@@ -123,6 +127,16 @@ _POSIX_WRITE = {
 }
 _DELETE_COMMANDS = {'rm', 'rmdir', 'remove-item', 'ri', 'del', 'erase', 'rd'}
 _PS_PATH_ARRAY = re.compile(r''',(?=(?:[^'"\n]|'[^']*'|"[^"]*")*$)''')
+
+
+@dataclass(frozen=True)
+class _TreeTransfer:
+    verb: str
+    sources: list[str]
+    target: str
+    directory_target: bool | None = None
+    parents: bool = False
+    recursive: bool = True
 
 
 class RepositoryRequired(ValueError):
@@ -207,25 +221,31 @@ def _directory(path, *, existing=False):
     return nearest
 
 
-def _recursive_delete_scopes(path, directory, has_path_scope):
-    """Find nested checkout markers without reading the deleted files."""
+def _existing_path_info(path):
     try:
         info = path.lstat()
     except FileNotFoundError:
-        return
+        return None
     except OSError:
         raise ValueError(_INVALID) from None
     if _is_link(info):
         raise ValueError(_INVALID)
-    if not stat.S_ISDIR(info.st_mode):
+    return info
+
+
+def _recursive_tree_scopes(path, directory, has_path_scope, *, include_parent=False, copy_source=None):
+    """Find nested checkout markers without reading file contents."""
+    info = _existing_path_info(path)
+    if info is None or not stat.S_ISDIR(info.st_mode):
         return
     try:
         # Match project_dir's canonical spelling, including Windows short names.
         directory = _directory(directory.resolve(strict=True), existing=True)
-        yield _directory(directory.parent, existing=True)
-        pending = [directory]
+        if include_parent:
+            yield _directory(directory.parent, existing=True)
+        pending = [(directory, copy_source)]
         while pending:
-            current = pending.pop()
+            current, source = pending.pop()
             info = current.lstat()
             if _is_link(info) or not stat.S_ISDIR(info.st_mode):
                 raise ValueError(_INVALID)
@@ -247,7 +267,12 @@ def _recursive_delete_scopes(path, directory, has_path_scope):
                             or (name in {'objects', 'refs'} and is_directory)):
                         bare_markers.add(name)
                     if is_directory:
-                        pending.append(current / entry.name)
+                        counterpart = None if source is None else source / entry.name
+                        if counterpart is not None:
+                            source_info = _existing_path_info(counterpart)
+                            if source_info is None or not stat.S_ISDIR(source_info.st_mode):
+                                continue
+                        pending.append((current / entry.name, counterpart))
             # The enclosing checkout already accounts for its .git directory.
             if checkout or (os.path.normcase(current.name) != '.git' and (
                 len(bare_markers) == 3 or (has_path_scope is not None and has_path_scope(current))
@@ -389,7 +414,7 @@ def _ps_transfer_arguments(args):
     return groups
 
 
-def _ps_transfer_paths(verb, source, destination, positional):
+def _ps_transfer_paths(verb, source, destination, positional, *, recursive):
     if len(source) > 1 or len(destination) > 1:
         raise ValueError(_INVALID)
     if not source:
@@ -397,16 +422,19 @@ def _ps_transfer_paths(verb, source, destination, positional):
     if not source or len(positional) > 1 or (destination and positional):
         raise ValueError(_INVALID)
     sources = _PS_PATH_ARRAY.split(source[0])
+    if verb == 'rename-item' and (not (destination or positional) or len(sources) != 1):
+        raise ValueError(_INVALID)
     target = _PS_PATH_ARRAY.split((destination or positional or ['.'])[0])
     if len(target) != 1 or any(path.startswith('-') or not _argument(path).strip() for path in sources + target):
         raise ValueError(_INVALID)
-    return target if verb in {'copy-item', 'copy'} else sources + target
+    return _TreeTransfer(verb, sources, target[0], recursive=verb != 'copy-item' or recursive)
 
 
 def _ps_paths(verb, args, *, recursive_delete=False):
     fields = {}
     positional = []
-    transfer = verb in {'copy-item', 'move-item', 'copy', 'move'}
+    transfer = verb in {'copy-item', 'move-item', 'rename-item'}
+    recursive_transfer = False
     if transfer or recursive_delete:
         if not _POSIX_SHELL:
             args = _windows_literal_arguments(args)
@@ -418,11 +446,13 @@ def _ps_paths(verb, args, *, recursive_delete=False):
             continue
         key = raw.lower().partition(':')[0]
         if key in _PS_FLAGS:
+            recursive_transfer |= key == '-recurse'
             continue
         if key not in _PS_PATH | _PS_TARGET | _PS_VALUE:
             raise ValueError(_INVALID)
         _, colon, value = raw.partition(':')
-        if not colon or (not value and (transfer or recursive_delete) and key in _PS_PATH | _PS_TARGET):
+        path_field = key in _PS_PATH | _PS_TARGET or (verb == 'rename-item' and key == '-newname')
+        if not colon or (not value and (transfer or recursive_delete) and path_field):
             value = next(args, None)
         if not value or value.startswith('-') or key in fields:
             raise ValueError(_INVALID)
@@ -430,9 +460,11 @@ def _ps_paths(verb, args, *, recursive_delete=False):
     source = [value for key, value in fields.items() if key in _PS_PATH]
     if transfer:
         destination = [value for key, value in fields.items() if key in _PS_TARGET]
-        return _ps_transfer_paths(verb, source, destination, positional)
-    if verb in {'rename-item', 'ren'}:
-        return source or positional[:1]
+        if verb == 'rename-item':
+            if destination:
+                raise ValueError(_INVALID)
+            destination = [fields['-newname']] if '-newname' in fields else []
+        return _ps_transfer_paths(verb, source, destination, positional, recursive=recursive_transfer)
     if recursive_delete and (
         not (source or positional) or len(source) > 1 or len(positional) > 1 or (source and positional)
     ):
@@ -453,7 +485,74 @@ def _attached_option_value(raw, prefix):
     raise ValueError(_INVALID)
 
 
-def _posix_transfers(verb, args):
+def _transfer_receiver(base, transfer):
+    target = _literal_path(base, _path_argument(transfer.target))
+    _directory(target)
+    target_info = _existing_path_info(target)
+    is_directory = target_info is not None and stat.S_ISDIR(target_info.st_mode)
+    container = transfer.directory_target
+    if container is None:
+        container = is_directory or len(transfer.sources) > 1
+    if container and target_info is not None and not is_directory:
+        raise ValueError(_INVALID)
+    return target, container
+
+
+def _tree_transfer_paths(base, transfer):
+    copying = transfer.verb in {'cp', 'copy-item'}
+    if transfer.verb != 'rename-item':
+        target, container = _transfer_receiver(base, transfer)
+        if copying and not transfer.recursive and not container:
+            yield target, False, False, None
+            return
+    sources = []
+    for raw in transfer.sources:
+        spelling = _path_argument(raw)
+        path = _literal_path(base, spelling)
+        if copying:
+            recursive = False
+            known_directory = None
+            if transfer.recursive:
+                source_directory = _directory(path)
+                info = _existing_path_info(path)
+                if info is not None and stat.S_ISDIR(info.st_mode):
+                    known_directory = source_directory
+                recursive = info is None or known_directory is not None
+            sources.append((spelling, path, recursive, known_directory))
+        else:
+            yield path, True, True, None
+            sources.append((spelling, path, True, None))
+
+    if transfer.verb == 'rename-item':
+        raw_target = _path_argument(transfer.target)
+        name = Path(raw_target)
+        if name.anchor or len(name.parts) != 1 or name.name in {'', '.', '..'}:
+            raise ValueError(_INVALID)
+        yield _literal_path(sources[0][1].parent, raw_target), True, True, None
+        return
+
+    if container:
+        yield target, False, False, None
+    for spelling, source, recursive, known_directory in sources:
+        affected = target
+        normalized = spelling.replace('\\', '/') if os.name == 'nt' else spelling
+        contents = transfer.verb == 'cp' and (
+            normalized.rstrip('/') == '.' or normalized.rstrip('/').endswith('/.')
+        )
+        if container:
+            if transfer.parents:
+                relative = Path(spelling)
+                if relative.anchor or '..' in relative.parts:
+                    raise ValueError(_INVALID)
+                affected /= relative
+            elif not contents:
+                if source.name in {'', '.', '..'}:
+                    raise ValueError(_INVALID)
+                affected /= source.name
+        yield affected, recursive, not copying and not container, known_directory
+
+
+def _posix_transfers(verb, args, *, windows_alias=False):
     """Parse GNU transfer options without confusing option values with destinations."""
     short_values = 'tS' + ('mog' if verb == 'install' else '')
     short_flags = 'bTv' + {
@@ -478,20 +577,33 @@ def _posix_transfers(verb, args):
     destination = None
     no_target_directory = False
     install_directories = False
+    recursive_copy = parents = False
+    windows_implicit_target = windows_alias
+    stop_at_first_path = 'POSIXLY_CORRECT' in os.environ
     args = iter(args)
     for raw in args:
         token = _argument(raw)
         if token == '--':
+            if windows_alias and raw != '--':
+                raise ValueError(_INVALID)
             paths.extend(args)
             break
         if not token.startswith('-') or token == '-':
             paths.append(raw)
+            if stop_at_first_path:
+                paths.extend(args)
+                break
             continue
+        windows_implicit_target = False
         if token.startswith('--'):
             flag, equals, _ = token.partition('=')
             if flag in long_flags:
+                if flag in {'--help', '--version'}:
+                    return []
                 no_target_directory |= flag == '--no-target-directory'
                 install_directories |= verb == 'install' and flag == '--directory'
+                recursive_copy |= verb == 'cp' and flag in {'--recursive', '--archive'}
+                parents |= flag == '--parents'
                 continue
             if flag not in long_values:
                 raise ValueError(_INVALID)
@@ -508,6 +620,7 @@ def _posix_transfers(verb, args):
                     raise ValueError(_INVALID)
                 no_target_directory |= letter == 'T'
                 install_directories |= verb == 'install' and letter == 'd'
+                recursive_copy |= verb == 'cp' and letter in 'arR'
             else:
                 continue
         value = _attached_option_value(raw, prefix) if value_attached else next(args, None)
@@ -517,10 +630,19 @@ def _posix_transfers(verb, args):
             if destination is not None or not _argument(value):
                 raise ValueError(_INVALID)
             destination = value
+    if windows_alias and destination is None and not no_target_directory and any(
+        len(_PS_PATH_ARRAY.split(raw)) > 1 for raw in paths
+    ):
+        # A PowerShell array and GNU operands can refer to different files.
+        raise ValueError(_INVALID)
+    if windows_implicit_target and len(paths) == 1:
+        return _TreeTransfer(_PS_TRANSFER_ALIASES[verb], paths, '.', True, recursive=verb == 'mv')
     if destination is not None:
         if no_target_directory or install_directories or not paths:
             raise ValueError(_INVALID)
-        return paths + [destination] if verb == 'mv' else [destination]
+        if verb in {'cp', 'mv'}:
+            return _TreeTransfer(verb, paths, destination, True, parents, verb == 'mv' or recursive_copy)
+        return [destination]
     if install_directories:
         if no_target_directory or not paths:
             raise ValueError(_INVALID)
@@ -529,6 +651,14 @@ def _posix_transfers(verb, args):
         if no_target_directory:
             raise ValueError(_INVALID)
         return ['.']
+    if verb in {'cp', 'mv'} and len(paths) >= 2:
+        directory_target = True if len(paths) > 2 or parents else None
+        if no_target_directory:
+            if directory_target:
+                raise ValueError(_INVALID)
+            directory_target = False
+        return _TreeTransfer(verb, paths[:-1], paths[-1], directory_target, parents,
+                             verb == 'mv' or recursive_copy)
     return paths if verb == 'mv' else paths[-1:]
 
 
@@ -543,6 +673,8 @@ def _posix_permission_paths(verb, args):
     mode_clause = r'(?:[ugoa]*(?:[-+=](?:[rwxXst]*|[ugo]))+|[-+=][0-7]+)'
     paths = []
     reference = negative_mode = False
+    recursive = False
+    stop_at_first_path = 'POSIXLY_CORRECT' in os.environ
     args = iter(args)
     for raw in args:
         token = _argument(raw)
@@ -551,6 +683,9 @@ def _posix_permission_paths(verb, args):
             break
         if not token.startswith('-') or token == '-':
             paths.append(raw)
+            if stop_at_first_path:
+                paths.extend(args)
+                break
         elif token.startswith('--'):
             flag, equals, attached = token.partition('=')
             if flag in value_flags:
@@ -563,14 +698,23 @@ def _posix_permission_paths(verb, args):
                     reference = True
             elif equals or flag not in long_flags:
                 raise ValueError(_INVALID)
+            elif flag in {'--help', '--version'}:
+                return [], False
+            else:
+                recursive |= flag == '--recursive'
         elif verb == 'chmod' and not paths and re.fullmatch(rf'{mode_clause}(?:,{mode_clause})*', token):
             paths.append(raw)
             negative_mode = True
+            if stop_at_first_path:
+                paths.extend(args)
+                break
         elif any(letter not in short_flags for letter in token[1:]):
             raise ValueError(_INVALID)
+        else:
+            recursive |= 'R' in token
     if reference and negative_mode:
         raise ValueError(_INVALID)
-    return paths if reference else paths[1:]
+    return (paths if reference else paths[1:]), recursive
 
 
 def _posix_removal(args):
@@ -604,11 +748,9 @@ def _posix_removal(args):
     return paths, recursive
 
 
-def _posix_paths(verb, args):
+def _posix_paths(verb, args, *, windows_alias=False):
     if verb in {'cp', 'mv', 'ln', 'install'}:
-        return _posix_transfers(verb, args)
-    if verb in {'chmod', 'chown', 'chgrp'}:
-        return _posix_permission_paths(verb, args)
+        return _posix_transfers(verb, args, windows_alias=windows_alias)
     paths = []
     value_flags = {'mkdir': {'-m', '--mode'},
                    'touch': {'-r', '-t', '-d', '--date', '--reference'},
@@ -629,17 +771,30 @@ def _posix_paths(verb, args):
 def _push_remote(args):
     named = None
     positional = None
+    recursion = None
     args = iter(args)
     for raw in args:
         token = _argument(raw)
         if token == '--':
             positional = positional if positional is not None else next(args, None)
             break
-        flag, equals, _ = token.partition('=')
+        flag, equals, attached = token.partition('=')
         if flag == '--repo':
             named = _attached_option_value(raw, flag + equals) if equals else next(args, '')
+        elif flag == '--recurse-submodules':
+            recursion = attached if equals else _argument(next(args, ''))
+            if recursion not in {'no', 'check', 'on-demand', 'only'}:
+                raise ValueError(_INVALID)
+        elif flag == '--no-recurse-submodules':
+            if equals:
+                raise ValueError(_INVALID)
+            recursion = 'no'
+        elif flag.startswith('--') and any(
+            name.startswith(flag) for name in ('--recurse-submodules', '--no-recurse-submodules')
+        ):
+            raise ValueError(_INVALID)
         elif not equals and (
-            flag in {'--receive-pack', '--exec', '--push-option', '--recurse-submodules'}
+            flag in {'--receive-pack', '--exec', '--push-option'}
             or re.fullmatch(r'-[vnquf4d6]*o', flag)
         ):
             if next(args, None) is None:
@@ -647,12 +802,14 @@ def _push_remote(args):
         elif not token.startswith('-') and positional is None:
             positional = raw
     raw = named if positional is None else positional
+    if recursion in {'on-demand', 'only'}:
+        raise ValueError(_INVALID)
     if raw is None:
-        return None
+        return None, recursion
     remote = _path_argument(raw)
     if not remote or remote.startswith('-'):
         raise ValueError(_INVALID)
-    return remote
+    return remote, recursion
 
 
 def _git_action(args, *, resolving):
@@ -687,7 +844,7 @@ def _github_url(value, *, pull_request=False):
     if pull_request:
         pattern = r'https://github\.com/([^/]+/[^/]+)/pull/[1-9][0-9]*/?'
     else:
-        pattern = r'(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+)/?'
+        pattern = r'(?:https://github\.com(?::443)?/|git@github\.com:|ssh://git@github\.com(?::22)?/)([^/]+/[^/]+)/?'
     match = re.fullmatch(pattern, value)
     if not match:
         return None
@@ -788,7 +945,8 @@ def _without_deletion_operands(tokens, paths):
             yield raw
 
 
-def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additions, push_sources, has_path_scope):
+def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, check_push, additions,
+                   push_sources, has_path_scope):
     stages, directories, repositories = [], [], []
     changes = []
     pipeline = []
@@ -826,6 +984,7 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additi
         may_push = False
         deleting = verb in _DELETE_COMMANDS
         recursive_delete = False
+        recursive_permissions = False
         ps_recurse = deleting and any(raw.partition(':')[0].lower() == '-recurse' for raw in args)
         invalid = any(kind == 'invalid' for kind, _ in tokens)
         if verb in {'cd', 'chdir', 'set-location', 'push-location', 'pop-location', 'pushd', 'popd'}:
@@ -849,10 +1008,10 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additi
             if invalid:
                 raise ValueError(_INVALID)
             resolving = resolve_push is not None or resolve_push_url is not None
-            stage, git_changes, push_remote = _git_action(args, resolving=resolving)
+            stage, git_changes, push_args = _git_action(args, resolving=resolving)
             if stage is None and not _POSIX_SHELL:
                 # Escaped whitespace must not hide a Windows Git write after -C PATH\.
-                stage, git_changes, push_remote = _git_action(_windows_literal_arguments(args), resolving=resolving)
+                stage, git_changes, push_args = _git_action(_windows_literal_arguments(args), resolving=resolving)
             if stage:
                 check_git_repository_environment(os.environ)
         elif verb == 'gh':
@@ -865,12 +1024,16 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additi
         ):
             stage = 'write'
             recursive_delete = ps_recurse
-            paths = _ps_paths({'cp': 'copy', 'mv': 'move'}.get(verb, verb), args, recursive_delete=recursive_delete)
+            paths = _ps_paths(_PS_TRANSFER_ALIASES.get(verb, verb), args, recursive_delete=recursive_delete)
         elif verb == 'rm':
             stage = 'write'
             paths, recursive_delete = _posix_removal(args)
+        elif verb in {'chmod', 'chown', 'chgrp'}:
+            stage = 'write'
+            paths, recursive_permissions = _posix_permission_paths(verb, args)
         elif verb in _POSIX_WRITE:
-            stage, paths = 'write', _posix_paths(verb, args)
+            windows_alias = os.name == 'nt' and _argument(words[0]).lower() in {'cp', 'mv'}
+            stage, paths = 'write', _posix_paths(verb, args, windows_alias=windows_alias)
         if deleting and paths:
             pipeline[-1] = ' '.join(_without_deletion_operands(tokens, set(paths)))
 
@@ -883,14 +1046,18 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additi
             base = _directory(_literal_path(base, workdir), existing=True)
         for change in changes:
             base = _directory(_literal_path(base, _path_argument(change)), existing=True)
-        def add_target(raw, *, observe=True, recursive=False):
-            path = _literal_path(base, _path_argument(raw))
+        def add_path(path, *, observe=True, recursive=False, include_parent=False, copy_source=None):
             directory = _directory(path)
             directories.append(directory)
             if recursive:
-                directories.extend(_recursive_delete_scopes(path, directory, has_path_scope))
+                directories.extend(_recursive_tree_scopes(
+                    path, directory, has_path_scope, include_parent=include_parent, copy_source=copy_source,
+                ))
             if observe and additions is not None:
                 additions.setdefault(directory, []).append((path, ' | '.join(pipeline).splitlines()))
+
+        def add_target(raw, **kwargs):
+            add_path(_literal_path(base, _path_argument(raw)), **kwargs)
 
         if stage:
             stages.append((stage, verb == 'gh'))
@@ -899,14 +1066,28 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additi
                 for change in git_changes:
                     git_base = _directory(_literal_path(git_base, _path_argument(change)), existing=True)
                 directories.append(git_base)
+            elif isinstance(paths, _TreeTransfer):
+                earlier_writes = tuple(directories)
+                for path, recursive, include_parent, copy_source in _tree_transfer_paths(base, paths):
+                    # A prior write in the same shell command can change the copied tree.
+                    if copy_source is not None and any(
+                        copy_source.is_relative_to(folder) or folder.is_relative_to(copy_source)
+                        for folder in earlier_writes
+                    ):
+                        copy_source = None
+                    add_path(path, recursive=recursive, include_parent=include_parent, copy_source=copy_source)
             elif paths:
                 for path in paths:
-                    add_target(path, observe=not deleting, recursive=recursive_delete)
+                    add_target(path, observe=not deleting, recursive=recursive_delete or recursive_permissions,
+                               include_parent=recursive_delete)
             else:
                 directories.append(_directory(base, existing=True))
             if may_push and push_sources is not None:
                 push_sources.add(str(directories[-1]))
             if stage == 'push':
+                push_remote, recursion = push_args
+                if recursion is None and check_push is not None:
+                    check_push(str(directories[-1]))
                 named = (
                     push_remote is None or re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9._/-]*', push_remote)
                 )
@@ -932,7 +1113,7 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additi
 
 def action_targets(
     cwd: str, tool_name: str, tool_input: dict, *,
-    resolve_push=None, resolve_push_url=None, additions=None, push_sources=None, has_path_scope=None,
+    resolve_push=None, resolve_push_url=None, check_push=None, additions=None, push_sources=None, has_path_scope=None,
 ) -> tuple[str, tuple[str, ...], str | None] | None:
     """Return the stage, directories and GitHub repository or '?' for an opaque ID.
 
@@ -993,7 +1174,8 @@ def action_targets(
                     additions.setdefault(directory, []).append((path, rows.get(raw, ())))
         else:
             stages, directories, repositories = _shell_targets(
-                cwd, command, workdir, resolve_push, resolve_push_url, additions, push_sources, has_path_scope,
+                cwd, command, workdir, resolve_push, resolve_push_url, check_push, additions, push_sources,
+                has_path_scope,
             )
     if not stages:
         return None

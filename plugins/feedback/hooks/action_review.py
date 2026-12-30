@@ -49,6 +49,31 @@ def git_lines(helper, directory, *args):
     return [] if proc.returncode else proc.stdout.decode('utf-8').splitlines()
 
 
+def check_push_recursion(helper, directory):
+    """Validate the effective recursion settings before resolving a single recipient."""
+    proc = git_metadata(helper, directory, 'config', '--includes', '--null', '--get-regexp',
+                        r'^(push\.recursesubmodules|submodule\.recurse)$')
+    if proc.returncode == 1 and not (proc.stdout or proc.stderr):
+        return
+    if proc.returncode or proc.stderr or not proc.stdout.endswith(b'\0'):
+        raise ValueError('Unable to verify Git push recursion')
+    settings = {}
+    for row in proc.stdout[:-1].split(b'\0'):
+        key, separator, value = row.partition(b'\n')
+        if key not in {b'push.recursesubmodules', b'submodule.recurse'}:
+            raise ValueError('Invalid Git push recursion setting')
+        settings[key] = value if separator else None
+    if b'push.recursesubmodules' in settings:
+        if settings[b'push.recursesubmodules'] not in {b'no', b'check'}:
+            raise ValueError('Git push recursion may write to additional repositories')
+    elif b'submodule.recurse' in settings:
+        # Let Git parse its boolean syntax and select the last effective value.
+        recursive = git_metadata(helper, directory, 'config', '--includes', '--type=bool', '--get',
+                                 'submodule.recurse')
+        if recursive.returncode or recursive.stderr or recursive.stdout.strip() != b'false':
+            raise ValueError('Unable to exclude recursion into Git submodule repositories')
+
+
 def matches_repository(helper, directory, repository):
     remotes = git_lines(helper, directory, 'remote', 'get-url', 'origin')
     return bool(remotes and targets['_github_url'](remotes[0].casefold()) == repository.casefold())
@@ -459,6 +484,7 @@ class ActionReviews:
                                                push_destination(self.reader(), path, remote),
                                                resolve_push_url=lambda path, remote:
                                                explicit_push_destination(self.reader(), path, remote),
+                                               check_push=lambda path: check_push_recursion(self.reader(), path),
                                                push_sources=push_sources, has_path_scope=has_path_scope)
             if action is None:
                 return {}
