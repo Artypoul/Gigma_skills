@@ -43,6 +43,22 @@ class ActionTargetsTest(unittest.TestCase):
             self.module.action_targets(str(self.cwd), 'apply_patch', {'command': command}),
         )
 
+    def test_patch_payload_fields_route_files_and_additions(self):
+        patch = '*** Begin Patch\n*** Add File: source dir/item\n+hello\n*** End Patch'
+        for field in ('patch', 'input', 'command'):
+            with self.subTest(field=field):
+                additions = {}
+                targets = self.module.action_targets(
+                    str(self.cwd), 'apply_patch', {field: patch}, additions=additions,
+                )
+                self.assertEqual(('write', (str(self.first),), None), targets)
+                self.assertEqual({self.first: [(self.first / 'item', [('hello', True)])]}, additions)
+        for payload in ({}, {'patch': ''}, {'input': '  '}, {'input': None}, {'patch': 42},
+                        {'input': patch, 'patch': patch}, {'input': patch, 'command': ''},
+                        {'patch': 'bad', 'command': patch}):
+            with self.subTest(payload=payload), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.module.action_targets(str(self.cwd), 'apply_patch', payload)
+
     def test_shell_redirection_and_named_powershell_targets(self):
         expected = ('write', (str(self.first), str(self.second)), None)
         self.assertEqual(expected, self.targets(
@@ -192,6 +208,82 @@ class ActionTargetsTest(unittest.TestCase):
                          self.targets("cd 'source dir' && mv item ../destination/new"))
         self.assertEqual(('write', (str(self.first), str(self.second)), None),
                          self.targets("Set-Content -LiteralPath 'source dir/item',destination/new -Value test"))
+
+    def test_redirected_directory_change_uses_old_then_new_directory(self):
+        additions = {}
+        self.assertEqual(
+            ('write', (str(self.first), str(self.second)), None),
+            self.module.action_targets(str(self.first), 'Bash',
+                                       {'command': 'cd ../destination > trace.log && touch created.txt'},
+                                       additions=additions),
+        )
+        self.assertEqual(
+            {self.first: [self.first / 'trace.log'], self.second: [self.second / 'created.txt']},
+            {directory: [path for path, _ in entries] for directory, entries in additions.items()},
+        )
+        for command in (
+            'cd ../destination extra > trace.log && touch created.txt',
+            'cd ../destination > trace.log | touch created.txt',
+            'git status || cd ../destination > trace.log',
+        ):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.module.action_targets(str(self.first), 'Bash', {'command': command})
+
+    def test_write_after_conditional_directory_change_requires_determinate_directory(self):
+        cd = 'git diff --quiet && cd ../destination > trace.log'
+        for prefix in (cd, f'{cd} && git status && git diff'):
+            for separator in ('; ', '\n'):
+                with self.subTest(prefix=prefix, separator=separator):
+                    with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                        self.module.action_targets(
+                            str(self.first), 'Bash', {'command': f'{prefix}{separator}touch created.txt'},
+                        )
+            with self.subTest(prefix=prefix):
+                self.assertEqual(
+                    ('write', (str(self.first), str(self.second)), None),
+                    self.module.action_targets(
+                        str(self.first), 'Bash', {'command': f'{prefix} && touch created.txt'},
+                    ),
+                )
+        self.assertIsNone(self.module.action_targets(
+            '', 'Bash', {'command': 'git diff --quiet && cd ../destination; git status'},
+        ))
+
+    def test_gh_create_tracks_source_of_possible_push_without_changing_targets(self):
+        for command, expected_sources in (
+            ('gh pr create -R team/target', {str(self.second)}),
+            ('gh pr new -R team/target --body --head', {str(self.second)}),
+            ('gh pr create -R team/target --title "-H"', {str(self.second)}),
+            ('gh pr create -R team/target --head=', {str(self.second)}),
+            ('gh pr create -R team/target --head --title', {str(self.second)}),
+            ('gh pr create -R team/target --head feature --head=', {str(self.second)}),
+            ('gh pr create -R team/target --head="$branch"', {str(self.second)}),
+            ('gh pr create -R team/target --head my-org:topic/branch', set()),
+            ('gh pr new -R team/target -Htopic', set()),
+            ('gh pr create -R team/target -dH topic', set()),
+            ('gh pr create -R team/target --head=topic', set()),
+            ('gh pr create -R team/target --help', set()),
+            ('gh pr view -R team/target', set()),
+            ('gh pr merge -R team/target 1', set()),
+        ):
+            with self.subTest(command=command):
+                command = f'cd ../destination > trace.log && {command}'
+                current = self.module.action_targets(str(self.first), 'Bash', {'command': command})
+                push_sources = set()
+                actual = self.module.action_targets(
+                    str(self.first), 'Bash', {'command': command}, push_sources=push_sources,
+                )
+                self.assertEqual(current, actual)
+                self.assertEqual(expected_sources, push_sources)
+
+    def test_pure_gh_reads_leave_possible_push_sources_empty(self):
+        for command in ('gh pr list', 'gh pr create --help', 'gh pr new --help'):
+            with self.subTest(command=command):
+                push_sources = set()
+                self.assertIsNone(self.module.action_targets(
+                    '', 'Bash', {'command': command}, push_sources=push_sources,
+                ))
+                self.assertFalse(push_sources)
 
     def test_shell_reads_ignore_unusable_cwd(self):
         for cwd in (None, '', 'not absolute', r'\\private.invalid\share'):

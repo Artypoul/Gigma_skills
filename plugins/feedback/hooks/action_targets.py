@@ -428,7 +428,7 @@ def _gh_action(args):
             if len(names) == 2:
                 break
     if names not in (['pr', 'merge'], ['pr', 'create'], ['pr', 'new']):
-        return None, []
+        return None, [], False
     is_merge = names[1] == 'merge'
     value_flags = repo_flags | {'-b', '--body', '-F', '--body-file', '-t'}
     if is_merge:
@@ -441,6 +441,7 @@ def _gh_action(args):
         })
     positionals = []
     help_requested = False
+    head = ''
     for token in operands:
         if token == '--':
             positionals.extend(operands)
@@ -451,10 +452,12 @@ def _gh_action(args):
         for flag, value in _gh_options(token, operands, value_flags):
             if flag in repo_flags:
                 repositories.append(value)
+            elif not is_merge and flag in {'-H', '--head'}:
+                head = value
             elif flag in {'-h', '--help'}:
                 help_requested = value in {None, '1', 't', 'T', 'true', 'True', 'TRUE'}
     if help_requested:
-        return None, []
+        return None, [], False
     try:
         repositories = [_repository(value) for value in repositories]
         if is_merge and len(positionals) == 1:
@@ -467,14 +470,27 @@ def _gh_action(args):
         raise RepositoryRequired('Explicit GitHub repository required')
     if is_merge and len(positionals) > 1:
         raise ValueError(_INVALID)
-    return ('merge' if is_merge else 'publish'), repositories
+    # An empty head or a shell expansion can leave gh using its implicit push path.
+    explicit_head = re.fullmatch(r'(?:(?:[A-Za-z0-9][A-Za-z0-9-]*):)?[^\s:\x60$*?{}\[\]()~%\\]+', head)
+    may_push = not is_merge and (not explicit_head or head.rsplit(':', 1)[-1].startswith('-'))
+    return ('merge' if is_merge else 'publish'), repositories, may_push
 
 
-def _shell_targets(cwd, command, workdir, resolve_push, additions=None):
+def _shell_targets(cwd, command, workdir, resolve_push, additions, push_sources):
     stages, directories, repositories = [], [], []
     changes = []
     pipeline = []
+    directory_changed = False
+    conditional_directory_change = False
     for previous, tokens in _shell_segments(command):
+        if previous == '&&':
+            conditional_directory_change |= directory_changed
+        else:
+            # A command outside the successful chain may still run in the old directory.
+            if conditional_directory_change or (directory_changed and previous in {'||', '|', '&'}):
+                changes[-1] = ''
+            conditional_directory_change = False
+        directory_changed = False
         if previous != '|':
             pipeline.clear()
         pipeline.append(' '.join(raw for _, raw in tokens))
@@ -494,18 +510,28 @@ def _shell_targets(cwd, command, workdir, resolve_push, additions=None):
                 words.append(raw)
         verb, args = (_basename(words[0]), words[1:]) if words else ('', [])
         stage, paths, git_changes = None, [], []
-        if verb in {'cd', 'chdir', 'set-location', 'push-location', 'pop-location', 'pushd', 'popd'} and not redirects:
-            options = args[1:] if args[:1] and args[0].lower() in _PS_PATH | {'--'} else args
-            changes.append(options[0] if len(options) == 1 and previous not in {'||', '|', '&'}
-                           and verb not in {'popd', 'pop-location'} else '')
-            continue
+        directory_change = None
+        may_push = False
         invalid = any(kind == 'invalid' for kind, _ in tokens)
-        if verb == 'git':
+        if verb in {'cd', 'chdir', 'set-location', 'push-location', 'pop-location', 'pushd', 'popd'}:
+            options = args[1:] if args[:1] and args[0].lower() in _PS_PATH | {'--'} else args
+            directory_change = options[0] if (
+                not invalid and len(options) == 1 and not _argument(options[0]).startswith('-')
+                and previous not in {'||', '|', '&'} and verb not in {'popd', 'pop-location'}
+            ) else ''
+            directory_changed = True
+            conditional_directory_change |= previous == '&&' or bool(redirects)
+            if not redirects:
+                changes.append(directory_change)
+                continue
+            if not directory_change:
+                raise ValueError(_INVALID)
+        elif verb == 'git':
             if invalid:
                 raise ValueError(_INVALID)
             stage, git_changes, push_remote = _git_action(args, resolving=resolve_push is not None)
         elif verb == 'gh':
-            stage, explicit_repositories = _gh_action(args)
+            stage, explicit_repositories, may_push = _gh_action(args)
             repositories.extend(explicit_repositories)
         elif verb in _PS_WRITE or (verb in {'rm', 'cp', 'mv', 'mkdir'} and any(
             raw.partition(':')[0].lower() in _PS_PATH | _PS_TARGET for raw in args
@@ -542,6 +568,8 @@ def _shell_targets(cwd, command, workdir, resolve_push, additions=None):
                     add_target(path)
             else:
                 directories.append(_directory(base, existing=True))
+            if may_push and push_sources is not None:
+                push_sources.add(str(directories[-1]))
             if stage == 'push':
                 repository = _github_url(push_remote) if push_remote is not None else None
                 if repository is None and resolve_push is not None and (
@@ -554,14 +582,19 @@ def _shell_targets(cwd, command, workdir, resolve_push, additions=None):
             stages.append(('write', False))
             for path in redirects:
                 add_target(path)
+        if directory_change is not None:
+            changes.append(directory_change)
     # Keep local and GitHub CLI writes distinct, even when the stage name is the same.
     return [stage for stage, _ in dict.fromkeys(stages)], directories, repositories
 
 
 def action_targets(
-    cwd: str, tool_name: str, tool_input: dict, *, resolve_push=None, additions=None,
+    cwd: str, tool_name: str, tool_input: dict, *, resolve_push=None, additions=None, push_sources=None,
 ) -> tuple[str, tuple[str, ...], str | None] | None:
-    """Return the stage and directories, with a GitHub repository or '?' for an opaque ID."""
+    """Return the stage, directories and GitHub repository or '?' for an opaque ID.
+
+    Collect working directories of CLI PR creations that may push in push_sources.
+    """
     remote = _REMOTE_TOOL.fullmatch(tool_name)
     stage = _REMOTE_ACTIONS.get(remote[1]) if remote else None
     if not stage and tool_name not in {'Bash', 'apply_patch'}:
@@ -588,7 +621,13 @@ def action_targets(
             repositories = [_repository(f'{owner}/{repo}')]
         stages, directories = [stage], [_directory(cwd, existing=True)]
     else:
-        command = tool_input.get('command')
+        if tool_name == 'apply_patch':
+            fields = tool_input.keys() & {'patch', 'input', 'command'}
+            if len(fields) != 1:
+                raise ValueError(_INVALID)
+            command = tool_input[fields.pop()]
+        else:
+            command = tool_input.get('command')
         if not isinstance(command, str) or not command.strip():
             raise ValueError(_INVALID)
         workdir = tool_input.get('workdir', tool_input.get('cwd'))
@@ -606,7 +645,9 @@ def action_targets(
                 if additions is not None:
                     additions.setdefault(directory, []).append((path, rows.get(raw, ())))
         else:
-            stages, directories, repositories = _shell_targets(cwd, command, workdir, resolve_push, additions)
+            stages, directories, repositories = _shell_targets(
+                cwd, command, workdir, resolve_push, additions, push_sources,
+            )
     if not stages:
         return None
     if len({repo.casefold() for repo in repositories}) > 1:

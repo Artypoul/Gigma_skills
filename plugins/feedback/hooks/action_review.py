@@ -1,4 +1,5 @@
 """Per-process review of structured rejections. Never run or store the proposed command."""
+from base64 import b64decode
 from collections import OrderedDict
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
@@ -32,6 +33,80 @@ def git_lines(helper, directory, *args):
 def matches_repository(helper, directory, repository):
     remotes = git_lines(helper, directory, 'remote', 'get-url', 'origin')
     return bool(remotes and targets['_github_url'](remotes[0].casefold()) == repository.casefold())
+
+
+def github_file_entries(tool, args):
+    """Extract supplied file text from recognized GitHub tool inputs for this hook call."""
+    remote = targets['_REMOTE_TOOL'].fullmatch(tool)
+    if not remote:
+        return None
+    operation = remote[1]
+    if operation in {'create_file', 'update_file', 'create_or_update_file'}:
+        entries = [args]
+    elif operation == 'push_files':
+        entries = args.get('files')
+    elif operation == 'create_tree':
+        entries = args.get('tree_elements')
+    elif operation == 'create_blob':
+        body = args.get('content')
+        encoding = args.get('encoding', 'utf-8')
+        if not isinstance(body, str) or encoding not in ('utf-8', 'base64'):
+            raise ValueError('Invalid blob')
+        if encoding == 'base64':
+            decoded = b64decode(body, validate=True)
+            try:
+                body = decoded.decode('utf-8')
+            except UnicodeDecodeError:
+                # Binary blobs have no supplied text to compare to a textual refusal.
+                return []
+        else:
+            body.encode('utf-8')
+        return [(None, body.splitlines())]
+    else:
+        return None
+    if not isinstance(entries, list):
+        raise ValueError('Invalid file list')
+    rows = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError('Invalid file entry')
+        path, body = entry.get('path'), entry.get('content')
+        if (not isinstance(path, str) or '\\' in path or ':' in path
+                or any(part.casefold() in {'', '.', '..', '.git'} for part in path.split('/'))):
+            raise ValueError('Invalid repository path')
+        if operation == 'create_tree' and 'sha' in entry:
+            reference = entry['sha']
+            if ('content' in entry
+                    or (reference is not None
+                        and (not isinstance(reference, str) or not re.fullmatch(r'[0-9a-fA-F]{40}', reference)))):
+                raise ValueError('Invalid tree reference')
+            # A tree reference supplies no bytes to compare. Still validate its path.
+            rows.append((path, ()))
+        elif isinstance(body, str):
+            body.encode('utf-8')
+            rows.append((path, body.splitlines()))
+        else:
+            raise ValueError('Invalid file content')
+    return rows
+
+
+def github_file_targets(helper, checkout, entries):
+    if not any(path is not None for path, _ in entries):
+        return entries
+    roots = git_lines(helper, checkout, 'rev-parse', '--show-toplevel')
+    if len(roots) != 1:
+        raise ValueError('Missing checkout root')
+    root = targets['_directory'](targets['_literal_path'](None, roots[0]), existing=True)
+    if not Path(checkout).is_relative_to(root):
+        raise ValueError('Checkout is outside its root')
+    rows = []
+    for path, lines in entries:
+        resolved = targets['_literal_path'](root, path)
+        if not resolved.is_relative_to(root):
+            raise ValueError('Path leaves checkout')
+        targets['_directory'](resolved)  # Reject symlinks, junctions and invalid ancestors.
+        rows.append((resolved, lines))
+    return rows
 
 
 def push_destination(helper, directory, remote):
@@ -74,6 +149,7 @@ class Review:
     plans: tuple = ()
     collisions: tuple = ()
     disclosures: dict = field(default_factory=dict)
+    github_files: bool = False
 
 
 class ActionReviews:
@@ -266,8 +342,10 @@ class ActionReviews:
                         'Нужен новый ход с работающим обработчиком запроса.')
         try:
             additions = {} if tool in ('apply_patch', 'Bash') else None
+            push_sources = set()
             action = targets['action_targets'](cwd, tool, args, additions=additions, resolve_push=lambda path, remote:
-                                               push_destination(self.reader(), path, remote))
+                                               push_destination(self.reader(), path, remote),
+                                               push_sources=push_sources)
             if action is None:
                 return {}
             if not turn:
@@ -278,13 +356,17 @@ class ActionReviews:
             if repository:
                 if '+' in stage or len(folders) != 1:
                     return deny('Feedback. Раздели локальные действия и операции GitHub, затем повтори сверку.')
-                if tool != 'Bash' or stage != 'push':
+                if not (push_sources or (tool == 'Bash' and stage == 'push')):
                     review.directories = ()
+                entries = github_file_entries(tool, args)
+                review.github_files = entries is not None
                 review.binding = (turn, identity if repository == '?' else repository.casefold())
                 location, name = self.bindings.get(review.binding, (folders[0], repository))
                 if name == '?' or not matches_repository(self.reader(), location, name):
                     return self.request(review, bind=True)
                 self.bind(review, location, name)
+                if entries is not None:
+                    additions = {Path(location): github_file_targets(self.reader(), location, entries)}
             key, fingerprint, text = self.snapshot(review, additions=additions)
             if review.collisions:
                 return deny('Feedback conflict ' + ', '.join(review.collisions) +
@@ -379,8 +461,11 @@ class ActionReviews:
         if any(value is not None for value in (assessment, verdict, evidence, decision_refs)):
             raise ValueError('Сначала дочитай запреты до последней страницы.')
         del self.pending[token]
-        if binding_checkout and not text:
+        if binding_checkout and (review.github_files or not text):
             self.remember(self.bindings, review.binding, (review.checkout, review.repository))
+            if text:
+                return {'status': 'blocked', 'stage': review.stage,
+                        'message': 'Рабочая папка проверена. Повтори исходное действие, чтобы Feedback проверил содержимое файлов.'}
             return {'status': 'no_rules', 'stage': review.stage,
                     'message': 'Рабочая папка проверена. Повтори исходное действие для новой проверки.'}
         return self.next_page(review, text)

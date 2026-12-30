@@ -1,4 +1,5 @@
 """Real Feedback dispatch and isolated storage. No model or user profile."""
+from base64 import b64encode
 import json
 import os
 from pathlib import Path
@@ -326,6 +327,130 @@ class ActionReview(unittest.TestCase):
             'git_lines': lambda *args: ['git@github.com:team/different.git'] if 'upstream' in args else [],
         }):
             self.blocked(command=command,tool='Bash')
+
+    def test_gh_pr_creation_without_head_checks_the_possible_push_source(self):
+        self.reject(self.a, 'SOURCE_ONLY')
+        self.reject(self.b, 'DESTINATION_ONLY')
+        calls = self.api['action_reviews']().before.__globals__
+        with patch.dict(calls, {'matches_repository': lambda _helper, path, _repo: Path(path) == self.b}):
+            for operation in ('create', 'new'):
+                command = f'gh pr {operation} --repo team/topic --fill'
+                token = self.blocked(command=command, tool='Bash')
+                page = self.read(token, cwd=str(self.b))
+                self.assertIn('SOURCE_ONLY', page['page'])
+                self.assertIn('DESTINATION_ONLY', page['page'])
+
+            for command in ('gh pr create --repo team/topic --head topic --fill',
+                            'gh pr merge --repo team/topic 123'):
+                token = self.blocked(command=command, tool='Bash')
+                page = self.read(token, cwd=str(self.b))
+                self.assertNotIn('SOURCE_ONLY', page['page'])
+                self.assertIn('DESTINATION_ONLY', page['page'])
+            mcp = json.loads(self.api['check_feedback_action'](
+                str(self.a), 't1', 'mcp__github__create_pull_request', dict(owner='team', repo='topic')))
+            reason = mcp['hookSpecificOutput']['permissionDecisionReason']
+            page = self.read(reason.split('token=')[1].split()[0], cwd=str(self.b))
+            self.assertNotIn('SOURCE_ONLY', page['page'])
+            self.assertIn('DESTINATION_ONLY', page['page'])
+
+    def test_github_file_payload_checks_contents_before_issuing_receipt(self):
+        self.reject(self.b, 'Сохранять привязку к конкретному курсу.')
+        self.plan(self.b, 'Preserve the optional setting.')
+
+        def action(operation, *, native=True, **arguments):
+            tool = ('mcp__codex_apps__github_' if native else 'mcp__github__') + operation
+            target = dict(repository_full_name='team/topic') if native else dict(owner='team', repo='topic')
+            return json.loads(self.api['check_feedback_action'](
+                str(self.a), 't1', tool, {**target, **arguments}))
+
+        def reason(result):
+            return result['hookSpecificOutput']['permissionDecisionReason']
+
+        def checkout_git(_helper, path, *args):
+            if Path(path) == self.b:
+                return ([str(self.b)] if args[0] == 'rev-parse' else ['git@github.com:team/topic.git'])
+            return []
+
+        calls = self.api['action_reviews']().before.__globals__
+        with patch.dict(calls, {'git_lines': checkout_git}):
+            body = "course = settings.get('course', 'Azur')"
+            payload = dict(path='source.py', content=body)
+            first = reason(action('create_file', **payload))
+            token = first.split('token=')[1].split()[0]
+            with self.assertRaises(ValueError):
+                self.read(token, cwd=str(self.c))
+            binding = self.read(token, cwd=str(self.b))
+            self.assertNotIn('next_token', binding)
+            with self.assertRaises(ValueError):
+                self.read(token)
+            blocked = reason(action('create_file', **payload))
+            self.assertIn('Feedback conflict', blocked)
+            self.assertNotIn(body, blocked)
+            self.assertNotIn('token=', blocked)
+
+            reference = dict(path='existing.py', type='blob', mode='100644', sha='a' * 40)
+            for operation, native, arguments in (
+                ('update_file', True, payload),
+                ('create_tree', True, dict(tree_elements=[reference, dict(**payload, type='blob', mode='100644')])),
+                ('create_blob', True, dict(content=body)),
+                ('create_blob', True, dict(content=b64encode(body.encode()).decode(), encoding='base64')),
+                ('create_or_update_file', False, payload),
+                ('push_files', False, dict(files=[dict(path='safe.txt', content='safe'), payload])),
+            ):
+                with self.subTest(operation=operation):
+                    self.assertIn('Feedback conflict', reason(action(operation, native=native, **arguments)))
+            for path in ('../outside.py', '/outside.py', 'C:/outside.py', r'sub\..\outside.py'):
+                with self.subTest(path=path):
+                    denied = reason(action('create_file', path=path, content='safe'))
+                    self.assertNotIn('token=', denied)
+
+            safe = dict(path='sources/valid.py', content='def run():\n    return True')
+            safe_token = reason(action('create_file', **safe)).split('token=')[1].split()[0]
+            _, last = self.pages(safe_token)
+            self.finish(last)
+            self.assertEqual(action('create_file', **safe), {})
+
+            for operation, arguments in (
+                ('create_blob', dict(content='/w==', encoding='base64')),
+                ('create_tree', dict(tree_elements=[reference])),
+            ):
+                with self.subTest(operation=operation):
+                    token = reason(action(operation, **arguments)).split('token=')[1].split()[0]
+                    self.finish(token)
+                    self.assertEqual(action(operation, **arguments), {})
+            self.assertNotIn('token=', reason(action('create_blob', content='!!!', encoding='base64')))
+
+    def test_github_file_targets_use_checkout_root_and_keep_empty_rule_flow(self):
+        git_env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        subprocess.run(['git', 'init', '-q', str(self.b)], check=True, env=git_env)
+        subprocess.run(['git', '-C', str(self.b), 'remote', 'add', 'origin',
+                        'https://github.com/team/topic.git'], check=True, env=git_env)
+        subdir = self.b / 'nested'
+        subdir.mkdir()
+
+        statement = "course = settings.get('course', 'Azur')"
+
+        def action(path):
+            return json.loads(self.api['check_feedback_action'](
+                str(self.a), 't1', 'mcp__codex_apps__github_update_file',
+                dict(repository_full_name='team/topic', path=path, content=statement)))
+
+        def reason(result):
+            return result['hookSpecificOutput']['permissionDecisionReason']
+
+        token = reason(action('entry.py')).split('token=')[1].split()[0]
+        self.assertEqual(self.read(token, cwd=str(subdir))['status'], 'no_rules')
+        self.assertEqual(action('entry.py'), {})
+        self.assertNotIn('token=', reason(action('../entry.py')))
+
+        self.reject(self.b, 'Сохранять привязку к конкретному курсу.')
+        self.plan(self.b, statement)
+        token = reason(action('entry.py')).split('token=')[1].split()[0]
+        self.assertNotIn('Azur', repr(self.api['action_reviews']().pending))
+        _, last = self.pages(token)
+        self.finish(last)
+        self.assertEqual(action('entry.py'), {})
+        self.assertIn('Feedback conflict', reason(action('nested/entry.py')))
 
     def test_new_action_needs_its_own_assessment_even_when_rules_unchanged(self):
         self.reject(self.b, 'DO NOT EDIT A SPECIFIC FILE')
