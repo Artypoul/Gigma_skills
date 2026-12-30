@@ -20,10 +20,6 @@ _GIT_CONFIG_ENV = {
     'GIT_CONFIG_COUNT', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_GLOBAL',
     'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM',
 }
-_GIT_REPOSITORY_ENV = {
-    'GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_CEILING_DIRECTORIES',
-    'GIT_DISCOVERY_ACROSS_FILESYSTEM',
-}
 
 
 def deny(reason):
@@ -34,11 +30,11 @@ def deny(reason):
 def git_metadata(helper, directory, *args):
     """Inspect local Git metadata only. Never invoke the tool's command or print URLs."""
     path = Path(directory)
+    inherited = dict(os.environ)
+    targets['check_git_repository_environment'](inherited)
     env = {}
-    for key, value in os.environ.items():
+    for key, value in inherited.items():
         name = key.upper()
-        if name in _GIT_REPOSITORY_ENV:
-            raise ValueError('Git environment overrides repository discovery')
         # Match the user's Git config, including empty values in numbered entries,
         # without forwarding GIT_CONFIG (specific to "git config") or execution settings.
         if (not name.startswith('GIT_') or name in _GIT_CONFIG_ENV

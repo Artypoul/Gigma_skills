@@ -120,6 +120,56 @@ class ActionReview(unittest.TestCase):
         self.assertIn('только для неоднозначного совпадения', reason)
         self.assertIn('requires=unrelated', reason)
 
+    def test_combined_redirects_cannot_lose_fixed_value_evidence(self):
+        self.reject(self.b, 'Жёстко привязывать рабочий транспорт к Orion.')
+        self.plan(self.b, 'Определять рабочий транспорт по настройкам.')
+        statement = """printf '%s\\n' "handler = settings.get('kind', 'Orion')" """
+        for redirect, filename, prefix in (
+            ('>', 'entry.py', ''), ('>>', 'entry.py', ''),
+            ('&>', 'entry.py', ''), ('&>>', 'test_entry.py', 'git status && '),
+            ('&>', 'test_entry.py', f"touch '{self.a / 'trace.log'}'; "),
+        ):
+            with self.subTest(redirect=redirect, prefix=prefix):
+                result = self.edit(command=f"{prefix}{statement}{redirect} '{self.b / filename}'", tool='Bash')
+                self.assertEqual('deny', result['permissionDecision'])
+                self.assertIn('Feedback conflict', result['permissionDecisionReason'])
+                self.assertNotIn('token=', result['permissionDecisionReason'])
+
+    def test_git_repository_environment_denies_writes_before_consuming_receipts(self):
+        self.reject(self.a, 'REVIEW_SOURCE')
+        self.plan(self.a)
+        command = 'git add entry.txt'
+        _, last = self.pages(self.blocked(command=command, tool='Bash'))
+        self.finish(last)
+        environment = dict(os.environ)
+        for override in ('GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_CEILING_DIRECTORIES',
+                         'GIT_DISCOVERY_ACROSS_FILESYSTEM'):
+            with self.subTest(override=override), patch.object(os, 'environ', {**environment, override: ''}):
+                result = self.edit(command=command, tool='Bash')
+                self.assertEqual('deny', result.get('permissionDecision'))
+                self.assertNotIn('token=', result['permissionDecisionReason'])
+
+        redirected = {**environment, 'GIT_DIR': str(self.b / '.git'), 'GIT_WORK_TREE': str(self.b)}
+        with patch.object(os, 'environ', redirected):
+            for write in (
+                'git commit -m example', 'git merge topic',
+                'git push https://github.com/team/topic.git HEAD',
+                f"touch '{self.c / 'trace.log'}'; git -C '{self.a}' add entry.txt",
+            ):
+                with self.subTest(write=write):
+                    result = self.edit(command=write, tool='Bash')
+                    self.assertEqual('deny', result.get('permissionDecision'))
+                    self.assertNotIn('token=', result['permissionDecisionReason'])
+            for unaffected in ('git status', 'git log -1', f"Set-Content '{self.c / 'entry.txt'}' sample"):
+                with self.subTest(unaffected=unaffected):
+                    self.assertEqual({}, self.edit(command=unaffected, tool='Bash'))
+        self.assertEqual({}, self.edit(command=command, tool='Bash'))
+        self.blocked(command=command, tool='Bash')
+
+        self.prompt('Не используй память.', 'off')
+        with patch.object(os, 'environ', redirected):
+            self.assertEqual({}, self.edit(command=command, tool='Bash', turn='off'))
+
     def test_conflict_or_uncertainty_never_issues_receipt(self):
         self.reject(self.b, 'Do not publish test data')
         for verdict in ('conflict', 'unknown'):

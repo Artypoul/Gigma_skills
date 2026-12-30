@@ -79,7 +79,7 @@ _PATCH_HEADER = re.compile(r'\*\*\* (Update|Add|Delete) File: (.+)')
 _SHELL_PREFIX = (
     r'''(?P<space>[ \t\r]+)|(?P<comment>\#[^\n]*)'''
     r'''|(?P<here>@'\r?\n[\s\S]*?\r?\n'@|@"\r?\n[\s\S]*?\r?\n"@)'''
-    r'''|(?P<merge>[0-9*]?>&[0-9-]+)|(?P<redirect>[0-9*]?>>?)'''
+    r'''|(?P<merge>[0-9*]?>&[0-9-]+)|(?P<redirect>&>>?|[0-9*]?>>?)'''
     r'''|(?P<separator>\|\||&&|[;\n|&])'''
 )
 _SHELL_TOKEN = re.compile(
@@ -95,6 +95,10 @@ _POSIX_WORD_PART = re.compile(r"""'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\(?:\n|.)""")
 _WINDOWS_QUOTED_OR_ESCAPE = re.compile(r"""'[^']*'|"(?:\\.|[^"\\])*"|(?P<escape>\\[ \t])""")
 _WORD_PART = re.compile(r"""'([^']*)'|"([^"]*)" """.rstrip())
 _GIT_STAGES = {'add': 'write', 'commit': 'commit', 'push': 'push', 'merge': 'merge'}
+_GIT_REPOSITORY_ENV = {
+    'GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_CEILING_DIRECTORIES',
+    'GIT_DISCOVERY_ACROSS_FILESYSTEM',
+}
 _PS_PATH = {'-path', '-literalpath', '-filepath', '-pspath', '-lp'}
 _PS_TARGET = {'-destination', '-dest'}
 _PS_VALUE = {
@@ -123,6 +127,11 @@ _PS_PATH_ARRAY = re.compile(r''',(?=(?:[^'"\n]|'[^']*'|"[^"]*")*$)''')
 
 class RepositoryRequired(ValueError):
     """A recognized GitHub CLI PR write lacks a valid explicit repository."""
+
+
+def check_git_repository_environment(environment):
+    if any(key.upper() in _GIT_REPOSITORY_ENV for key in environment):
+        raise ValueError('Git environment overrides repository discovery')
 
 
 def _literal_path(cwd, raw):
@@ -718,6 +727,8 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additi
             if stage is None and not _POSIX_SHELL:
                 # Escaped whitespace must not hide a Windows Git write after -C PATH\.
                 stage, git_changes, push_remote = _git_action(_windows_literal_arguments(args), resolving=resolving)
+            if stage:
+                check_git_repository_environment(os.environ)
         elif verb == 'gh':
             stage, explicit_repositories, may_push = _gh_action(args)
             repositories.extend(explicit_repositories)

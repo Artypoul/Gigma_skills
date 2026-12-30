@@ -69,6 +69,27 @@ class ActionTargetsTest(unittest.TestCase):
             "printf '%s' '>> example' > 'source dir/item' && cp -f one destination/result"
         ))
 
+    def test_combined_redirects_keep_the_producer_and_separate_background_commands(self):
+        producer = r"""printf '%s\n' "handler = settings.get('kind', 'Orion')" """
+        for redirect in ('>', '>>', '&>', '&>>', '2>'):
+            with self.subTest(redirect=redirect):
+                additions = {}
+                command = f'{producer}{redirect} destination/entry.py 2>&1'
+                self.assertEqual(
+                    ('write', (str(self.second),), None),
+                    self.module.action_targets(str(self.cwd), 'Bash', {'command': command}, additions=additions),
+                )
+                self.assertIn('Orion', additions[self.second][0][1][0])
+        self.assertIsNone(self.targets("""printf '%s' '&>> destination/entry.py' 2>&1"""))
+        additions = {}
+        self.assertEqual(
+            ('write', (str(self.second),), None),
+            self.module.action_targets(
+                str(self.cwd), 'Bash', {'command': f'{producer}& > destination/entry.py'}, additions=additions,
+            ),
+        )
+        self.assertNotIn('Orion', repr(additions))
+
     def test_posix_escapes_preserve_write_destinations(self):
         destination = self.cwd / 'destination space'
         destination.mkdir()
