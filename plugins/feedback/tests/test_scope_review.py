@@ -350,6 +350,121 @@ class ActionReview(unittest.TestCase):
         }):
             self.blocked(command=command,tool='Bash')
 
+    def test_explicit_push_url_rechecks_local_rewrites_before_consuming_receipt(self):
+        self.assert_explicit_push_url_rechecks_rewrite('pushInsteadOf')
+
+    def test_explicit_push_url_rechecks_even_fetch_rewrites(self):
+        self.assert_explicit_push_url_rechecks_rewrite('insteadOf')
+
+    def test_push_shorthand_without_named_remote_still_checks_url_rewrite(self):
+        git_env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        production_url = 'git@github.com:team/production.git'
+        subprocess.run(['git', 'init', '-q', str(self.a)], env=git_env, check=True, capture_output=True)
+        git = ['git', '-C', str(self.a)]
+        subprocess.run([*git, 'config', '--local', f'url.{production_url}.pushInsteadOf', 'alias'],
+                       env=git_env, check=True, capture_output=True)
+        result = self.edit(command='git push alias HEAD', tool='Bash')
+        self.assertEqual(result.get('permissionDecision'), 'deny')
+        self.assertIn('перенаправляет', result['permissionDecisionReason'])
+        self.assertNotIn(production_url, result['permissionDecisionReason'])
+
+    def test_explicit_push_url_does_not_treat_git_config_error_as_no_rewrite(self):
+        calls = self.api['action_reviews']().before.__globals__
+        def metadata(_helper, _path, *args):
+            return subprocess.CompletedProcess(args, 128, b'', b'private Git diagnostic')
+        with patch.dict(calls, {'git_metadata': metadata}):
+            result = self.edit(command='git push https://github.com/team/stage.git HEAD', tool='Bash')
+        self.assertEqual(result.get('permissionDecision'), 'deny')
+        self.assertNotIn('private Git diagnostic', result['permissionDecisionReason'])
+        self.assertNotIn('token=', result['permissionDecisionReason'])
+
+    def test_explicit_push_checks_environment_configuration_overrides(self):
+        source = 'https://github.com/team/stage.git'
+        key = 'url.git@github.com:team/production.git.pushInsteadOf'
+        git_env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        git_env['CODEX_FEEDBACK_HOME'] = str(self.memory)
+        git = ['git', '-C', str(self.a)]
+        subprocess.run([*git, 'init', '-q'], env=git_env, check=True, capture_output=True)
+        subprocess.run([*git, 'remote', 'add', 'origin', source], env=git_env, check=True, capture_output=True)
+        subprocess.run(['git', '-C', str(self.b), 'init', '-q'],
+                       env=git_env, check=True, capture_output=True)
+        config = self.root / 'git-overrides'
+        subprocess.run([*git, 'config', '--file', str(config), key, source],
+                       env=git_env, check=True, capture_output=True)
+        empty_config = self.root / 'git-empty-config'
+        empty_config.write_text('', encoding='utf-8')
+        script = """
+import runpy
+import sys
+
+server = runpy.run_path(sys.argv[1])
+cwd = sys.argv[2]
+server['check_memory_on_prompt'](cwd, 'Check push', 'turn')
+result = server['check_feedback_action'](
+    cwd, 'turn', 'Bash', {'command': 'git push https://github.com/team/stage.git HEAD'})
+print(result)
+"""
+        scenarios = (
+            ({'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': key, 'GIT_CONFIG_VALUE_0': source}, 'перенаправляет'),
+            ({'GIT_CONFIG_PARAMETERS': f"'{key}={source}'"}, 'перенаправляет'),
+            ({'GIT_CONFIG_GLOBAL': str(config)}, 'перенаправляет'),
+            ({'GIT_CONFIG_SYSTEM': str(config)}, 'перенаправляет'),
+            ({'GIT_CONFIG_SYSTEM': str(config), 'GIT_CONFIG_NOSYSTEM': '1'}, None),
+            ({'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'user.name', 'GIT_CONFIG_VALUE_0': ''}, None),
+            ({'GIT_DIR': str(self.b / '.git')}, 'не смог проверить'),
+        )
+        for overrides, expected in scenarios:
+            with self.subTest(variables=tuple(overrides)):
+                env = {**git_env, 'GIT_CONFIG_GLOBAL': str(empty_config),
+                       'GIT_CONFIG_SYSTEM': str(empty_config), **overrides}
+                run = subprocess.run([sys.executable, '-B', '-X', 'utf8', '-c', script, str(SERVER), str(self.a)],
+                                     env=env, capture_output=True, check=True)
+                reply = json.loads(run.stdout)
+                if expected is None:
+                    self.assertEqual(reply, {})
+                else:
+                    result = reply.get('hookSpecificOutput', {})
+                    self.assertEqual(result.get('permissionDecision'), 'deny')
+                    self.assertIn(expected, result['permissionDecisionReason'])
+                    self.assertNotIn(source, result['permissionDecisionReason'])
+                    self.assertNotIn('production', result['permissionDecisionReason'])
+
+    def assert_explicit_push_url_rechecks_rewrite(self, setting):
+        git_env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        stage_url = 'https://github.com/team/stage.git'
+        production_url = 'git@github.com:team/production.git'
+
+        def git(folder, *arguments):
+            subprocess.run(['git', '-C', str(folder), *arguments], check=True, env=git_env, capture_output=True)
+
+        git(self.a, 'init', '-q')
+        git(self.a, 'remote', 'add', 'origin', stage_url)
+        git(self.b, 'init', '-q')
+        git(self.b, 'remote', 'add', 'origin', production_url)
+        self.reject(self.a, 'STAGE_RULE')
+        self.reject(self.b, 'PRODUCTION_RULE')
+        self.plan(self.a)
+        command = f'git push {stage_url} HEAD'
+        key = f"url.{production_url.removesuffix('.git')}.{setting}"
+        git(self.a, 'config', '--local', key, stage_url + '-unrelated')
+        _, receipt_token = self.pages(self.blocked(command=command, tool='Bash'))
+        self.finish(receipt_token)
+        git(self.a, 'config', '--local', '--replace-all', key, 'https://github.com/team/stage')
+        result = self.edit(command=command, tool='Bash')
+        self.assertEqual(result.get('permissionDecision'), 'deny')
+        reason = result['permissionDecisionReason']
+        self.assertIn('перенаправляет', reason)
+        self.assertIn('конечный URL', reason)
+        self.assertNotIn(stage_url, reason)
+        self.assertNotIn(production_url, reason)
+        self.assertNotIn('token=', reason)
+        git(self.a, 'config', '--local', '--unset-all', key)
+        # The same clean explicit URL is permitted after a fresh review.
+        self.refs.clear()
+        self.plan(self.a)
+        self.finish(self.blocked(command=command, tool='Bash'))
+        self.assertEqual(self.edit(command=command, tool='Bash'), {})
+
     def test_gh_pr_creation_without_head_checks_the_possible_push_source(self):
         self.reject(self.a, 'SOURCE_ONLY')
         self.reject(self.b, 'DESTINATION_ONLY')

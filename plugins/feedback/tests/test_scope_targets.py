@@ -69,6 +69,61 @@ class ActionTargetsTest(unittest.TestCase):
             "printf '%s' '>> example' > 'source dir/item' && cp -f one destination/result"
         ))
 
+    def test_posix_escapes_preserve_write_destinations(self):
+        destination = self.cwd / 'destination space'
+        destination.mkdir()
+        for command, stage in (
+            (r'touch ../destination\ space/created.txt', 'write'),
+            (r'to\uch ../destination\ space/created.txt', 'write'),
+            (r'cd ../destination\ space && touch created.txt', 'write'),
+            (r'git -C ../destination\ space add created.txt', 'write'),
+            (r'git -C ../destination\ space commit -m "quoted \"part\""', 'commit'),
+            (r'echo hello > ../destination\ space/created.txt', 'write'),
+            ('touch ../destina\\\ntion\\ space/created.txt', 'write'),
+        ):
+            with self.subTest(command=command), mock.patch.object(self.module, '_POSIX_SHELL', True, create=True):
+                self.assertEqual((stage, (str(destination),), None),
+                                 self.targets(command, workdir=str(self.first)))
+        with mock.patch.object(self.module, '_POSIX_SHELL', True, create=True):
+            self.assertIsNone(self.targets(r'git -C ../destination\ space status'))
+            self.assertIsNone(self.targets(r'git log --grep "quoted \"part\""'))
+            with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(r'touch "../destination\" space/created.txt"', workdir=str(self.first))
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows shell behavior')
+    def test_windows_ambiguous_unquoted_whitespace_is_rejected(self):
+        destination = self.cwd / 'destination space'
+        destination.mkdir()
+        for command in (
+            r'touch ../destination\ space/created.txt',
+            r'cd ../destination\ space && touch created.txt',
+            r'git -C ../destination\ space add created.txt',
+            r'echo hello > ../destination\ space/created.txt',
+        ):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(command, workdir=str(self.first))
+        self.assertIsNone(self.targets(r'git -C ../destination\ space status'))
+        self.assertEqual(('write', (str(destination),), None),
+                         self.targets(r'touch "destination space\created.txt"'))
+        self.assertEqual(('write', (str(self.second),), None),
+                         self.targets(r'touch destination\created.txt'))
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows shell behavior')
+    def test_windows_git_directory_with_trailing_backslash_cannot_hide_a_write(self):
+        for arguments, stage in (('add entry.txt', 'write'), ('push', 'push'), ('commit -m test', 'commit')):
+            with self.subTest(arguments=arguments):
+                self.assertEqual(
+                    (stage, (str(self.second),), None),
+                    self.targets(r'git -C ..\destination\ ' + arguments, workdir=str(self.first)),
+                )
+        self.assertEqual(
+            ('write', (self.cwd.anchor,), None),
+            self.targets(f'git -C {self.cwd.anchor} add entry.txt'),
+        )
+        for read in ('status', 'help', '--help'):
+            with self.subTest(read=read):
+                self.assertIsNone(self.targets(r'git -C ..\destination\ ' + read, workdir=str(self.first)))
+
     def test_moves_include_both_sides_and_copies_only_destination(self):
         self.assertEqual(
             ('write', (str(self.first), str(self.second)), None),
@@ -533,6 +588,49 @@ class ActionTargetsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '^Invalid action target'):
             self.module.action_targets(str(self.cwd), 'Bash', {'command': 'git -c remote.origin.url=other push'},
                                        resolve_push=resolve)
+        resolve.assert_not_called()
+
+    def test_push_literal_destinations_use_the_url_resolver_when_supplied(self):
+        named = mock.Mock(return_value='owner/named')
+        resolve = mock.Mock(return_value='owner/actual')
+        for remote in (
+            'https://github.com/team/stage.git', 'ssh://git@github.com/team/stage.git',
+            'git@github.com:team/stage.git', 'other.invalid:stage.git',
+            'https://other.invalid/team/stage.git', '../destination',
+        ):
+            with self.subTest(remote=remote):
+                self.assertEqual(
+                    ('push', (str(self.second),), 'owner/actual'),
+                    self.module.action_targets(
+                        str(self.cwd), 'Bash', {'command': f'git -C destination push {remote} HEAD'},
+                        resolve_push=named, resolve_push_url=resolve,
+                    ),
+                )
+                resolve.assert_called_with(str(self.second), remote)
+        named.assert_not_called()
+        for remote, name in (('', None), ('team/origin', 'team/origin')):
+            with self.subTest(remote=remote):
+                self.assertEqual(
+                    ('push', (str(self.second),), 'owner/named'),
+                    self.module.action_targets(
+                        str(self.cwd), 'Bash', {'command': f'git -C destination push {remote}'},
+                        resolve_push=named, resolve_push_url=resolve,
+                    ),
+                )
+                named.assert_called_with(str(self.second), name)
+        self.assertEqual(6, resolve.call_count)
+        command = {'command': 'git push https://github.com/team/stage.git HEAD'}
+        resolve.return_value = None
+        self.assertEqual(('push', (str(self.cwd),), None),
+                         self.module.action_targets(str(self.cwd), 'Bash', command, resolve_push_url=resolve))
+        resolve.side_effect = ValueError('Invalid action target')
+        with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+            self.module.action_targets(str(self.cwd), 'Bash', command, resolve_push_url=resolve)
+        resolve.reset_mock()
+        for remote in ('https://github.com/team/stage.git', 'origin'):
+            command = {'command': f'git -c remote.origin.url=other push {remote} HEAD'}
+            with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.module.action_targets(str(self.cwd), 'Bash', command, resolve_push_url=resolve)
         resolve.assert_not_called()
 
     def test_other_mcp_tools_are_ignored(self):

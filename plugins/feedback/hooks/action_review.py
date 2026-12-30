@@ -15,18 +15,40 @@ import subprocess
 decisions = runpy.run_path(str(Path(__file__).with_name('decision_review.py')))
 targets = runpy.run_path(str(Path(__file__).with_name('action_targets.py')))
 
+_GIT_CONFIG_ENV = {
+    'GIT_CONFIG_COUNT', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_GLOBAL',
+    'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM',
+}
+_GIT_REPOSITORY_ENV = {
+    'GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_CEILING_DIRECTORIES',
+    'GIT_DISCOVERY_ACROSS_FILESYSTEM',
+}
+
 
 def deny(reason):
     return {'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'deny',
                                    'permissionDecisionReason': reason}}
 
 
-def git_lines(helper, directory, *args):
+def git_metadata(helper, directory, *args):
     """Inspect local Git metadata only. Never invoke the tool's command or print URLs."""
     path = Path(directory)
-    env = {k: v for k, v in os.environ.items() if not k.upper().startswith('GIT_')}
-    proc = subprocess.run([helper['find_git'](path), '-C', str(path), *args],
+    env = {}
+    for key, value in os.environ.items():
+        name = key.upper()
+        if name in _GIT_REPOSITORY_ENV:
+            raise ValueError('Git environment overrides repository discovery')
+        # Match the user's Git config, including empty values in numbered entries,
+        # without forwarding GIT_CONFIG (specific to "git config") or execution settings.
+        if (not name.startswith('GIT_') or name in _GIT_CONFIG_ENV
+                or re.fullmatch(r'GIT_CONFIG_(?:KEY|VALUE)_[0-9]+', name)):
+            env[key] = value
+    return subprocess.run([helper['find_git'](path), '-C', str(path), *args],
                           stdin=subprocess.DEVNULL, capture_output=True, timeout=5, env=env)
+
+
+def git_lines(helper, directory, *args):
+    proc = git_metadata(helper, directory, *args)
     return [] if proc.returncode else proc.stdout.decode('utf-8').splitlines()
 
 
@@ -109,11 +131,34 @@ def github_file_targets(helper, checkout, entries):
     return rows
 
 
+class PushUrlRewrite(ValueError):
+    """Git configuration may redirect an explicit push address."""
+
+
+def explicit_push_destination(helper, directory, address):
+    # Read only rewrite prefixes. The requested address stays out of argv.
+    proc = git_metadata(helper, directory, 'config', '--includes', '--null', '--get-regexp',
+                        r'^url\..*\.(pushinsteadof|insteadof)$')
+    if proc.returncode == 1 and not (proc.stdout or proc.stderr):
+        return targets['_github_url'](address.casefold())
+    if proc.returncode or proc.stderr or not proc.stdout.endswith(b'\0'):
+        raise ValueError('Unable to verify Git URL rewrites')
+    encoded = address.encode('utf-8')
+    for row in proc.stdout[:-1].split(b'\0'):
+        key, separator, prefix = row.partition(b'\n')
+        if not separator or not re.fullmatch(rb'url\..+\.(pushinsteadof|insteadof)', key):
+            raise ValueError('Invalid Git URL rewrite')
+        if encoded.startswith(prefix):
+            raise PushUrlRewrite
+    return targets['_github_url'](address.casefold())
+
+
 def push_destination(helper, directory, remote):
     def first(*args):
         values = git_lines(helper, directory, *args)
         return values[0] if values else None
 
+    explicit = bool(remote)
     if not remote:
         branch = first('symbolic-ref', '--short', '-q', 'HEAD')
         remote = ((branch and first('config', '--get', f'branch.{branch}.pushRemote'))
@@ -127,7 +172,10 @@ def push_destination(helper, directory, remote):
     urls = git_lines(helper, directory, 'remote', 'get-url', '--push', '--all', remote)
     if len(set(urls)) > 1:
         raise ValueError('Multiple push destinations')
-    return targets['_github_url'](urls[0].casefold()) if urls else None
+    if urls:
+        return targets['_github_url'](urls[0].casefold())
+    # Without a named remote, Git can interpret a shorthand as a URL prefix.
+    return explicit_push_destination(helper, directory, remote) if explicit else None
 
 
 @dataclass
@@ -345,6 +393,8 @@ class ActionReviews:
             push_sources = set()
             action = targets['action_targets'](cwd, tool, args, additions=additions, resolve_push=lambda path, remote:
                                                push_destination(self.reader(), path, remote),
+                                               resolve_push_url=lambda path, remote:
+                                               explicit_push_destination(self.reader(), path, remote),
                                                push_sources=push_sources)
             if action is None:
                 return {}
@@ -384,6 +434,9 @@ class ActionReviews:
         except targets['RepositoryRequired']:
             return deny('Feedback. Для gh pr create и gh pr merge укажи --repo OWNER/REPO или -R OWNER/REPO. '
                         'Для слияния можно передать полный URL PR.')
+        except PushUrlRewrite:
+            return deny('Feedback. Конфигурация Git перенаправляет явный адрес push. '
+                        'Укажи настроенный именованный remote или конечный URL без перенаправления.')
         except (ValueError, KeyError, TypeError, OSError, RuntimeError, subprocess.SubprocessError):
             return deny('Feedback не смог проверить цель или прочитать все запреты. Уточни путь и проверь '
                         'обе области через read_feedback. Не выполняй запись в обход проверки.')

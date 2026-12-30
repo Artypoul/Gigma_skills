@@ -74,13 +74,23 @@ _GITHUB_SHORT_REPO_FIELD = {
 }
 _REMOTE_TOOL = re.compile(r'mcp__(?:github__|codex_apps__github_)([a-z_]+)')
 _PATCH_HEADER = re.compile(r'\*\*\* (Update|Add|Delete) File: (.+)')
-_SHELL_TOKEN = re.compile(
+_SHELL_PREFIX = (
     r'''(?P<space>[ \t\r]+)|(?P<comment>\#[^\n]*)'''
     r'''|(?P<here>@'\r?\n[\s\S]*?\r?\n'@|@"\r?\n[\s\S]*?\r?\n"@)'''
     r'''|(?P<merge>[0-9*]?>&[0-9-]+)|(?P<redirect>[0-9*]?>>?)'''
     r'''|(?P<separator>\|\||&&|[;\n|&])'''
-    r'''|(?P<word>(?:'[^']*'|"(?:\\.|[^"\\])*"|[^\s'";|<>&])+)|(?P<invalid>.)'''
 )
+_SHELL_TOKEN = re.compile(
+    _SHELL_PREFIX
+    + r'''|(?P<word>(?:'[^']*'|"(?:\\.|[^"\\])*"|\\[ \t](?=[^\s;|<>&])|[^\s'";|<>&])+)|(?P<invalid>.)'''
+)
+_POSIX_SHELL_TOKEN = re.compile(
+    _SHELL_PREFIX
+    + r'''|(?P<word>(?:'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\(?:\n|.)|[^\s'";|<>&\\])+)|(?P<invalid>.)'''
+)
+_POSIX_SHELL = os.name != 'nt'
+_POSIX_WORD_PART = re.compile(r"""'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\(?:\n|.)""")
+_WINDOWS_QUOTED_OR_ESCAPE = re.compile(r"""'[^']*'|"(?:\\.|[^"\\])*"|(?P<escape>\\[ \t])""")
 _WORD_PART = re.compile(r"""'([^']*)'|"([^"]*)" """.rstrip())
 _GIT_STAGES = {'add': 'write', 'commit': 'commit', 'push': 'push', 'merge': 'merge'}
 _PS_PATH = {'-path', '-literalpath', '-filepath', '-pspath', '-lp'}
@@ -217,11 +227,23 @@ def _patch_targets(command, additions=None):
     return paths
 
 
+def _posix_word(raw):
+    """Keep shell escapes in a single argument through the path checks."""
+    def preserve(part):
+        atom = part.group()
+        if not atom.startswith("\\") or atom[1:] in {"'", '"'}:
+            return atom
+        return '' if atom.endswith('\n') else "'" + atom[1:] + "'"
+
+    return _POSIX_WORD_PART.sub(preserve, raw)
+
+
 def _shell_segments(command):
     """Tokenize simple commands, preserving quoted data and redirection operators."""
     segment = []
     previous = None
-    for match in _SHELL_TOKEN.finditer(command):
+    tokenizer = _POSIX_SHELL_TOKEN if _POSIX_SHELL else _SHELL_TOKEN
+    for match in tokenizer.finditer(command):
         kind, value = match.lastgroup, match.group()
         if kind in {'space', 'comment'}:
             continue
@@ -231,7 +253,10 @@ def _shell_segments(command):
                 segment = []
             previous = value
         else:
-            segment.append((kind, value))
+            if _POSIX_SHELL and kind == 'word':
+                value = _posix_word(value)
+            if value:
+                segment.append((kind, value))
     if segment:
         yield previous, segment
 
@@ -245,7 +270,26 @@ def _path_argument(raw):
     single_quoted = re.fullmatch(r"'[^']*'", raw)
     if not single_quoted and re.search(r'[\x60$*?{}\[\]()]|^~|%[^%]+%', expansion):
         raise ValueError(_INVALID)
+    if _POSIX_SHELL:
+        for part in _POSIX_WORD_PART.finditer(raw):
+            atom = part.group()
+            if atom in {r"\'", r'\"'} or (atom.startswith('"') and re.search(r'\\["\\$\x60\n\r]', atom)):
+                raise ValueError(_INVALID)
+    elif any(part.lastgroup == 'escape' for part in _WINDOWS_QUOTED_OR_ESCAPE.finditer(raw)):
+        raise ValueError(_INVALID)
     return _argument(raw)
+
+
+def _windows_literal_arguments(args):
+    """Keep a directory's trailing backslash when whitespace separates arguments."""
+    for raw in args:
+        start = 0
+        for part in _WINDOWS_QUOTED_OR_ESCAPE.finditer(raw):
+            if part.lastgroup == 'escape':
+                yield raw[start:part.start() + 1]
+                start = part.end()
+        if start < len(raw):
+            yield raw[start:]
 
 
 def _basename(raw):
@@ -587,7 +631,7 @@ def _gh_action(args):
     return ('merge' if is_merge else 'publish'), repositories, may_push
 
 
-def _shell_targets(cwd, command, workdir, resolve_push, additions, push_sources):
+def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, additions, push_sources):
     stages, directories, repositories = [], [], []
     changes = []
     pipeline = []
@@ -640,7 +684,11 @@ def _shell_targets(cwd, command, workdir, resolve_push, additions, push_sources)
         elif verb == 'git':
             if invalid:
                 raise ValueError(_INVALID)
-            stage, git_changes, push_remote = _git_action(args, resolving=resolve_push is not None)
+            resolving = resolve_push is not None or resolve_push_url is not None
+            stage, git_changes, push_remote = _git_action(args, resolving=resolving)
+            if stage is None and not _POSIX_SHELL:
+                # Escaped whitespace must not hide a Windows Git write after -C PATH\.
+                stage, git_changes, push_remote = _git_action(_windows_literal_arguments(args), resolving=resolving)
         elif verb == 'gh':
             stage, explicit_repositories, may_push = _gh_action(args)
             repositories.extend(explicit_repositories)
@@ -682,10 +730,14 @@ def _shell_targets(cwd, command, workdir, resolve_push, additions, push_sources)
             if may_push and push_sources is not None:
                 push_sources.add(str(directories[-1]))
             if stage == 'push':
-                repository = _github_url(push_remote) if push_remote is not None else None
-                if repository is None and resolve_push is not None and (
+                named = (
                     push_remote is None or re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9._/-]*', push_remote)
-                ):
+                )
+                if not named and resolve_push_url is not None:
+                    repository = resolve_push_url(str(directories[-1]), push_remote)
+                else:
+                    repository = _github_url(push_remote) if push_remote is not None else None
+                if repository is None and resolve_push is not None and named:
                     repository = resolve_push(str(directories[-1]), push_remote)
                 if repository is not None:
                     repositories.append(_repository(repository))
@@ -700,7 +752,8 @@ def _shell_targets(cwd, command, workdir, resolve_push, additions, push_sources)
 
 
 def action_targets(
-    cwd: str, tool_name: str, tool_input: dict, *, resolve_push=None, additions=None, push_sources=None,
+    cwd: str, tool_name: str, tool_input: dict, *,
+    resolve_push=None, resolve_push_url=None, additions=None, push_sources=None,
 ) -> tuple[str, tuple[str, ...], str | None] | None:
     """Return the stage, directories and GitHub repository or '?' for an opaque ID.
 
@@ -757,7 +810,7 @@ def action_targets(
                     additions.setdefault(directory, []).append((path, rows.get(raw, ())))
         else:
             stages, directories, repositories = _shell_targets(
-                cwd, command, workdir, resolve_push, additions, push_sources,
+                cwd, command, workdir, resolve_push, resolve_push_url, additions, push_sources,
             )
     if not stages:
         return None
