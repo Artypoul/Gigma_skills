@@ -231,6 +231,90 @@
           "idempotentHint": true,
           "openWorldHint": false
         }
+      },
+      {
+        "name": "check_feedback_action",
+        "description": "Internal Codex PreToolUse hook for the actual target. Do not invoke manually. Never grants user approval.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "cwd": {
+              "type": "string"
+            },
+            "turn_id": {
+              "type": "string"
+            },
+            "tool_name": {
+              "type": "string"
+            },
+            "tool_input": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "required": [
+            "cwd",
+            "turn_id",
+            "tool_name",
+            "tool_input"
+          ]
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "review_feedback",
+        "description": "Before choosing a solution call with token=decision_token, actual cwd and proposal. Read all pages using next_token. Assess each rule via evidence. A decision_ref is not permission. For a paused action review its separate token and return decision_refs, assessment and verdict. Stop on conflict or unknown. Never prefill a verdict.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "token": {
+              "type": "string"
+            },
+            "assessment": {
+              "type": "string",
+              "description": "Final review of applicable prohibitions and how compliance was checked. No credentials."
+            },
+            "verdict": {
+              "type": "string",
+              "enum": ["compliant", "conflict", "unknown"],
+              "description": "Give an explicit judgement. A verdict alone never enables a retry."
+            },
+            "cwd": {
+              "type": "string",
+              "description": "Actual target directory for a proposal, or a requested local checkout for GitHub."
+            },
+            "proposal": {
+              "type": "string",
+              "description": "Concrete proposed behaviour, including defaults and retained special cases. No secrets or private content."
+            },
+            "evidence": {
+              "type": "object",
+              "description": "Decision only. Map every rule_id to {finding: satisfied or unrelated, fact: observation, reason: explanation}. For requires=unrelated justify the exception and provide targets as a list of {path: absolute file path, statement: exact expression from the proposal}."
+            },
+            "decision_refs": {
+              "type": "object",
+              "description": "Action only. Map each applicable decision_ref to the observed effect of this exact action."
+            },
+            "repository": {
+              "type": "string",
+              "description": "Only for an opaque review or thread ID. Verify ownership before supplying owner/repo."
+            }
+          },
+          "required": [
+            "token"
+          ]
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
       }
     ]
   }

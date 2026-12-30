@@ -64,9 +64,38 @@ def memory_reader():
     return vars(helper)
 
 
+@cache
+def action_reviews():
+    module = runpy.run_path(str(SKILL.parents[2] / "hooks" / "action_review.py"))
+    return module["ActionReviews"](PROMPT_HOOK, memory_reader)
+
+
 def check_memory_on_prompt(cwd: str, prompt: str, turn_id: str) -> str:
     """Return the hook response as a single JSON text block."""
-    return PROMPT_HOOK["encode"](PROMPT_HOOK["prompt_result"](cwd, prompt, turn_id, helper=memory_reader))
+    PROMPT_HOOK['validate_event'](cwd, prompt, turn_id)
+    state = action_reviews().begin_turn(turn_id, PROMPT_HOOK["opted_out"](prompt))
+    result = PROMPT_HOOK["prompt_result"](cwd, prompt, turn_id, helper=memory_reader,
+                                          ignore_memory=state == 'off')
+    return PROMPT_HOOK["encode"](result)
+
+
+def check_feedback_action(cwd: str, turn_id: str, tool_name: str, tool_input: dict) -> str:
+    """Keep the native denial visible even if local validation fails."""
+    try:
+        result = action_reviews().before(cwd, turn_id, tool_name, tool_input)
+    except Exception:
+        result = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                  "permissionDecisionReason": "Feedback не смог проверить действие. Проверь установку плагина."}}
+    return PROMPT_HOOK["encode"](result)
+
+
+def review_feedback(token: str, assessment: str | None = None, cwd: str | None = None,
+                    repository: str | None = None, verdict: str | None = None,
+                    proposal: str | None = None, evidence: dict | None = None,
+                    decision_refs: dict | None = None) -> str:
+    result = action_reviews().page(token, assessment, cwd, repository, verdict,
+                                   proposal, evidence, decision_refs)
+    return PROMPT_HOOK["encode"](result)
 
 
 def read_feedback(cwd: str, scope: Literal["project", "global"] = "project", name: str | None = None) -> dict[str, str]:
@@ -109,5 +138,6 @@ if __name__ == "__main__":
     stdio = runpy.run_path(str(Path(__file__).with_name("stdio.py")))
     handlers = {tool.__name__: tool for tool in (
         apply_feedback, check_memory_on_prompt, read_feedback, record_rejected_decision,
+        check_feedback_action, review_feedback,
     )}
     stdio["run"](handlers)

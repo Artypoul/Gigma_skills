@@ -1,4 +1,4 @@
-"""Stdio MCP transport for the four local Feedback tools."""
+"""Stdio MCP transport for the local Feedback tools."""
 import json
 from pathlib import Path
 import sys
@@ -30,6 +30,11 @@ def validated_arguments(schema, arguments):
         if name not in arguments:
             continue
         value = arguments[name]
+        if field.get("type") == "object":
+            if not isinstance(value, dict):
+                raise ValueError(f"Argument {name} must be an object")
+            selected[name] = value
+            continue
         nullable = any(variant.get("type") == "null" for variant in field.get("anyOf", ()))
         if nullable and isinstance(value, str):
             try:
@@ -64,6 +69,13 @@ def call_tool(params, specifications, handlers):
             response["structuredContent"] = {"result": result} if isinstance(result, str) else result
         return response
     except Exception as error:
+        # A failed MCP call is not a denial in Codex. Reject malformed hook
+        # arguments explicitly and never echo the event or exception to the model.
+        if name == "check_feedback_action":
+            return text_result(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse", "permissionDecision": "deny",
+                "permissionDecisionReason": "Feedback: invalid PreToolUse event. Check hook configuration.",
+            }}))
         return text_result(f"Error executing tool {name}: {error}", is_error=True)
 
 
