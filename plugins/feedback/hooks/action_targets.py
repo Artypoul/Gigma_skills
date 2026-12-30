@@ -7,7 +7,9 @@ import stat
 
 
 _INVALID = 'Invalid action target'
-_REPOSITORY = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]*/(?!\.{1,2}$)[A-Za-z0-9_.-]+')
+_GITHUB_OWNER = r'[A-Za-z0-9][A-Za-z0-9-]*'
+_GITHUB_REPOSITORY_NAME = r'(?!\.{1,2}$)[A-Za-z0-9_.-]+'
+_REPOSITORY = re.compile(fr'{_GITHUB_OWNER}/{_GITHUB_REPOSITORY_NAME}')
 _REMOTE_ACTIONS = {
     'merge_pull_request': 'merge',
     'enable_auto_merge': 'merge',
@@ -194,6 +196,18 @@ def _repository(value):
     if not isinstance(value, str) or not _REPOSITORY.fullmatch(value):
         raise ValueError(_INVALID)
     return value
+
+
+def _validate_repository_creation(args):
+    optional = {'organization': str, 'private': bool, 'autoInit': bool, 'description': str}
+    name = args.get('name')
+    if not isinstance(name, str) or not re.fullmatch(_GITHUB_REPOSITORY_NAME, name):
+        raise ValueError(_INVALID)
+    if any(key != 'name' and (key not in optional or not isinstance(value, optional[key]))
+           for key, value in args.items()):
+        raise ValueError(_INVALID)
+    if 'organization' in args and not re.fullmatch(_GITHUB_OWNER, args['organization']):
+        raise ValueError(_INVALID)
 
 
 def _patch_targets(command, additions=None):
@@ -767,7 +781,11 @@ def action_targets(
         raise ValueError(_INVALID)
     if stage:
         cwd = _literal_path(None, cwd)
-        if tool_name.startswith('mcp__codex_apps__'):
+        if tool_name == 'mcp__github__create_repository':
+            _validate_repository_creation(tool_input)
+            # There is no existing checkout to bind, and the personal owner may be implicit.
+            repositories = []
+        elif tool_name.startswith('mcp__codex_apps__'):
             operation = remote[1]
             id_field = _GITHUB_ID_ONLY.get(operation)
             if id_field:

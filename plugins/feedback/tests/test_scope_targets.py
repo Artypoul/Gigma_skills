@@ -315,6 +315,29 @@ class ActionTargetsTest(unittest.TestCase):
                     self.module.action_targets(str(self.cwd), tool, data),
                 )
 
+    def test_native_repository_creation_uses_cwd_without_an_existing_repository(self):
+        tool = 'mcp__github__create_repository'
+        for data in (
+            {'name': 'personal-project'},
+            {'name': 'new-project', 'organization': 'team', 'private': True, 'autoInit': True},
+            {'name': '.github', 'description': 'Project settings'},
+        ):
+            with self.subTest(data=data):
+                self.assertEqual(
+                    ('publish', (str(self.cwd),), None),
+                    self.module.action_targets(str(self.cwd), tool, data),
+                )
+        for data in (
+            {}, {'name': ''}, {'name': '..'}, {'name': 'team/project'}, {'name': 7},
+            {'name': 'project', 'organization': ''}, {'name': 'project', 'organization': 'team/other'},
+            {'name': 'project', 'organization': None}, {'name': 'project', 'private': 'true'},
+            {'name': 'project', 'autoInit': 1}, {'name': 'project', 'description': False},
+            {'name': 'project', 'organization': 'team', 'owner': 'other', 'repo': 'existing'},
+            {'owner': 'team', 'repo': 'existing'},
+        ):
+            with self.subTest(data=data), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.module.action_targets(str(self.cwd), tool, data)
+
     def test_merge_stages_are_distinct_for_local_and_github_writes(self):
         local = 'git merge topic'
         remote = 'gh pr merge -R team/target 1'

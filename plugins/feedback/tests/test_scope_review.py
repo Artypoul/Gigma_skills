@@ -589,6 +589,56 @@ print(result)
         self.assertEqual(action('entry.py'), {})
         self.assertIn('Feedback conflict', reason(action('nested/entry.py')))
 
+    def test_native_repository_creation_checks_cwd_rules_without_an_origin(self):
+        create = 'mcp__github__create_repository'
+        args = dict(name='new-project', organization='team', private=True, autoInit=True)
+
+        def action(data=args, *, turn='t1', tool=create):
+            return json.loads(self.api['check_feedback_action'](str(self.a), turn, tool, data))
+
+        def reason(result):
+            hook = result['hookSpecificOutput']
+            self.assertEqual('deny', hook['permissionDecision'])
+            return hook['permissionDecisionReason']
+
+        def no_origin(*_args):
+            self.fail('Creation must not inspect a Git origin')
+
+        calls = self.api['action_reviews']().before.__globals__
+        self.reject(self.b, 'OTHER_CHECKOUT_RULE')
+        with patch.dict(calls, {'git_lines': no_origin}):
+            self.assertEqual({}, action())
+            self.assertEqual({}, action(dict(name='personal-project')))
+            self.assertIn('UserPromptSubmit', reason(action(turn='t2')))
+            self.assertNotIn('token=', reason(action(dict(args, owner='other', repo='existing'))))
+
+            self.reject(self.a, 'CWD_RULE')
+            self.reject(self.a, 'GLOBAL_RULE', scope='global')
+            self.plan(self.a, 'Create a private disposable repository.')
+            token = reason(action()).split('token=')[1].split()[0]
+            page, last = self.pages(token)
+            self.assertIn('CWD_RULE', page)
+            self.assertIn('GLOBAL_RULE', page)
+            self.assertNotIn('OTHER_CHECKOUT_RULE', page)
+            self.finish(last)
+
+            for change in (dict(name='other'), dict(organization='elsewhere'), dict(private=False),
+                           dict(autoInit=False), dict(description='Different purpose')):
+                with self.subTest(change=change):
+                    self.assertIn('token=', reason(action(dict(args, **change))))
+            self.assertEqual({}, action())
+            self.assertIn('token=', reason(action()))
+
+        with patch.dict(calls, {'git_lines': lambda _, path, *args:
+                                ['git@github.com:team/topic.git'] if Path(path) == self.b else []}):
+            result = action(dict(owner='team', repo='topic'), tool='mcp__github__create_pull_request')
+            token = reason(result).split('token=')[1].split()[0]
+            page = self.read(token, cwd=str(self.b))
+            self.assertIn('OTHER_CHECKOUT_RULE', page['page'])
+            self.assertNotIn('CWD_RULE', page['page'])
+            self.assertIn('token=', reason(action(dict(owner='team', repo='topic'),
+                                                   tool='mcp__github__create_pull_request')))
+
     def test_new_action_needs_its_own_assessment_even_when_rules_unchanged(self):
         self.reject(self.b, 'DO NOT EDIT A SPECIFIC FILE')
         self.plan(self.b)
