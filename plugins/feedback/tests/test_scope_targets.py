@@ -161,6 +161,81 @@ class ActionTargetsTest(unittest.TestCase):
         self.assertEqual(('write+merge', (str(self.first),), None),
                          self.targets("Set-Location -LiteralPath 'source dir'; git add -A; git merge topic"))
 
+    def test_quoted_git_options_preserve_working_directory_and_write_checks(self):
+        for command in (
+            "git '-C' destination add entry.txt",
+            'git "-c" core.autocrlf=false "-C" destination add entry.txt',
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(('write', (str(self.second),), None), self.targets(command))
+        for command in (
+            'git "-C" "$other" add entry.txt',
+            'git "--git-dir" destination add entry.txt',
+            'git "--work-tree=destination" add entry.txt',
+            "git '--namespace' protected add entry.txt",
+            "git '--namespace=protected' add entry.txt",
+        ):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(command)
+        self.assertIsNone(self.targets('git "-C" destination status'))
+        self.assertIsNone(self.targets('git "--git-dir" destination status'))
+
+    def test_quoted_git_push_options_do_not_change_target_resolution(self):
+        resolve = mock.Mock(return_value='owner/project')
+        for command, remote in (
+            ('git "-C" destination push "-q" origin topic', 'origin'),
+            ('git "-C" destination push "--receive-pack" git-receive-pack origin topic', 'origin'),
+            ('git "-C" destination push "-vo" option origin topic', 'origin'),
+            ('git "-C" destination push "--repo=upstream"', 'upstream'),
+            ('git "-C" destination push "--" origin topic', 'origin'),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    ('push', (str(self.second),), 'owner/project'),
+                    self.module.action_targets(str(self.cwd), 'Bash', {'command': command}, resolve_push=resolve),
+                )
+                resolve.assert_called_with(str(self.second), remote)
+        for command in (
+            'git "-c" remote.origin.url=other push',
+            'git "--config-env" remote.origin.url=OVERRIDE push',
+            'git "--config-env=remote.origin.url=OVERRIDE" push',
+            "git push '--repo='\"$destination\"",
+        ):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.module.action_targets(str(self.cwd), 'Bash', {'command': command}, resolve_push=resolve)
+
+    def test_permission_writes_with_reference_check_every_operand(self):
+        for verb in ('chmod', 'chgrp', 'chown'):
+            for options, arguments in (
+                ('--reference=ref', 'destination/entry.txt'),
+                ('"--reference" ref -Rv', "destination/entry.txt 'source dir/other'"),
+                ("'--reference=ref' --", "destination/entry.txt 'source dir/other'"),
+                ('-R', 'destination/entry.txt --reference ref'),
+            ):
+                with self.subTest(verb=verb, options=options, arguments=arguments):
+                    directories = (str(self.second), str(self.first)) if 'other' in arguments else (str(self.second),)
+                    self.assertEqual(('write', directories, None), self.targets(f'{verb} {options} {arguments}'))
+
+    def test_permission_writes_distinguish_mode_owner_flags_and_targets(self):
+        for command in (
+            'chmod -x destination/entry.txt',
+            'chmod -R -x destination/entry.txt',
+            'chmod "-x" destination/entry.txt',
+            'chmod -- -x destination/entry.txt',
+            'chmod -R u+x destination/entry.txt',
+            'chgrp -hR staff destination/entry.txt',
+            'chown --from old:group owner:group destination/entry.txt',
+            'chown --reference ref --from=old:group destination/entry.txt',
+            'chown --from --reference owner:group destination/entry.txt',
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(('write', (str(self.second),), None), self.targets(command))
+        for command in ('chmod --ref=ref destination/entry.txt', 'chmod -Q 644 destination/entry.txt',
+                        'chown --fromage=old owner destination/entry.txt',
+                        'chgrp --reference', 'chown --unknown owner destination/entry.txt'):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(command)
+
     def test_read_only_and_quoted_examples_do_not_classify_as_writes(self):
         for command in (
             "git status; git diff; git show HEAD; git log", 'gh pr view --repo owner/project',

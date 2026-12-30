@@ -375,9 +375,52 @@ def _posix_transfers(verb, args):
     return paths if verb == 'mv' else paths[-1:]
 
 
+def _posix_permission_paths(verb, args):
+    short_flags = 'cfvR'
+    long_flags = {'--changes', '--silent', '--quiet', '--verbose', '--recursive',
+                  '--no-preserve-root', '--preserve-root', '--help', '--version'}
+    if verb != 'chmod':
+        short_flags += 'hHLP'
+        long_flags.update({'--no-dereference', '--dereference'})
+    value_flags = {'--reference', '--from'} if verb == 'chown' else {'--reference'}
+    mode_clause = r'(?:[ugoa]*(?:[-+=](?:[rwxXst]*|[ugo]))+|[-+=][0-7]+)'
+    paths = []
+    reference = negative_mode = False
+    args = iter(args)
+    for raw in args:
+        token = _argument(raw)
+        if token == '--':
+            paths.extend(args)
+            break
+        if not token.startswith('-') or token == '-':
+            paths.append(raw)
+        elif token.startswith('--'):
+            flag, equals, attached = token.partition('=')
+            if flag in value_flags:
+                value = attached if equals else next(args, None)
+                if value is None:
+                    raise ValueError(_INVALID)
+                if flag == '--reference':
+                    if not _argument(value):
+                        raise ValueError(_INVALID)
+                    reference = True
+            elif equals or flag not in long_flags:
+                raise ValueError(_INVALID)
+        elif verb == 'chmod' and not paths and re.fullmatch(rf'{mode_clause}(?:,{mode_clause})*', token):
+            paths.append(raw)
+            negative_mode = True
+        elif any(letter not in short_flags for letter in token[1:]):
+            raise ValueError(_INVALID)
+    if reference and negative_mode:
+        raise ValueError(_INVALID)
+    return paths if reference else paths[1:]
+
+
 def _posix_paths(verb, args):
     if verb in {'cp', 'mv', 'ln', 'install'}:
         return _posix_transfers(verb, args)
+    if verb in {'chmod', 'chown', 'chgrp'}:
+        return _posix_permission_paths(verb, args)
     paths = []
     value_flags = {'mkdir': {'-m', '--mode'},
                    'touch': {'-r', '-t', '-d', '--date', '--reference'},
@@ -392,8 +435,6 @@ def _posix_paths(verb, args):
                 raise ValueError(_INVALID)
         elif not arg.startswith('-'):
             paths.append(arg)
-    if verb in {'chmod', 'chown', 'chgrp'}:
-        return paths[1:]
     return paths
 
 
@@ -406,16 +447,16 @@ def _push_remote(args):
         if token == '--':
             positional = positional if positional is not None else next(args, None)
             break
-        flag, equals, attached = token.partition('=')
+        flag, equals, _ = token.partition('=')
         if flag == '--repo':
-            named = attached if equals else next(args, '')
+            named = _attached_option_value(raw, flag + equals) if equals else next(args, '')
         elif not equals and (
             flag in {'--receive-pack', '--exec', '--push-option', '--recurse-submodules'}
             or re.fullmatch(r'-[vnquf4d6]*o', flag)
         ):
             if next(args, None) is None:
                 raise ValueError(_INVALID)
-        elif not raw.startswith('-') and positional is None:
+        elif not token.startswith('-') and positional is None:
             positional = raw
     raw = named if positional is None else positional
     if raw is None:
@@ -431,20 +472,21 @@ def _git_action(args, *, resolving):
     config_override = False
     args = iter(args)
     for raw in args:
-        if raw == '-C':
+        token = _argument(raw)
+        if token == '-C':
             changes.append(next(args, ''))
-        elif raw in {'-c', '--config-env'}:
+        elif token in {'-c', '--config-env'}:
             config_override = True
             next(args, None)
-        elif raw.startswith(('-c', '--config-env=')):
+        elif token.startswith(('-c', '--config-env=')):
             config_override = True
-        elif raw in {'--git-dir', '--work-tree', '--namespace'}:
+        elif token in {'--git-dir', '--work-tree', '--namespace'}:
             changes.append('')
             next(args, None)
-        elif raw.startswith(('--git-dir=', '--work-tree=', '--namespace=')):
+        elif token.startswith(('--git-dir=', '--work-tree=', '--namespace=')):
             changes.append('')
-        elif not raw.startswith('-'):
-            stage = _GIT_STAGES.get(_argument(raw))
+        elif not token.startswith('-'):
+            stage = _GIT_STAGES.get(token)
             if stage == 'push':
                 if resolving and config_override:
                     raise ValueError(_INVALID)
