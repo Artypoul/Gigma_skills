@@ -293,6 +293,22 @@ class ActionReview(unittest.TestCase):
                 self.assertEqual(destination_checked, 'DESTINATION_SUBPROJECT' in page)
                 self.assertNotIn('UNRELATED_DESTINATION', page)
 
+    def test_powershell_joined_new_item_and_array_writes_keep_actual_project_rules(self):
+        self.reject(self.c, 'Жёстко привязывать рабочий транспорт к Orion.')
+        self.plan(self.c, 'Брать транспорт из настроек.')
+        content = """'transport = "Orion"'"""
+        for command in (
+            f"New-Item -Path .. -Name 'c/entry.txt' -ItemType File -Value {content}",
+            f"ni -Name '../c/entry.txt' -ItemType File -Value {content}",
+            f"Set-Content -Path: '../b/entry.txt', '../c/entry.txt' -Value {content}",
+            f'Add-Content -LiteralPath ../b/entry.txt, "../c/entry,2.txt" -Value {content}',
+        ):
+            with self.subTest(command=command):
+                denied = self.edit(command=command, tool='Bash')
+                self.assertEqual('deny', denied.get('permissionDecision'))
+                self.assertIn('Feedback conflict', denied['permissionDecisionReason'])
+                self.assertNotIn('token=', denied['permissionDecisionReason'])
+
     def test_conflict_or_uncertainty_never_issues_receipt(self):
         self.reject(self.b, 'Do not publish test data')
         for verdict in ('conflict', 'unknown'):

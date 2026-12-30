@@ -151,6 +151,8 @@ class ActionTargetsTest(unittest.TestCase):
             "rm 'source dir/default_Orion.py' > destination/trace",
             "Remove-Item -LiteralPath 'source dir/default_Orion.py','source dir/other_Orion.py'"
             " | Out-File -LiteralPath destination/trace",
+            "Remove-Item -LiteralPath: 'source dir/default_Orion.py' , 'source dir/other_Orion.py'"
+            " | Out-File -LiteralPath destination/trace",
             "Remove-Item -LiteralPath:'source dir/default_Orion.py' | Out-File destination/trace",
         ):
             with self.subTest(command=command):
@@ -513,6 +515,104 @@ class ActionTargetsTest(unittest.TestCase):
             for command in commands:
                 with self.subTest(command=command):
                     self.assertEqual(('write', (str(self.second),), None), self.targets(command))
+
+    def test_new_item_combines_each_path_with_name_and_uses_effective_default(self):
+        extra = self.cwd / 'fourth, folder'
+        extra.mkdir()
+        for command, workdir, expected in (
+            ("New-Item -Path .. -Name 'destination/entry.txt' -ItemType File", self.first, (self.second,)),
+            ("ni .. -Name 'destination/entry, spaced.txt' -ItemType File", self.first, (self.second,)),
+            ("New-Item -Path: .. -Name: 'destination/entry.txt'", self.first, (self.second,)),
+            ("New-Item -Path 'source dir' -Name '../destination/entry.txt'", self.cwd, (self.second,)),
+            ("New-Item -Name 'destination/entry.txt' -Value 'content'", self.cwd, (self.second,)),
+            ("Set-Location 'source dir'; ni -Name '../destination/entry.txt'", self.cwd, (self.second,)),
+            ("New-Item -Path: 'source dir', destination -Name 'entry, text.txt'",
+             self.cwd, (self.first, self.second)),
+            ("New-Item -Path 'source dir' , 'fourth, folder' -Name 'entry.txt'",
+             self.cwd, (self.first, extra)),
+            ("ni 'source dir','destination' -Name 'entry.txt'", self.cwd, (self.first, self.second)),
+            ("New-Item -Path 'source dir/item', 'destination/item'", self.cwd, (self.first, self.second)),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    ('write', tuple(map(str, expected)), None), self.targets(command, workdir=str(workdir)),
+                )
+        additions = {}
+        self.module.action_targets(
+            str(self.first), 'Bash',
+            {'command': "New-Item -Path .. -Name 'destination/entry.txt' -Value 'payload, text'"},
+            additions=additions,
+        )
+        self.assertEqual({self.second}, set(additions))
+        observed, lines = additions[self.second][0]
+        self.assertEqual(self.second / 'entry.txt', observed)
+        self.assertIn('payload, text', lines[0])
+
+    def test_new_item_rejects_ambiguous_names_and_path_combinations(self):
+        for command in (
+            "New-Item -Path . -Name 'destination:entry.txt'",
+            "New-Item -Path . -Name '/destination/entry.txt'",
+            "New-Item -Path . -Name 'D:/destination/entry.txt'",
+            "New-Item -Path . -Name '$unknown'/entry.txt",
+            "New-Item -Path . -Name ''",
+            "New-Item -Path . -Name first,second",
+            "New-Item -Path . -Name destination/*.txt",
+            "New-Item -Path . -Name 'O''Brien/entry.txt'",
+            "New-Item -Path 'O''Brien' -Name entry.txt",
+            "New-Item -Path . -Name O'B''rien'/entry.txt",
+            "New-Item -Path 'source dir', O'B''rien'/other -Name entry.txt",
+            "New-Item -Path . -LiteralPath destination -Name entry",
+            "New-Item -Path . , -Name entry",
+        ):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(command)
+
+    def test_powershell_pattern_paths_are_ambiguous_even_with_shell_quotes(self):
+        for command in (
+            "New-Item -WhatIf -Path '[d]estination' -Name entry.txt -ItemType File",
+            "New-Item 'source dir', '[d]estination' -Name entry.txt",
+            "Set-Content -Path: 'source dir/item', 'destination/a[bc].txt' -Value example",
+            "Add-Content 'destination/a[bc].txt' example",
+            "Clear-Content -Path 'destination/a[bc].txt'",
+            "Remove-Item -Path 'destination/a[bc].txt'",
+            "Copy-Item -Path 'source dir/file[1].txt' -Destination destination",
+            "Set-Content -LiteralPath 'source dir/item', O'B''rien'/item -Value example",
+        ):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(command)
+        literal = self.cwd / 'destination[1]'
+        literal.mkdir()
+        for command in (
+            "Set-Content -LiteralPath 'destination[1]/entry.txt' -Value 'text[2]'",
+            "Add-Content -LiteralPath: 'destination[1]/entry.txt' example",
+            "Clear-Content -LiteralPath 'destination[1]/entry.txt'",
+            "Remove-Item -LiteralPath 'destination[1]/entry.txt'",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(('write', (str(literal),), None), self.targets(command))
+        double_apostrophe = self.cwd / "O''Brien"
+        double_apostrophe.mkdir()
+        self.assertEqual(
+            ('write', (str(double_apostrophe),), None),
+            self.targets('New-Item -Path . -Name "O\'\'Brien/entry.txt"'),
+        )
+
+    def test_supported_powershell_path_arrays_keep_all_literals_around_commas(self):
+        for verb in ('Set-Content', 'Add-Content', 'Clear-Content', 'Remove-Item', 'sc', 'ac'):
+            for separator in (',', ' ,', ', ', ' , '):
+                command = f"{verb} -LiteralPath: 'source dir/a,b.txt'{separator}destination/item"
+                if verb in {'Set-Content', 'Add-Content', 'sc', 'ac'}:
+                    command += " -Value 'example, text'"
+                with self.subTest(command=command):
+                    self.assertEqual(('write', (str(self.first), str(self.second)), None), self.targets(command))
+        self.assertEqual(
+            ('write', (str(self.first), str(self.second)), None),
+            self.targets("Set-Content 'source dir/a,b.txt' , destination/item value"),
+        )
+        self.assertEqual(
+            ('write', (str(self.first), str(self.second)), None),
+            self.targets("Set-Content -Path: 'source dir/item', destination/item -Value 'other/path', '-Destination'"),
+        )
 
     def test_powershell_transfer_routes_all_sources_and_only_one_destination(self):
         destination = self.cwd / 'target'

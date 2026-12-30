@@ -100,7 +100,8 @@ _GIT_REPOSITORY_ENV = {
     'GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_CEILING_DIRECTORIES',
     'GIT_DISCOVERY_ACROSS_FILESYSTEM', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY',
 }
-_PS_PATH = {'-path', '-literalpath', '-filepath', '-pspath', '-lp'}
+_PS_LITERAL_PATH = {'-literalpath', '-pspath', '-lp'}
+_PS_PATH = {'-path', '-filepath'} | _PS_LITERAL_PATH
 _PS_TARGET = {'-destination', '-dest'}
 _PS_VALUE = {
     '-value', '-encoding', '-filter', '-include', '-exclude', '-stream',
@@ -126,6 +127,8 @@ _POSIX_WRITE = {
     'truncate', 'chmod', 'chown', 'chgrp', 'ln',
 }
 _DELETE_COMMANDS = {'rm', 'rmdir', 'remove-item', 'ri', 'del', 'erase', 'rd'}
+_PS_NEW_ITEM = {'new-item', 'ni'}
+_PS_PATH_LIST_COMMANDS = _PS_NEW_ITEM | _DELETE_COMMANDS | {'set-content', 'add-content', 'clear-content', 'sc', 'ac'}
 _PS_PATH_ARRAY = re.compile(r''',(?=(?:[^'"\n]|'[^']*'|"[^"]*")*$)''')
 
 
@@ -400,7 +403,7 @@ def _basename(raw):
     return ntpath.basename(_argument(raw)).lower().removesuffix('.exe')
 
 
-def _ps_transfer_arguments(args):
+def _ps_list_arguments(args):
     """Keep comma-separated PowerShell path expressions together."""
     groups = []
     for raw in args:
@@ -414,18 +417,42 @@ def _ps_transfer_arguments(args):
     return groups
 
 
-def _ps_transfer_paths(verb, source, destination, positional, *, recursive):
+def _ps_ambiguous_path_quotes(raw):
+    previous = None
+    for part in _WORD_PART.finditer(raw):
+        if previous is not None and previous.end() == part.start() and raw[previous.start()] == raw[part.start()]:
+            return True
+        previous = part
+    return False
+
+
+def _ps_pattern_path(raw):
+    value = _argument(raw)
+    return any(char in value for char in '*?[]')
+
+
+def _ps_source_paths(values, *, literal):
+    paths = [part for path in values for part in _PS_PATH_ARRAY.split(path)]
+    # PowerShell provider wildcards remain active after shell quotes are removed.
+    if any(_ps_ambiguous_path_quotes(path) or (not literal and _ps_pattern_path(path)) for path in paths):
+        raise ValueError(_INVALID)
+    return paths
+
+
+def _ps_transfer_paths(verb, source, destination, positional, *, recursive, literal):
     if len(source) > 1 or len(destination) > 1:
         raise ValueError(_INVALID)
     if not source:
         source, positional = positional[:1], positional[1:]
     if not source or len(positional) > 1 or (destination and positional):
         raise ValueError(_INVALID)
-    sources = _PS_PATH_ARRAY.split(source[0])
+    sources = _ps_source_paths(source, literal=literal)
     if verb == 'rename-item' and (not (destination or positional) or len(sources) != 1):
         raise ValueError(_INVALID)
     target = _PS_PATH_ARRAY.split((destination or positional or ['.'])[0])
     if len(target) != 1 or any(path.startswith('-') or not _argument(path).strip() for path in sources + target):
+        raise ValueError(_INVALID)
+    if _ps_ambiguous_path_quotes(target[0]) or (not destination and _ps_pattern_path(target[0])):
         raise ValueError(_INVALID)
     return _TreeTransfer(verb, sources, target[0], recursive=verb != 'copy-item' or recursive)
 
@@ -434,11 +461,13 @@ def _ps_paths(verb, args, *, recursive_delete=False):
     fields = {}
     positional = []
     transfer = verb in {'copy-item', 'move-item', 'rename-item'}
+    new_item = verb in _PS_NEW_ITEM
+    path_lists = transfer or verb in _PS_PATH_LIST_COMMANDS
     recursive_transfer = False
-    if transfer or recursive_delete:
+    if path_lists:
         if not _POSIX_SHELL:
             args = _windows_literal_arguments(args)
-        args = _ps_transfer_arguments(args)
+        args = _ps_list_arguments(args)
     args = iter(args)
     for raw in args:
         if not raw.startswith('-'):
@@ -451,29 +480,40 @@ def _ps_paths(verb, args, *, recursive_delete=False):
         if key not in _PS_PATH | _PS_TARGET | _PS_VALUE:
             raise ValueError(_INVALID)
         _, colon, value = raw.partition(':')
-        path_field = key in _PS_PATH | _PS_TARGET or (verb == 'rename-item' and key == '-newname')
-        if not colon or (not value and (transfer or recursive_delete) and path_field):
+        path_field = key in _PS_PATH | _PS_TARGET or (verb == 'rename-item' and key == '-newname') or (
+            new_item and key == '-name'
+        )
+        if not colon or (not value and path_lists and path_field):
             value = next(args, None)
         if not value or value.startswith('-') or key in fields:
             raise ValueError(_INVALID)
         fields[key] = value
     source = [value for key, value in fields.items() if key in _PS_PATH]
+    literal = bool(_PS_LITERAL_PATH.intersection(fields))
+    if path_lists and len(source) > 1:
+        raise ValueError(_INVALID)
     if transfer:
         destination = [value for key, value in fields.items() if key in _PS_TARGET]
         if verb == 'rename-item':
             if destination:
                 raise ValueError(_INVALID)
             destination = [fields['-newname']] if '-newname' in fields else []
-        return _ps_transfer_paths(verb, source, destination, positional, recursive=recursive_transfer)
-    if recursive_delete and (
-        not (source or positional) or len(source) > 1 or len(positional) > 1 or (source and positional)
+        return _ps_transfer_paths(verb, source, destination, positional, recursive=recursive_transfer, literal=literal)
+    if (new_item or verb in _DELETE_COMMANDS | {'clear-content'}) and (
+        len(positional) > 1 or (source and positional)
     ):
         raise ValueError(_INVALID)
-    paths = source or positional[:1]
-    result = []
-    for path in paths:
-        # PowerShell path parameters accept comma-separated literal arrays.
-        result.extend(_PS_PATH_ARRAY.split(path))
+    if recursive_delete and not (source or positional):
+        raise ValueError(_INVALID)
+    result = _ps_source_paths(source or positional[:1], literal=literal)
+    if new_item:
+        name = fields.get('-name')
+        if _PS_TARGET.intersection(fields) or (not result and name is None):
+            raise ValueError(_INVALID)
+        if name is not None:
+            if len(_PS_PATH_ARRAY.split(name)) != 1 or _ps_ambiguous_path_quotes(name):
+                raise ValueError(_INVALID)
+            return [(path, name) for path in result or ['.']]
     return result
 
 
@@ -1046,7 +1086,8 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, check_
             base = _directory(_literal_path(base, workdir), existing=True)
         for change in changes:
             base = _directory(_literal_path(base, _path_argument(change)), existing=True)
-        def add_path(path, *, observe=True, recursive=False, include_parent=False, copy_source=None):
+        def add_path(path, *, observe=True, recursive=False, include_parent=False, copy_source=None,
+                     normalize_observation=False):
             directory = _directory(path)
             directories.append(directory)
             if recursive:
@@ -1054,9 +1095,16 @@ def _shell_targets(cwd, command, workdir, resolve_push, resolve_push_url, check_
                     path, directory, has_path_scope, include_parent=include_parent, copy_source=copy_source,
                 ))
             if observe and additions is not None:
-                additions.setdefault(directory, []).append((path, ' | '.join(pipeline).splitlines()))
+                observed = Path(os.path.normpath(path)) if normalize_observation else path
+                additions.setdefault(directory, []).append((observed, ' | '.join(pipeline).splitlines()))
 
         def add_target(raw, **kwargs):
+            if isinstance(raw, tuple):
+                parent, name = map(_path_argument, raw)
+                if not name.strip() or name.startswith(('/', '\\')) or ':' in name:
+                    raise ValueError(_INVALID)
+                add_path(_literal_path(_literal_path(base, parent), name), normalize_observation=True, **kwargs)
+                return
             add_path(_literal_path(base, _path_argument(raw)), **kwargs)
 
         if stage:
