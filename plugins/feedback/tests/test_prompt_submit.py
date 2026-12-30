@@ -2,10 +2,12 @@
 import json
 import os
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +34,13 @@ class PromptSubmitTest(unittest.TestCase):
             cwd=self.root, env=self.env, capture_output=True, text=True, encoding='utf-8',
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def reject(self, scope, decision, when, why=None):
+        command = [sys.executable, '-I', '-B', str(SCRIPT), 'reject', '--scope', scope,
+                   '--cwd', str(self.repo), '--decision', decision, '--when', when]
+        if why is not None:
+            command.extend(['--why', why])
+        subprocess.run(command, cwd=self.root, env=self.env, check=True, capture_output=True)
 
     def run_hook(self, prompt='Summarize the weekly review', **event_overrides):
         event = dict(hook_event_name='UserPromptSubmit', cwd=str(self.repo),
@@ -184,6 +193,58 @@ class PromptSubmitTest(unittest.TestCase):
         self.assertEqual(payload['notes'][0]['name'], 'exception')
         self.assertEqual(payload['notes'][0]['scope'], 'project')
         self.assertEqual(payload['scopes']['global']['omitted'], 1)
+
+    def test_dependency_intent_keeps_two_distinct_rejections_under_budget_pressure(self):
+        decisions = [
+            'Жёстко привязывать отправку уведомлений к одному провайдеру',
+            'Делать частную схему обязательным входом выгрузки заказов',
+        ]
+        for decision in decisions:
+            self.reject('project', decision, 'При обслуживании магазина')
+        self.save('project', 'large', 'Store maintenance', 'x' * 4500)
+        for prompt in ('Устрани хардкод', 'Remove hard-coded dependencies'):
+            with self.subTest(prompt=prompt):
+                _, payload = self.read_context(prompt)
+                chosen = [note['content'] for note in payload['notes']]
+                self.assertEqual(len(chosen), 2)
+                for decision in decisions:
+                    self.assertTrue(any(decision in content for content in chosen))
+
+    def test_precise_global_rejection_beats_project_overlap_in_reason(self):
+        self.reject('project', 'Скрывать старые квитанции', 'При настройке расписания',
+                    'Отчёты и еженедельные выгрузки. ' + 'x' * 4480)
+        self.reject('global', 'Выгружать еженедельные отчёты без маркера завершения',
+                    'Во время закрытия периода')
+        _, payload = self.read_context('Проверь выгрузку еженедельных отчётов')
+        chosen = payload['notes']
+        self.assertEqual(chosen[0]['scope'], 'global')
+        self.assertIn('маркера завершения', chosen[0]['content'])
+        self.assertEqual(payload['scopes']['project']['omitted'], 1)
+
+    def test_partial_context_directs_agent_to_both_indexes_for_actual_cwd(self):
+        self.save('global', 'huge', 'Summary', 'q' * 22000)
+        context, payload = self.read_context()
+        self.assertEqual(payload['scopes']['global']['status'], 'partial')
+        self.assertIn('both the global and project indexes', context)
+        self.assertIn('actual cwd', context)
+        self.assertIn('before choosing a solution', context)
+
+    def test_full_rejection_read_ignores_prompt_budget_and_reports_invalid_notes(self):
+        detail = 'ю' * 5200
+        self.reject('global', 'Use a provisional total', 'Before final settlement', detail)
+        self.save('global', 'ordinary', 'Summary', 'Ordinary practice')
+        directory = self.memory / 'global'
+        (directory / 'malformed.md').write_text('malformed', encoding='utf-8')
+        helper = runpy.run_path(str(SCRIPT))
+        hook = runpy.run_path(str(ROOT / 'hooks' / 'prompt_submit.py'))
+        with patch.dict(os.environ, self.env):
+            candidates, status = hook['read_scope'](helper, 'global', self.repo, rejections_only=True)
+        (note, size, fields), = candidates
+        self.assertIn(detail, note['content'])
+        self.assertEqual(fields['rejection']['why'], detail)
+        self.assertGreater(size, hook['NOTE_BUDGET'])
+        self.assertEqual(status['omitted'], 0)
+        self.assertEqual(status['errors'], 1)
 
     def test_malformed_note_is_reported_independently_of_other_notes(self):
         self.save('global', 'valid', 'Summary', 'Complete rule')

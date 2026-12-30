@@ -1,0 +1,615 @@
+"""Find Feedback scopes for a bounded set of native Codex tool inputs."""
+import ntpath
+import os
+from pathlib import Path
+import re
+import stat
+
+
+_INVALID = 'Invalid action target'
+_REPOSITORY = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]*/(?!\.{1,2}$)[A-Za-z0-9_.-]+')
+_REMOTE_ACTIONS = {
+    'merge_pull_request': 'merge',
+    'enable_auto_merge': 'merge',
+    'create_commit': 'commit',
+    'update_ref': 'push',
+    'push_files': 'push',
+    'create_pull_request': 'publish',
+    'create_repository': 'publish',
+    'fork_repository': 'publish',
+    'create_release': 'publish',
+    'create_issue': 'publish',
+    'add_issue_comment': 'publish',
+    'create_issue_comment': 'publish',
+    'create_pull_request_review': 'publish',
+    'submit_pull_request_review': 'publish',
+    'create_or_update_file': 'write',
+    'create_file': 'write',
+    'update_file': 'write',
+    'create_blob': 'write',
+    'create_tree': 'write',
+    'convert_pull_request_to_draft': 'write',
+    'mark_pull_request_ready_for_review': 'write',
+    'add_comment_to_issue': 'publish',
+    'add_review_to_pr': 'publish',
+    'reply_to_review_comment': 'publish',
+    'update_issue_comment': 'write',
+    'update_review_comment': 'write',
+    'delete_file': 'write',
+    'create_branch': 'write',
+    'update_pull_request': 'write',
+    'update_pull_request_branch': 'write',
+    'update_issue': 'write',
+    'add_issue_assignees': 'write',
+    'add_issue_labels': 'write',
+    'add_reaction_to_issue_comment': 'write',
+    'add_reaction_to_pr': 'write',
+    'add_reaction_to_pr_review_comment': 'write',
+    'dismiss_pull_request_review': 'write',
+    'label_pr': 'write',
+    'lock_issue_conversation': 'write',
+    'remove_issue_assignees': 'write',
+    'remove_issue_label': 'write',
+    'remove_pull_request_reviewers': 'write',
+    'remove_reaction_from_issue_comment': 'write',
+    'remove_reaction_from_pr': 'write',
+    'remove_reaction_from_pr_review_comment': 'write',
+    'request_pull_request_reviewers': 'publish',
+    'rerun_failed_workflow_run_jobs': 'write',
+    'rerun_workflow_job': 'write',
+    'resolve_review_thread': 'write',
+    'unlock_issue_conversation': 'write',
+    'unresolve_review_thread': 'write',
+}
+_GITHUB_ID_ONLY = {
+    'dismiss_pull_request_review': 'review_id',
+    'resolve_review_thread': 'thread_id',
+    'unresolve_review_thread': 'thread_id',
+}
+_GITHUB_SHORT_REPO_FIELD = {
+    'add_comment_to_issue', 'add_reaction_to_issue_comment', 'add_reaction_to_pr',
+    'add_reaction_to_pr_review_comment', 'add_review_to_pr', 'remove_reaction_from_issue_comment',
+    'remove_reaction_from_pr', 'remove_reaction_from_pr_review_comment', 'reply_to_review_comment',
+    'rerun_failed_workflow_run_jobs', 'rerun_workflow_job', 'update_issue_comment', 'update_review_comment',
+}
+_REMOTE_TOOL = re.compile(r'mcp__(?:github__|codex_apps__github_)([a-z_]+)')
+_PATCH_HEADER = re.compile(r'\*\*\* (Update|Add|Delete) File: (.+)')
+_SHELL_TOKEN = re.compile(
+    r'''(?P<space>[ \t\r]+)|(?P<comment>\#[^\n]*)'''
+    r'''|(?P<here>@'\r?\n[\s\S]*?\r?\n'@|@"\r?\n[\s\S]*?\r?\n"@)'''
+    r'''|(?P<merge>[0-9*]?>&[0-9-]+)|(?P<redirect>[0-9*]?>>?)'''
+    r'''|(?P<separator>\|\||&&|[;\n|&])'''
+    r'''|(?P<word>(?:'[^']*'|"(?:\\.|[^"\\])*"|[^\s'";|<>&])+)|(?P<invalid>.)'''
+)
+_WORD_PART = re.compile(r"""'([^']*)'|"([^"]*)" """.rstrip())
+_GIT_STAGES = {'add': 'write', 'commit': 'commit', 'push': 'push', 'merge': 'merge'}
+_PS_PATH = {'-path', '-literalpath', '-filepath', '-pspath', '-lp'}
+_PS_TARGET = {'-destination', '-dest'}
+_PS_VALUE = {
+    '-value', '-encoding', '-filter', '-include', '-exclude', '-stream',
+    '-name', '-newname', '-itemtype', '-type', '-width', '-inputobject',
+    '-erroraction', '-warningaction', '-informationaction', '-errorvariable',
+    '-outvariable', '-warningvariable', '-pipelinevariable', '-outbuffer',
+}
+_PS_FLAGS = {
+    '-append', '-force', '-noclobber', '-nonewline', '-passthru', '-recurse',
+    '-asbytestream', '-confirm', '-whatif', '-verbose', '-debug',
+}
+_PS_WRITE = {
+    'set-content', 'add-content', 'clear-content', 'out-file',
+    'remove-item', 'copy-item', 'move-item', 'rename-item', 'new-item',
+    'export-csv', 'export-clixml', 'sc', 'ac', 'ni', 'ri', 'del',
+    'copy', 'move', 'ren', 'erase',
+}
+_POSIX_WRITE = {
+    'touch', 'mkdir', 'rmdir', 'rm', 'cp', 'mv', 'tee', 'install',
+    'truncate', 'chmod', 'chown', 'chgrp', 'ln',
+}
+
+
+class RepositoryRequired(ValueError):
+    """A recognized GitHub CLI PR write lacks a valid explicit repository."""
+
+
+def _literal_path(cwd, raw):
+    if not isinstance(raw, str) or not raw or any(ord(char) < 32 for char in raw):
+        raise ValueError(_INVALID)
+    if os.name == 'nt' and raw.startswith('\\\\?\\'):
+        # Strip only the local drive form whose Win32 spelling has identical semantics.
+        raw = raw[4:]
+        if (not re.match(r'^[A-Za-z]:\\', raw) or '/' in raw or '\\\\' in raw[2:]
+                or {'.', '..'}.intersection(raw.split('\\'))):
+            raise ValueError(_INVALID)
+    if raw.replace('\\', '/').startswith('//') or '://' in raw:
+        raise ValueError(_INVALID)
+    drive, suffix = ntpath.splitdrive(raw)
+    if (drive and (os.name != 'nt' or not suffix.startswith(('/', '\\')))) or (
+        os.name == 'nt' and ':' in suffix
+    ):
+        raise ValueError(_INVALID)
+    if os.name == 'nt' and (re.search(r'[?*<>|"]', suffix) or any(
+        part.rstrip(' .') != part and part not in {'.', '..'}
+        or re.fullmatch(r'(?i:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\..*)?', part)
+        for part in re.split(r'[/\\]', suffix)
+    )):
+        raise ValueError(_INVALID)
+    path = Path(raw)
+    if path.is_absolute():
+        return path
+    if cwd is None or path.anchor:
+        raise ValueError(_INVALID)
+    return cwd / path
+
+
+def _directory(path, *, existing=False):
+    """Use metadata only, without following a link or traversing through a file."""
+    current = nearest = Path(path.anchor)
+    missing = 0
+    is_directory = True
+    for part in path.parts[1:]:
+        if part == '..':
+            if not is_directory:
+                raise ValueError(_INVALID)
+            current = current.parent
+            if missing:
+                missing -= 1
+            else:
+                nearest = current
+            continue
+        if not is_directory:
+            raise ValueError(_INVALID)
+        current /= part
+        try:
+            if not missing:
+                info = current.lstat()
+                if stat.S_ISLNK(info.st_mode) or (
+                    getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                ):
+                    raise ValueError(_INVALID)
+                is_directory = stat.S_ISDIR(info.st_mode)
+                if is_directory:
+                    nearest = current
+                continue
+        except FileNotFoundError:
+            pass
+        except OSError:
+            raise ValueError(_INVALID) from None
+        missing += 1
+    if (existing and (missing or not is_directory)) or not nearest.is_dir():
+        raise ValueError(_INVALID)
+    return nearest
+
+
+def _repository(value):
+    if not isinstance(value, str) or not _REPOSITORY.fullmatch(value):
+        raise ValueError(_INVALID)
+    return value
+
+
+def _patch_targets(command, additions=None):
+    lines = command.splitlines()
+    if not lines or lines[0] != '*** Begin Patch' or lines[-1] != '*** End Patch':
+        raise ValueError(_INVALID)
+    paths = []
+    mode = None
+    move_allowed = False
+    for line in lines[1:-1]:
+        header = _PATCH_HEADER.fullmatch(line)
+        if header:
+            mode, path = header.groups()
+            paths.append(path)
+            move_allowed = mode == 'Update'
+        elif move_allowed and line.startswith('*** Move to: '):
+            paths.append(line.removeprefix('*** Move to: '))
+            move_allowed = False
+        elif (mode == 'Add' and line.startswith('+')) or (
+            mode == 'Update' and (line.startswith(('+', '-', ' ', '@@')) or line in {'', '*** End of File'})
+        ):
+            if additions is not None and line.startswith(('+', ' ', '@@')):
+                # Retain surrounding context only for statements touched by the addition.
+                entry = None if line.startswith('@@') else (line[1:], line.startswith('+'))
+                additions.setdefault(paths[-1], []).append(entry)
+            move_allowed = False
+        else:
+            raise ValueError(_INVALID)
+    if not paths:
+        raise ValueError(_INVALID)
+    return paths
+
+
+def _shell_segments(command):
+    """Tokenize simple commands, preserving quoted data and redirection operators."""
+    segment = []
+    previous = None
+    for match in _SHELL_TOKEN.finditer(command):
+        kind, value = match.lastgroup, match.group()
+        if kind in {'space', 'comment'}:
+            continue
+        if kind == 'separator':
+            if segment:
+                yield previous, segment
+                segment = []
+            previous = value
+        else:
+            segment.append((kind, value))
+    if segment:
+        yield previous, segment
+
+
+def _argument(raw):
+    return _WORD_PART.sub(lambda m: m[1] if m[1] is not None else m[2], raw)
+
+
+def _path_argument(raw):
+    expansion = raw[4:] if os.name == 'nt' and raw.startswith('\\\\?\\') else raw
+    if not raw.startswith("'") and re.search(r'[\x60$*?{}\[\]()]|^~|%[^%]+%', expansion):
+        raise ValueError(_INVALID)
+    return _argument(raw)
+
+
+def _basename(raw):
+    return ntpath.basename(_argument(raw)).lower().removesuffix('.exe')
+
+
+def _options(args, names):
+    values = []
+    for index, raw in enumerate(args):
+        name, sep, attached = raw.partition('=')
+        if name.lower() in names:
+            if sep:
+                values.append(attached)
+            elif index + 1 < len(args) and not args[index + 1].startswith('-'):
+                values.append(args[index + 1])
+            else:
+                raise ValueError(_INVALID)
+    return values
+
+
+def _ps_paths(verb, args):
+    fields = {}
+    positional = []
+    args = iter(args)
+    for raw in args:
+        if not raw.startswith('-'):
+            positional.append(raw)
+            continue
+        key = raw.lower().partition(':')[0]
+        if key in _PS_FLAGS:
+            continue
+        if key not in _PS_PATH | _PS_TARGET | _PS_VALUE:
+            raise ValueError(_INVALID)
+        value = raw.split(':', 1)[1] if ':' in raw else next(args, None)
+        if not value or value.startswith('-') or key in fields:
+            raise ValueError(_INVALID)
+        fields[key] = value
+    source = [value for key, value in fields.items() if key in _PS_PATH]
+    destination = [value for key, value in fields.items() if key in _PS_TARGET]
+    if verb in {'copy-item', 'move-item', 'copy', 'move', 'rename-item', 'ren'}:
+        source_index = 0 if source else 1
+        source = source or positional[:1]
+        if verb in {'rename-item', 'ren'}:
+            return source
+        destination = destination or positional[source_index:]
+        if not source or not destination:
+            raise ValueError(_INVALID)
+        return destination if verb in {'copy-item', 'copy'} else source + destination
+    paths = source or positional[:1]
+    result = []
+    for path in paths:
+        # PowerShell path parameters accept comma-separated literal arrays.
+        result.extend(re.split(r''',(?=(?:[^'"\n]|'[^']*'|"[^"]*")*$)''', path))
+    return result
+
+
+def _posix_paths(verb, args):
+    destination = _options(args, {'-t', '--target-directory'}) if verb in {'cp', 'mv', 'install', 'ln'} else []
+    paths = []
+    value_flags = {'cp': {'-t', '--target-directory', '-S'}, 'mv': {'-t', '--target-directory', '-S'},
+                   'install': {'-t', '--target-directory', '-m', '-o', '-g', '-S'},
+                   'ln': {'-t', '--target-directory', '-S'}, 'mkdir': {'-m', '--mode'},
+                   'touch': {'-r', '-t', '-d', '--date', '--reference'},
+                   'truncate': {'-s', '-r', '--size', '--reference'}}
+    args = iter(args)
+    for arg in args:
+        if arg == '--':
+            paths.extend(args)
+            break
+        if arg in value_flags.get(verb, ()):
+            if next(args, None) is None:
+                raise ValueError(_INVALID)
+        elif not arg.startswith('-'):
+            paths.append(arg)
+    if verb in {'cp', 'install', 'ln'}:
+        return destination or paths[-1:]
+    if verb == 'mv':
+        return paths + destination
+    if verb in {'chmod', 'chown', 'chgrp'}:
+        return paths[1:]
+    return paths
+
+
+def _push_remote(args):
+    named = None
+    positional = None
+    args = iter(args)
+    for raw in args:
+        token = _argument(raw)
+        if token == '--':
+            positional = positional if positional is not None else next(args, None)
+            break
+        flag, equals, attached = token.partition('=')
+        if flag == '--repo':
+            named = attached if equals else next(args, '')
+        elif not equals and (
+            flag in {'--receive-pack', '--exec', '--push-option', '--recurse-submodules'}
+            or re.fullmatch(r'-[vnquf4d6]*o', flag)
+        ):
+            if next(args, None) is None:
+                raise ValueError(_INVALID)
+        elif not raw.startswith('-') and positional is None:
+            positional = raw
+    raw = named if positional is None else positional
+    if raw is None:
+        return None
+    remote = _path_argument(raw)
+    if not remote or remote.startswith('-'):
+        raise ValueError(_INVALID)
+    return remote
+
+
+def _git_action(args, *, resolving):
+    changes = []
+    config_override = False
+    args = iter(args)
+    for raw in args:
+        if raw == '-C':
+            changes.append(next(args, ''))
+        elif raw in {'-c', '--config-env'}:
+            config_override = True
+            next(args, None)
+        elif raw.startswith(('-c', '--config-env=')):
+            config_override = True
+        elif raw in {'--git-dir', '--work-tree', '--namespace'}:
+            changes.append('')
+            next(args, None)
+        elif raw.startswith(('--git-dir=', '--work-tree=', '--namespace=')):
+            changes.append('')
+        elif not raw.startswith('-'):
+            stage = _GIT_STAGES.get(_argument(raw))
+            if stage == 'push':
+                if resolving and config_override:
+                    raise ValueError(_INVALID)
+                return stage, changes, _push_remote(args)
+            return stage, changes, None
+    return None, changes, None
+
+
+def _github_url(value, *, pull_request=False):
+    if pull_request:
+        pattern = r'https://github\.com/([^/]+/[^/]+)/pull/[1-9][0-9]*/?'
+    else:
+        pattern = r'(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+)/?'
+    match = re.fullmatch(pattern, value)
+    if not match:
+        return None
+    return _repository(match[1] if pull_request else match[1].removesuffix('.git'))
+
+
+def _gh_options(token, operands, value_flags):
+    if token.startswith('--'):
+        flag, equals, attached = token.partition('=')
+        value = attached if equals else None
+        if not equals and flag in value_flags:
+            value = next(operands, '')
+        yield flag, value
+        return
+    for index, letter in enumerate(token[1:], 2):
+        flag = '-' + letter
+        remaining = token[index:]
+        if flag in value_flags:
+            yield flag, remaining.removeprefix('=') if remaining else next(operands, '')
+            return
+        if remaining.startswith('='):
+            yield flag, remaining[1:]
+            return
+        yield flag, None
+
+
+def _gh_action(args):
+    repo_flags = {'-R', '--repo'}
+    operands = iter(map(_argument, args))
+    repositories, names = [], []
+    for token in operands:
+        if token.partition('=')[0] == '--repo' or token.startswith('-R'):
+            _, value = next(_gh_options(token, operands, repo_flags))
+            repositories.append(value)
+        else:
+            names.append(token)
+            if len(names) == 2:
+                break
+    if names not in (['pr', 'merge'], ['pr', 'create'], ['pr', 'new']):
+        return None, []
+    is_merge = names[1] == 'merge'
+    value_flags = repo_flags | {'-b', '--body', '-F', '--body-file', '-t'}
+    if is_merge:
+        value_flags.update({'-A', '--author-email', '--subject', '--match-head-commit'})
+    else:
+        value_flags.update({
+            '-a', '--assignee', '--attach', '-B', '--base', '-H', '--head', '-l', '--label',
+            '-m', '--milestone', '-p', '--project', '--recover', '-r', '--reviewer',
+            '-T', '--template', '--title',
+        })
+    positionals = []
+    help_requested = False
+    for token in operands:
+        if token == '--':
+            positionals.extend(operands)
+            break
+        if not token.startswith('-') or token == '-':
+            positionals.append(token)
+            continue
+        for flag, value in _gh_options(token, operands, value_flags):
+            if flag in repo_flags:
+                repositories.append(value)
+            elif flag in {'-h', '--help'}:
+                help_requested = value in {None, '1', 't', 'T', 'true', 'True', 'TRUE'}
+    if help_requested:
+        return None, []
+    try:
+        repositories = [_repository(value) for value in repositories]
+        if is_merge and len(positionals) == 1:
+            repository = _github_url(positionals[0], pull_request=True)
+            if repository:
+                repositories.append(repository)
+    except ValueError:
+        raise RepositoryRequired('Explicit GitHub repository required') from None
+    if not repositories:
+        raise RepositoryRequired('Explicit GitHub repository required')
+    if is_merge and len(positionals) > 1:
+        raise ValueError(_INVALID)
+    return ('merge' if is_merge else 'publish'), repositories
+
+
+def _shell_targets(cwd, command, workdir, resolve_push, additions=None):
+    stages, directories, repositories = [], [], []
+    changes = []
+    pipeline = []
+    for previous, tokens in _shell_segments(command):
+        if previous != '|':
+            pipeline.clear()
+        pipeline.append(' '.join(raw for _, raw in tokens))
+        words, redirects = [], []
+        cursor = iter(tokens)
+        for kind, raw in cursor:
+            if kind == 'redirect':
+                operand_kind, operand = next(cursor, (None, None))
+                if operand_kind != 'word':
+                    raise ValueError(_INVALID)
+                sink = _argument(operand)
+                if (os.name == 'nt' and sink.lower() not in {'$null', 'nul'}) or (
+                    os.name != 'nt' and sink != '/dev/null'
+                ):
+                    redirects.append(operand)
+            elif kind in {'word', 'here', 'invalid'}:
+                words.append(raw)
+        verb, args = (_basename(words[0]), words[1:]) if words else ('', [])
+        stage, paths, git_changes = None, [], []
+        if verb in {'cd', 'chdir', 'set-location', 'push-location', 'pop-location', 'pushd', 'popd'} and not redirects:
+            options = args[1:] if args[:1] and args[0].lower() in _PS_PATH | {'--'} else args
+            changes.append(options[0] if len(options) == 1 and previous not in {'||', '|', '&'}
+                           and verb not in {'popd', 'pop-location'} else '')
+            continue
+        invalid = any(kind == 'invalid' for kind, _ in tokens)
+        if verb == 'git':
+            if invalid:
+                raise ValueError(_INVALID)
+            stage, git_changes, push_remote = _git_action(args, resolving=resolve_push is not None)
+        elif verb == 'gh':
+            stage, explicit_repositories = _gh_action(args)
+            repositories.extend(explicit_repositories)
+        elif verb in _PS_WRITE or (verb in {'rm', 'cp', 'mv', 'mkdir'} and any(
+            raw.partition(':')[0].lower() in _PS_PATH | _PS_TARGET for raw in args
+        )):
+            stage, paths = 'write', _ps_paths({'cp': 'copy', 'mv': 'move'}.get(verb, verb), args)
+        elif verb in _POSIX_WRITE:
+            stage, paths = 'write', _posix_paths(verb, args)
+
+        if not stage and not redirects:
+            continue
+        if invalid:
+            raise ValueError(_INVALID)
+        base = _literal_path(None, cwd)
+        if workdir is not None:
+            base = _directory(_literal_path(base, workdir), existing=True)
+        for change in changes:
+            base = _directory(_literal_path(base, _path_argument(change)), existing=True)
+        def add_target(raw):
+            path = _literal_path(base, _path_argument(raw))
+            directory = _directory(path)
+            directories.append(directory)
+            if additions is not None:
+                additions.setdefault(directory, []).append((path, ' | '.join(pipeline).splitlines()))
+
+        if stage:
+            stages.append((stage, verb == 'gh'))
+            if git_changes:
+                git_base = base
+                for change in git_changes:
+                    git_base = _directory(_literal_path(git_base, _path_argument(change)), existing=True)
+                directories.append(git_base)
+            elif paths:
+                for path in paths:
+                    add_target(path)
+            else:
+                directories.append(_directory(base, existing=True))
+            if stage == 'push':
+                repository = _github_url(push_remote) if push_remote is not None else None
+                if repository is None and resolve_push is not None and (
+                    push_remote is None or re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9._/-]*', push_remote)
+                ):
+                    repository = resolve_push(str(directories[-1]), push_remote)
+                if repository is not None:
+                    repositories.append(_repository(repository))
+        if redirects:
+            stages.append(('write', False))
+            for path in redirects:
+                add_target(path)
+    # Keep local and GitHub CLI writes distinct, even when the stage name is the same.
+    return [stage for stage, _ in dict.fromkeys(stages)], directories, repositories
+
+
+def action_targets(
+    cwd: str, tool_name: str, tool_input: dict, *, resolve_push=None, additions=None,
+) -> tuple[str, tuple[str, ...], str | None] | None:
+    """Return the stage and directories, with a GitHub repository or '?' for an opaque ID."""
+    remote = _REMOTE_TOOL.fullmatch(tool_name)
+    stage = _REMOTE_ACTIONS.get(remote[1]) if remote else None
+    if not stage and tool_name not in {'Bash', 'apply_patch'}:
+        return None
+    if not isinstance(tool_input, dict):
+        raise ValueError(_INVALID)
+    if stage:
+        cwd = _literal_path(None, cwd)
+        if tool_name.startswith('mcp__codex_apps__'):
+            operation = remote[1]
+            id_field = _GITHUB_ID_ONLY.get(operation)
+            if id_field:
+                identifier = tool_input.get(id_field)
+                if not isinstance(identifier, str) or not identifier.strip():
+                    raise ValueError(_INVALID)
+                repositories = ['?']
+            else:
+                field = 'repo_full_name' if operation in _GITHUB_SHORT_REPO_FIELD else 'repository_full_name'
+                repositories = [_repository(tool_input.get(field))]
+        else:
+            owner, repo = tool_input.get('owner'), tool_input.get('repo')
+            if not isinstance(owner, str) or not isinstance(repo, str):
+                raise ValueError(_INVALID)
+            repositories = [_repository(f'{owner}/{repo}')]
+        stages, directories = [stage], [_directory(cwd, existing=True)]
+    else:
+        command = tool_input.get('command')
+        if not isinstance(command, str) or not command.strip():
+            raise ValueError(_INVALID)
+        workdir = tool_input.get('workdir', tool_input.get('cwd'))
+        if tool_name == 'apply_patch':
+            base = _literal_path(None, cwd)
+            if workdir is not None:
+                base = _directory(_literal_path(base, workdir), existing=True)
+            stages, repositories = ['write'], []
+            rows = {}
+            directories = []
+            for raw in dict.fromkeys(_patch_targets(command, rows)):
+                path = _literal_path(base, raw)
+                directory = _directory(path)
+                directories.append(directory)
+                if additions is not None:
+                    additions.setdefault(directory, []).append((path, rows.get(raw, ())))
+        else:
+            stages, directories, repositories = _shell_targets(cwd, command, workdir, resolve_push, additions)
+    if not stages:
+        return None
+    if len({repo.casefold() for repo in repositories}) > 1:
+        raise ValueError(_INVALID)
+    locations = {os.path.normcase(str(path)): str(path) for path in directories}
+    return '+'.join(stages), tuple(locations.values()), (repositories or [None])[0]

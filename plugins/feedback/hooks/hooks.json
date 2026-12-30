@@ -30,6 +30,26 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch|mcp__.*github.*)$",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "feedback",
+            "tool": "check_feedback_action",
+            "input": {
+              "cwd": "${cwd}",
+              "turn_id": "${turn_id}",
+              "tool_name": "${tool_name}",
+              "tool_input": "${tool_input}"
+            },
+            "timeout": 30,
+            "statusMessage": "Сверяю запреты для целевого проекта"
+          }
+        ]
+      }
     ]
   }
 }

@@ -46,6 +46,11 @@ def main():
             print(f'{scope} feedback index unavailable: {error}', file=sys.stderr)
             warnings.append(f'Feedback index unavailable for {scope}; do not treat it as empty or rely on it. Report the issue. After an interrupted write the next authorized write to that scope first rebuilds its index.')
     instruction = (
+        'Use the actual target project for feedback, including after a directory change. The initial index covers only the starting directory. '
+        'Before choosing a technical approach, call feedback/review_feedback with the decision_token from the prompt, the actual target cwd and the proposed behaviour. Check alternatives before accepting any new or retained special case. '
+        'Never prefill compliant. Give a separate finding and evidence per rule. Keep decision_ref for the separate action checks. '
+        'If Feedback pauses a tool, call feedback/review_feedback with the supplied token, read all pages in order and assess the conditions against your planned action. '
+        'Do not grant yourself permission. Respect unresolved conflicts, and retry only an authorized action after the review. '
         'Before processing feedback, call the real feedback/apply_feedback tool once for the applicable action. No call for an ordinary session start or intermediate message. '
         'Use it for a user-reported mistake or a completed result and on each incoming positive assessment of your own work, even after a result check on the previous turn. '
         'For incoming praise use result_check. Ignore quoted praise or praise of a third party. Mixed praise and a mistake gets one correction call. '

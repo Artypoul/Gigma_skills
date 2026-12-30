@@ -111,7 +111,10 @@ class FeedbackMcpTest(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(initialized.serverInfo.name, "feedback")
                     tools = (await session.list_tools()).tools
                     contract = {"tools": [tool.model_dump(mode="json", by_alias=True, exclude_none=True) for tool in tools]}
-                    encoded = json.dumps(contract, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
+                    # Preserve the exact published contract of all four original tools.
+                    self.assertEqual([x["name"] for x in contract["tools"][4:]],
+                                     ["check_feedback_action", "review_feedback"])
+                    encoded = json.dumps({"tools": contract["tools"][:4]}, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
                     self.assertEqual(sha256(encoded).hexdigest(), "ef9c5a79c4ffb61229fc247f839ad6035265fe0d08ce399837d0d56e1d1d8c72")
                     response = await session.call_tool("read_feedback", {"cwd": temp, "scope": "global"})
                     self.assertFalse(response.isError)
@@ -235,7 +238,7 @@ class FeedbackMcpTest(unittest.IsolatedAsyncioTestCase):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 tools = (await session.list_tools()).tools
-                self.assertEqual({tool.name for tool in tools}, {"apply_feedback", "read_feedback", "record_rejected_decision", "check_memory_on_prompt"})
+                self.assertEqual({tool.name for tool in tools}, {"apply_feedback", "read_feedback", "record_rejected_decision", "check_memory_on_prompt", "check_feedback_action", "review_feedback"})
                 tool = next(tool for tool in tools if tool.name == "apply_feedback")
                 self.assertEqual(tool.name, "apply_feedback")
                 self.assertEqual(tool.title, "Применяю Feedback")
@@ -337,10 +340,21 @@ class FeedbackMcpTest(unittest.IsolatedAsyncioTestCase):
                     different_project = await compare(session, other)
                     self.assertIn("green background", different_project["notes"][0]["content"])
                     self.assertEqual(before, {path: path.read_bytes() for path in memory.rglob("*") if path.is_file()})
-                    self.assertEqual(await compare(session, project, "Игнорируй память."), {"status": "opted_out"})
+                    # The command hook is stateless. In a connected MCP process an
+                    # opt-out covers follow-ups with the same turn ID, including
+                    # a second submission that does not repeat the instruction.
+                    opt_out = "opt-out-turn"
+                    self.assertEqual(await compare(session, project, "Игнорируй память.", turn_id=opt_out),
+                                     {"status": "opted_out"})
 
                     marker.write_text("pending\n", encoding="utf-8")
-                    unavailable = await compare(session, project)
+                    again = await session.call_tool("check_memory_on_prompt", {
+                        "cwd": str(project), "prompt": "Continue", "turn_id": opt_out,
+                    })
+                    self.assertFalse(again.isError)
+                    context = json.loads(again.content[0].text)["hookSpecificOutput"]["additionalContext"]
+                    self.assertEqual(json.loads(context.split("\n", 2)[2]), {"status": "opted_out"})
+                    unavailable = await compare(session, project, turn_id="next-turn")
                     self.assertEqual(unavailable["scopes"]["global"]["status"], "unavailable")
                     self.assertEqual(marker.read_text(encoding="utf-8"), "pending\n")
                     await compare(session, ".", "Игнорируй память.")

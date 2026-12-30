@@ -1,0 +1,321 @@
+import importlib.util
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+
+HELPER = Path(__file__).resolve().parents[1] / 'hooks' / 'action_targets.py'
+
+
+class ActionTargetsTest(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location('action_targets', HELPER)
+        self.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.module)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.cwd = Path(temporary.name).resolve()
+        self.first = self.cwd / 'source dir'
+        self.second = self.cwd / 'destination'
+        self.first.mkdir()
+        self.second.mkdir()
+
+    def targets(self, command, **extra):
+        return self.module.action_targets(str(self.cwd), 'Bash', dict(command=command, **extra))
+
+    def test_patch_routes_every_header_and_move_ignores_body(self):
+        command = (
+            '*** Begin Patch\n'
+            '*** Update File: source dir/old.txt\n'
+            '*** Move to: destination/renamed.txt\n'
+            '@@\n'
+            '-old\n'
+            '+*** Add File: /unrelated.txt\n'
+            '*** Add File: destination/new/nested.txt\n'
+            '+content\n'
+            '*** Delete File: source dir/deleted.txt\n'
+            '*** End Patch\n'
+        )
+        self.assertEqual(
+            ('write', (str(self.first), str(self.second)), None),
+            self.module.action_targets(str(self.cwd), 'apply_patch', {'command': command}),
+        )
+
+    def test_shell_redirection_and_named_powershell_targets(self):
+        expected = ('write', (str(self.first), str(self.second)), None)
+        self.assertEqual(expected, self.targets(
+            "Set-Content -Value 'rm x; git push' -LiteralPath 'source dir/item'; "
+            "'example > no' | Out-File -FilePath destination/result"
+        ))
+        self.assertEqual(expected, self.targets(
+            "printf '%s' '>> example' > 'source dir/item' && cp -f one destination/result"
+        ))
+
+    def test_moves_include_both_sides_and_copies_only_destination(self):
+        self.assertEqual(
+            ('write', (str(self.first), str(self.second)), None),
+            self.targets("mv 'source dir/item' destination/new"),
+        )
+        self.assertEqual(
+            ('write', (str(self.second),), None),
+            self.targets("Copy-Item -Destination destination/new -LiteralPath 'source dir/item'"),
+        )
+
+    def test_tool_workdir_git_change_dir_and_initial_change_dir(self):
+        self.assertEqual(('commit', (str(self.first),), None),
+                         self.targets('git commit -m "sample; git push"', workdir=str(self.first)))
+        self.assertEqual(('push', (str(self.second),), None),
+                         self.targets('git -C destination push origin topic'))
+        self.assertEqual(('write+merge', (str(self.first),), None),
+                         self.targets("Set-Location -LiteralPath 'source dir'; git add -A; git merge topic"))
+
+    def test_read_only_and_quoted_examples_do_not_classify_as_writes(self):
+        for command in (
+            "git status; git diff; git show HEAD; git log", 'gh pr view --repo owner/project',
+            """echo "Set-Content item; git commit; git push > item"; rg "gh pr merge" """,
+            """Write-Output 'rm other; mv x y' | Select-String 'git push'""",
+            'git status # git push > item',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.targets(command))
+
+    def test_remote_targets_require_explicit_repository(self):
+        self.assertEqual(('merge', (str(self.cwd),), 'owner/project'),
+                         self.targets('gh pr merge 3 --repo owner/project'))
+        for tool, data, stage in (
+            ('mcp__codex_apps__github_merge_pull_request', {'repository_full_name': 'owner/project'}, 'merge'),
+            ('mcp__github__create_pull_request', {'owner': 'owner', 'repo': 'project'}, 'publish'),
+            ('mcp__github__push_files', {'owner': 'owner', 'repo': 'project'}, 'push'),
+        ):
+            with self.subTest(tool=tool):
+                self.assertEqual(
+                    (stage, (str(self.cwd),), 'owner/project'),
+                    self.module.action_targets(str(self.cwd), tool, data),
+                )
+
+    def test_merge_stages_are_distinct_for_local_and_github_writes(self):
+        local = 'git merge topic'
+        remote = 'gh pr merge -R team/target 1'
+        for command in (f'{local}; {remote}', f'{remote}; {local}'):
+            with self.subTest(command=command):
+                self.assertEqual(('merge+merge', (str(self.cwd),), 'team/target'),
+                                 self.targets(command))
+        for command, repository in (
+            (f'{local}; git merge another-topic', None),
+            (f'{remote}; gh pr merge -R team/target 2', 'team/target'),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(('merge', (str(self.cwd),), repository), self.targets(command))
+
+    def test_explicit_repository_is_never_taken_from_flag_values(self):
+        for command in (
+            "gh pr create --title 'owner/project'",
+            'gh pr create --title "--repo" owner/project',
+            'gh pr create --body "--help"',
+            'gh pr create -dt "--repo" owner/project',
+            'gh pr create -t--help',
+            'gh pr create --attach "--repo" owner/project',
+            'gh pr new --attach "--help"',
+            'gh pr merge --body "https://github.com/owner/project/pull/3"',
+            'gh pr merge -t "https://github.com/owner/project/pull/3"',
+            'gh pr merge --subject "https://github.com/owner/project/pull/3"',
+        ):
+            with self.subTest(command=command), self.assertRaises(self.module.RepositoryRequired):
+                self.targets(command)
+        self.assertEqual(('push', (str(self.cwd),), 'owner/project'),
+                         self.targets('git push https://github.com/owner/project.git topic'))
+
+    def test_gh_pr_writes_accept_explicit_repositories_in_supported_positions(self):
+        for command, stage in (
+            ('gh -R owner/project pr merge 3', 'merge'),
+            ('gh --repo=owner/project pr create', 'publish'),
+            ('gh pr --repo owner/project merge 3', 'merge'),
+            ('gh pr -R=owner/project create', 'publish'),
+            ('gh pr create --repo="owner/project" --title "--repo"', 'publish'),
+            ('gh pr create -Rowner/project', 'publish'),
+            ('gh pr new -R owner/project --attach "--help"', 'publish'),
+            ('gh pr merge https://github.com/owner/project/pull/3', 'merge'),
+            ('gh pr merge -- https://github.com/owner/project/pull/3/', 'merge'),
+            ('gh pr merge --repo Owner/Project https://github.com/owner/project/pull/3', 'merge'),
+        ):
+            with self.subTest(command=command):
+                targets = self.targets(command)
+                self.assertIsNotNone(targets)
+                action, directories, repository = targets
+                self.assertEqual((stage, (str(self.cwd),)), (action, directories))
+                self.assertIsNotNone(repository)
+                self.assertEqual('owner/project', repository.casefold())
+
+    def test_gh_pr_writes_reject_missing_or_invalid_explicit_repositories(self):
+        for command in (
+            'gh pr create',
+            'gh pr new',
+            'gh pr merge 3',
+            'gh pr create --repo=',
+            'gh pr create --repo owner',
+            'gh pr create https://github.com/owner/project/pull/3',
+            'gh pr merge https://other.invalid/owner/project/pull/3',
+            'gh pr merge https://github.com/owner/project/issues/3',
+            'gh pr merge https://github.com/owner/project/pull/0',
+            'gh pr merge -- --repo owner/project',
+            'gh pr merge 3 https://github.com/owner/project/pull/3',
+            'gh pr create --help=false',
+            'gh pr create --help --help=false',
+            'gh pr merge -R owner/project 3 && gh pr create',
+            'gh pr create && gh pr merge -R owner/project 3',
+        ):
+            with self.subTest(command=command), self.assertRaises(self.module.RepositoryRequired):
+                self.targets(command)
+
+    def test_gh_pr_writes_reject_conflicting_explicit_repositories(self):
+        for command in (
+            'gh --repo owner/one pr create -R owner/two',
+            'gh pr merge -R owner/one https://github.com/owner/two/pull/3',
+            'gh pr create -R owner/one && gh pr merge -R owner/two 3',
+        ):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(command)
+
+    def test_gh_pr_help_and_read_commands_do_not_classify_as_writes(self):
+        for command in (
+            'gh pr create --help', 'gh pr merge -h', 'gh pr --repo owner/project merge --help',
+            'gh pr merge --help=true', 'gh pr create -dh', 'gh pr new --help',
+            'gh -R owner/project pr list', 'gh pr --repo owner/project view 3',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.targets(command))
+
+    def test_all_relative_path_roles_follow_actual_shell_directory(self):
+        self.assertEqual(('write', (str(self.first), str(self.second)), None),
+                         self.targets("cd 'source dir' && mv item ../destination/new"))
+        self.assertEqual(('write', (str(self.first), str(self.second)), None),
+                         self.targets("Set-Content -LiteralPath 'source dir/item',destination/new -Value test"))
+
+    def test_shell_reads_ignore_unusable_cwd(self):
+        for cwd in (None, '', 'not absolute', r'\\private.invalid\share'):
+            with self.subTest(cwd=cwd):
+                self.assertIsNone(self.module.action_targets(cwd, 'Bash', {'command': 'git status'}))
+                with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                    self.module.action_targets(cwd, 'Bash', {'command': 'git commit'})
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows extended path syntax')
+    def test_windows_extended_local_drive_is_normalized_only_when_unambiguous(self):
+        extended = '\\\\?\\' + str(self.cwd)
+        self.assertEqual(
+            ('write', (str(self.first),), None),
+            self.module.action_targets(extended, 'Bash', {'command': "touch 'source dir/item'"}),
+        )
+        self.assertEqual(
+            ('commit', (str(self.cwd),), None),
+            self.targets('git commit', workdir=extended),
+        )
+        for path in (extended + r'\.\destination', extended + r'\..\destination',
+                     extended + '/destination', r'\\?\UNC\private.invalid\share',
+                     r'\\?\GLOBALROOT\Device\HarddiskVolume1', r'\\.\PhysicalDrive0'):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets('git commit', workdir=path)
+
+    def test_patch_update_accepts_empty_context_line(self):
+        command = (
+            '*** Begin Patch\n*** Update File: source dir/item\n'
+            '@@\n-before\n+after\n\n another context line\n*** End Patch\n'
+        )
+        self.assertEqual(
+            ('write', (str(self.first),), None),
+            self.module.action_targets(str(self.cwd), 'apply_patch', {'command': command}),
+        )
+
+    def test_squash_merge_preserves_explicit_repository(self):
+        self.assertEqual(('merge', (str(self.cwd),), 'owner/project'),
+                         self.targets('gh pr merge -s --repo owner/project 3'))
+
+    def test_connector_mutations_use_the_repository_field_from_their_schema(self):
+        for name, repo_field in (
+            ('add_issue_labels', 'repository_full_name'),
+            ('label_pr', 'repository_full_name'),
+            ('request_pull_request_reviewers', 'repository_full_name'),
+            ('add_reaction_to_pr', 'repo_full_name'),
+            ('rerun_workflow_job', 'repo_full_name'),
+        ):
+            tool = 'mcp__codex_apps__github_' + name
+            with self.subTest(tool=tool):
+                targets = self.module.action_targets(str(self.cwd), tool, {repo_field: 'owner/project'})
+                self.assertEqual(((str(self.cwd),), 'owner/project'), targets[1:])
+                with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                    self.module.action_targets(str(self.cwd), tool, {})
+
+    def test_connector_node_id_only_operations_need_explicit_binding(self):
+        for name, id_field in (
+            ('resolve_review_thread', 'thread_id'),
+            ('unresolve_review_thread', 'thread_id'),
+            ('dismiss_pull_request_review', 'review_id'),
+        ):
+            tool = 'mcp__codex_apps__github_' + name
+            with self.subTest(tool=tool):
+                self.assertEqual(
+                    ('write', (str(self.cwd),), '?'),
+                    self.module.action_targets(str(self.cwd), tool, {id_field: 'opaque-id'}),
+                )
+                with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                    self.module.action_targets(str(self.cwd), tool, {id_field: ''})
+
+    def test_push_resolver_uses_actual_directory_and_remote_after_option_values(self):
+        resolve = mock.Mock(return_value='owner/project')
+        for command, remote in (
+            ('git -C destination push --receive-pack special -o option upstream main', 'upstream'),
+            ('git -C destination push --repo=origin', 'origin'),
+            ('git -C destination push --repo=origin upstream main', 'upstream'),
+            ('git -C destination push --force-with-lease', None),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    ('push', (str(self.second),), 'owner/project'),
+                    self.module.action_targets(str(self.cwd), 'Bash', {'command': command}, resolve_push=resolve),
+                )
+                resolve.assert_called_with(str(self.second), remote)
+        self.assertEqual(4, resolve.call_count)
+
+    def test_push_explicit_urls_and_config_override_never_use_named_resolver(self):
+        resolve = mock.Mock(return_value='owner/other')
+        for url, repository in (
+            ('ssh://git@github.com/owner/project.git', 'owner/project'),
+            ('https://other.invalid/owner/project', None),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(
+                    ('push', (str(self.cwd),), repository),
+                    self.module.action_targets(str(self.cwd), 'Bash', {'command': 'git push ' + url},
+                                               resolve_push=resolve),
+                )
+        with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+            self.module.action_targets(str(self.cwd), 'Bash', {'command': 'git -c remote.origin.url=other push'},
+                                       resolve_push=resolve)
+        resolve.assert_not_called()
+
+    def test_other_mcp_tools_are_ignored(self):
+        for name in ('mcp__codex_apps__github_get_pull_request', 'mcp__feedback__write_feedback',
+                     'mcp__other__merge_pull_request'):
+            self.assertIsNone(self.module.action_targets(str(self.cwd), name, {}))
+
+    def test_unsafe_targets_are_rejected_without_disclosing_arguments(self):
+        for command in ("touch '//private.invalid/share/key'", 'Set-Content -LiteralPath $key -Value test',
+                        "echo test > ", "git -C missing commit", "git -C 'unterminated commit"):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(command)
+
+    def test_recognized_malformed_patch_fails(self):
+        for command in ('*** Begin Patch\n*** Move to: stray\n*** End Patch',
+                        '*** Begin Patch\n*** Add File: item\nmissing content prefix\n*** End Patch'):
+            with self.subTest(command=command), self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.module.action_targets(str(self.cwd), 'apply_patch', {'command': command})
+
+    def test_network_path_is_rejected_before_path_metadata_access(self):
+        with mock.patch.object(Path, 'lstat', side_effect=AssertionError('unexpected path metadata access')):
+            with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets(r"touch '\\private.invalid\share\name'")
+
+
+if __name__ == '__main__':
+    unittest.main()
