@@ -1,6 +1,7 @@
 import importlib.util
 import os
 from pathlib import Path
+import stat
 import tempfile
 import unittest
 from unittest import mock
@@ -183,6 +184,121 @@ class ActionTargetsTest(unittest.TestCase):
             ('write', (str(self.second),), None),
             self.targets("Copy-Item -Destination destination/new -LiteralPath 'source dir/item'"),
         )
+
+    def test_cdpath_only_blocks_writes_depending_on_bash_directory_search(self):
+        cdpath = {**os.environ, 'CDPATH': str(self.second)}
+        for change in ('cd destination', "cd 'destination'", 'cd -- destination',
+                       'pushd destination', 'pushd -- "destination"'):
+            with self.subTest(change=change), mock.patch.object(os, 'environ', cdpath):
+                with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                    self.targets(f'{change} && echo content > created.txt')
+                self.assertIsNone(self.targets(f'{change} && git status'))
+        with mock.patch.object(os, 'environ', cdpath):
+            for change in ('cd ./destination', 'Set-Location destination', f'cd "{self.second}"'):
+                with self.subTest(change=change):
+                    self.assertEqual(
+                        ('write', (str(self.second),), None), self.targets(f'{change}; touch created.txt'),
+                    )
+            self.assertEqual(
+                ('write', (str(self.cwd),), None), self.targets('cd destination > trace.log && git status'),
+            )
+            with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets('cd destination > trace.log && git status && touch created.txt')
+            self.assertEqual(
+                ('write', (str(self.first),), None),
+                self.targets("cd '../source dir' && touch created.txt", workdir=str(self.second)),
+            )
+        with mock.patch.object(os, 'environ', {**os.environ, 'CDPATH': ''}):
+            self.assertEqual(
+                ('write', (str(self.second),), None), self.targets('cd destination && touch created.txt'),
+            )
+
+    def test_recursive_deletion_checks_the_parent_and_all_nested_projects(self):
+        root = self.second / 'generated'
+        first = root / 'one' / 'nested'
+        second = first / 'deep' / 'subproject'
+        plain = root / 'other'
+        for directory in (first, second, plain):
+            directory.mkdir(parents=True)
+        (first / '.git').mkdir()
+        (second / '.git').write_text('gitdir: no-content-read', encoding='utf-8')
+        expected = {root, self.second, first, second}
+        path = 'destination/generated'
+        for arguments in (f'-r {path}', f'-R {path}', f'-fRv -- {path}',
+                          f'{path} --recursive', f'--recursive {path}'):
+            with self.subTest(arguments=arguments):
+                stage, folders, repository = self.targets(f'rm {arguments}')
+                self.assertEqual(('write', None), (stage, repository))
+                self.assertEqual(expected, set(map(Path, folders)))
+        for arguments in (f'-Recurse -LiteralPath {path}', f'-WhatIf -Path: {path} -Recurse',
+                          f'-LiteralPath {path} , "source dir" -Recurse'):
+            with self.subTest(arguments=arguments):
+                _, folders, _ = self.targets(f'Remove-Item {arguments}')
+                extras = {self.cwd, self.first} if 'source dir' in arguments else set()
+                self.assertEqual(expected | extras, set(map(Path, folders)))
+
+    def test_recursive_deletion_does_not_scan_files_missing_paths_or_unrelated_parents(self):
+        (self.second / 'file.txt').write_text('fixture', encoding='utf-8')
+        with mock.patch.object(os, 'scandir', side_effect=AssertionError('unexpected tree walk')):
+            for command in ('rm -r destination/file.txt', 'rm -r destination/missing',
+                            'rm destination', 'rm -- destination -r'):
+                with self.subTest(command=command):
+                    self.assertIsNotNone(self.targets(command))
+        with mock.patch.object(os, 'scandir', side_effect=PermissionError):
+            with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                self.targets('rm -r destination')
+        with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+            self.targets('Remove-Item -Recurse')
+
+    def test_recursive_powershell_deletion_aliases_keep_nested_repository_scopes(self):
+        repository = self.second / 'nested'
+        (repository / '.git').mkdir(parents=True)
+        expected = {self.cwd, self.second, repository}
+        for verb in ('Remove-Item', 'rd', 'rmdir', 'del', 'erase', 'ri', 'rm'):
+            with self.subTest(verb=verb):
+                result = self.targets(f'{verb} -WhatIf -Recurse destination')
+                self.assertIsNotNone(result)
+                self.assertEqual(expected, set(map(Path, result[1])))
+        with mock.patch.object(os, 'scandir', side_effect=AssertionError('unexpected tree walk')):
+            self.assertEqual(('write', (str(self.second),), None), self.targets('rmdir destination'))
+
+    def test_posix_removal_stops_parsing_options_at_first_path_when_requested(self):
+        environments = ({'POSIXLY_CORRECT': '1'}, {'POSIXLY_CORRECT': ''})
+        for environment in environments:
+            with self.subTest(environment=environment), mock.patch.object(os, 'environ', environment):
+                for args, expected in (
+                    (['-r', 'folder', '--help'], (['folder', '--help'], True)),
+                    (['-r', 'folder', '--version', '--'], (['folder', '--version', '--'], True)),
+                    (['folder', '-R'], (['folder', '-R'], False)),
+                    (['-r', '--', 'folder', '--help'], (['folder', '--help'], True)),
+                ):
+                    with self.subTest(args=args):
+                        self.assertEqual(expected, self.module._posix_removal(args))
+        with mock.patch.object(os, 'environ', {}):
+            self.assertEqual(([], False), self.module._posix_removal(['-r', 'folder', '--help']))
+            self.assertEqual((['folder'], True), self.module._posix_removal(['folder', '-R']))
+
+    def test_recursive_deletion_checks_bare_repository_without_dot_git(self):
+        repository = self.second / 'nested' / 'bare.git'
+        (repository / 'objects').mkdir(parents=True)
+        (repository / 'refs').mkdir()
+        (repository / 'HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
+        _, folders, _ = self.targets('rm -r destination')
+        self.assertIn(str(repository), folders)
+
+    def test_recursive_deletion_does_not_follow_links_or_reparse_points(self):
+        for mode, attributes in ((stat.S_IFLNK, 0), (stat.S_IFDIR, stat.FILE_ATTRIBUTE_REPARSE_POINT)):
+            with self.subTest(mode=mode, attributes=attributes):
+                entry = mock.Mock()
+                entry.name = 'uncertain'
+                entry.stat.return_value = mock.Mock(st_mode=mode, st_file_attributes=attributes)
+                iterator = mock.MagicMock()
+                iterator.__enter__.return_value = [entry]
+                with mock.patch.object(os, 'scandir', return_value=iterator) as scan:
+                    with self.assertRaisesRegex(ValueError, '^Invalid action target'):
+                        self.targets('rm -r destination')
+                scan.assert_called_once_with(self.second)
+                entry.stat.assert_called_once_with(follow_symlinks=False)
 
     def test_powershell_transfer_routes_all_sources_and_only_one_destination(self):
         destination = self.cwd / 'target'

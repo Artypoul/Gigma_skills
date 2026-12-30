@@ -441,11 +441,25 @@ class ActionReviews:
         try:
             additions = {} if tool in ('apply_patch', 'Bash') else None
             push_sources = set()
+            stored_project_keys = None
+
+            def has_path_scope(directory):
+                nonlocal stored_project_keys
+                if stored_project_keys is None:
+                    projects = self.reader()['feedback_root']() / 'projects'
+                    try:
+                        stored_project_keys = {entry.name for entry in projects.iterdir()}
+                    except FileNotFoundError:
+                        stored_project_keys = set()
+                # project_dir hashes this spelling for non-Git directories.
+                key = sha256(os.path.normcase(str(directory)).encode('utf-8')).hexdigest()
+                return key in stored_project_keys
+
             action = targets['action_targets'](cwd, tool, args, additions=additions, resolve_push=lambda path, remote:
                                                push_destination(self.reader(), path, remote),
                                                resolve_push_url=lambda path, remote:
                                                explicit_push_destination(self.reader(), path, remote),
-                                               push_sources=push_sources)
+                                               push_sources=push_sources, has_path_scope=has_path_scope)
             if action is None:
                 return {}
             if not turn:

@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = ROOT / 'mcp/server.py'
@@ -184,6 +184,85 @@ class ActionReview(unittest.TestCase):
         page, _ = self.pages(self.blocked(command=copy, tool='Bash'))
         self.assertNotIn('MOVE_SECOND_SOURCE', page)
         self.assertIn('TRANSFER_DESTINATION', page)
+
+    def test_cdpath_denies_ambiguous_retry_without_consuming_the_receipt(self):
+        local = self.a / 'workspace'
+        other = self.c / 'workspace'
+        local.mkdir()
+        other.mkdir()
+        self.reject(local, 'CHECK_LOCAL_WRITE')
+        self.plan(local)
+        command = "cd -- 'workspace' && echo content > created.txt"
+        environment = dict(os.environ)
+        with patch.object(os, 'environ', {**environment, 'CDPATH': ''}):
+            _, last = self.pages(self.blocked(command=command, tool='Bash'))
+            self.finish(last)
+        with patch.object(os, 'environ', {**environment, 'CDPATH': str(self.c)}):
+            rejected = self.edit(command=command, tool='Bash')
+            self.assertEqual('deny', rejected.get('permissionDecision'))
+            self.assertNotIn('token=', rejected['permissionDecisionReason'])
+            self.assertEqual({}, self.edit(command="pushd 'workspace' && git status", tool='Bash'))
+        with patch.object(os, 'environ', {**environment, 'CDPATH': ''}):
+            self.assertEqual({}, self.edit(command=command, tool='Bash'))
+            self.blocked(command=command, tool='Bash')
+
+    def test_recursive_deletion_checks_nested_repositories_and_rechecks_at_retry(self):
+        root = self.b / 'generated'
+        nested = root / 'one' / 'nested'
+        linked = nested / 'deep' / 'linked'
+        nested.mkdir(parents=True)
+        env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        subprocess.run(['git', 'init', '-q', str(nested)], env=env, check=True, capture_output=True)
+        posix = f"rm -rf -- '{root}'"
+        powershell = f"Remove-Item -Recurse -LiteralPath '{root}'"
+        self.assertEqual({}, self.edit(command=posix, tool='Bash'))
+        self.assertEqual({}, self.edit(command=powershell, tool='Bash'))
+        self.reject(nested, 'NESTED_REPOSITORY_ONLY')
+        self.plan(nested)
+        page, last = self.pages(self.blocked(command=posix, tool='Bash'))
+        self.assertIn('NESTED_REPOSITORY_ONLY', page)
+        self.finish(last)
+
+        linked.mkdir(parents=True)
+        subprocess.run(
+            ['git', 'init', '-q', '--separate-git-dir', str(self.root / 'linked-metadata'), str(linked)],
+            env=env, check=True, capture_output=True,
+        )
+        self.reject(linked, 'NEW_NESTED_REPOSITORY_ONLY')
+        page, _ = self.pages(self.blocked(command=posix, tool='Bash'))
+        self.assertIn('NESTED_REPOSITORY_ONLY', page)
+        self.assertIn('NEW_NESTED_REPOSITORY_ONLY', page)
+        self.prompt('Prepare a PowerShell deletion review', 't2')
+        page, _ = self.pages(self.blocked(command=powershell, tool='Bash', turn='t2'))
+        self.assertIn('NESTED_REPOSITORY_ONLY', page)
+        self.assertIn('NEW_NESTED_REPOSITORY_ONLY', page)
+
+    def test_recursive_deletion_keeps_plain_directory_and_bare_git_rules(self):
+        env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GIT_')}
+        for kind in ('plain', 'bare'):
+            with self.subTest(kind=kind):
+                root = self.b / kind
+                protected = root / 'protected'
+                ordinary = root / 'other'
+                protected.mkdir(parents=True)
+                ordinary.mkdir()
+                if kind == 'bare':
+                    subprocess.run(
+                        ['git', 'init', '-q', '--bare', str(protected)], env=env, check=True, capture_output=True,
+                    )
+                direct = f"Remove-Item -LiteralPath '{protected}' -Recurse"
+                parent = f"Remove-Item -LiteralPath '{root}' -Recurse"
+                self.assertEqual({}, self.edit(command=parent, tool='Bash'))
+                rule = f'PROTECTED_{kind.upper()}_DIRECTORY'
+                self.reject(protected, rule)
+                self.blocked(command=direct, tool='Bash')
+                helper = self.api['action_reviews']().reader()
+                with patch.dict(helper, {'project_dir': Mock(wraps=helper['project_dir'])}):
+                    page, _ = self.pages(self.blocked(command=parent, tool='Bash'))
+                    self.assertIn(rule, page)
+                    checked = set(map(lambda call: Path(call.args[0]), helper['project_dir'].call_args_list))
+                self.assertIn(protected, checked)
+                self.assertNotIn(ordinary, checked)
 
     def test_conflict_or_uncertainty_never_issues_receipt(self):
         self.reject(self.b, 'Do not publish test data')
